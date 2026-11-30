@@ -1,6 +1,6 @@
 # Flow: Stocks (`stocks`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `ed10506` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 The Stocks tab — the home after login: indices, holdings, products, movers, watchlists, ideas.
 
@@ -39,9 +39,11 @@ Prototype: https://lemonnade-design.github.io/lemonn-app-prototype/#/stocks · m
 | `stocks-35` | Stock · Events | — | `stocks-01` | Events by year, latest first; Filters on the first year; View more lists older years. |
 | `stocks-36` | Stock · event details | — | `stocks-01` | A tapped event: period and release date. |
 | `stocks-37` | Stock · event filters | — | `stocks-01` | Choose filter: one checkbox per event type, Done applies. |
-| `stocks-38` | Performance (ⓘ) | — | `stocks-32` | Daily Performance ⓘ: what each number means. |
-| `stocks-39` | Glossary · Fundamentals (ⓘ) | — | `stocks-32` | Fundamentals ⓘ: what each ratio means. |
-| `stocks-40` | Splash | — | `stocks-01` | The launch splash: the Lemonn logo centred for 2 s, then it fades into Home (a tap skips ahead). Hidden at launch for now (src/shared/ui/Splash: SPLASH_SCREENS is empty), so the app opens straight on the home; this page still plays it. |
+| `stocks-50` | Stock · F&O | — | `stocks-01` | Only for stocks traded in F&O (most large caps; the API says per stock): a third tab after Overview and Events, redone in L3 from the live app. Open Interest (OI): total put and call OI, a put | call split bar (L3 gap: no split ProgressBar), the put : call ratio. Top options by trade volume (or price, via the Volume ⇅ select), All / Call / Put; a row opens the option chain. Other {symbol} Futures: the three monthly futures as cards that swipe sideways, near month first. On this tab the dock is Option Chain (fno-17) · ScalpPro (fno-05). Shown on Reliance. |
+| `stocks-51` | Stock · no F&O | — | `stocks-01` | A stock not traded in F&O (South Indian Bank): Overview and Events only, the usual SIP · Buy · Sell dock. |
+| `stocks-38` | Stock · Performance (ⓘ) | — | `stocks-32` | Daily Performance ⓘ: what each number means. |
+| `stocks-39` | Stock · Glossary · Fundamentals (ⓘ) | — | `stocks-32` | Fundamentals ⓘ: what each ratio means. |
+| `stocks-40` | Splash | — | `stocks-01`, `stocks-32` | The launch splash: the Lemonn logo centred for 2 s, then it fades into Home (a tap skips ahead). Hidden at launch for now (src/shared/ui/Splash: SPLASH_SCREENS is empty), so the app opens straight on the home; this page still plays it. |
 
 ## Spec (README.md)
 
@@ -433,6 +435,20 @@ lower on the page is scrolled into view first). `components/MarketSwitchGuide.ts
   16 / 24 icon or an Avatar only — event rows are plain buttons laid out with Stack.
 
 ### Changelog
+- 2026-11-28 · Screens reached only inside another screen (a tab, filter, sheet or setting) are marked `stateOf` that screen, so `npm run where -- --unlinked` lists only screens no tap reaches.
+- 2026-11-28 · Stock page: the holdings card, View Order History and Boost SIP sit 16 apart. The card's footer is now the F&O positions TP/SL strip, tappable as a whole. New "TP/SL set on holding" setting (`stockTpsl`, off by default) shows the applied state: green with a tick, "TP (₹…) • SL (₹…)" and "Qty 2/2 ›" (sample TP +8% / SL −5% of the average, `stockHolding`).
+- 2026-11-28 · Stock page: Your Holdings card at the top of Overview (Total / 1D Returns switch; quantity, avg. price, returns %, current, invested, returns; Protect your order · Set TP/SL → the sell pad; View Order History, no screen yet), behind the "Holds this stock" setting (on by default). Sample holding: 2 shares (`stockHolding`, data.ts).
+- 2026-11-27 · Stock page: the advanced-chart button beside NSE shows the TV terminal mark (`assets/tv-terminal.svg`, drawn as an L3 Icon mask so it takes the button colour) instead of the candlestick.
+- 2026-11-26 · Stock page tabs (Overview / Events / F&O, or the two without F&O) are equal widths. L3 gap: Tabs' fill sizes each tab from its label.
+- 2026-11-26 · SIP button as the Figma "spi butotn" (4018:39843): white, intense grey border, radius 8, the green calendar icon (Figma asset `assets/sip-icon.svg`) over bold 12 "SIP", 48 square (Figma 6 + 20 + 16 + 8 = 50). L3 gap: Button has no stacked icon-over-label layout or this border / radius.
+- 2026-11-26 · F&O tab: "Other {SYMBOL} Futures" after Top options, as in the live app: the stock's three monthly futures as cards that swipe sideways (name "BEL Fut" + expiry "29 Dec 2026", a hairline, price · change), near month first; a tap opens the option chain for now (no stock futures page yet). SIP label pinned absolute, the icon back in its centred place.
+- 2026-11-26 · Stock page dock: the SIP button shows a small "SIP" (label 10) pinned near its bottom edge (absolute), the icon left centred where it was. L3 gap: Button has no stacked icon-over-label layout.
+- 2026-11-26 · F&O Top options: no extra inline padding on the list (the rows already pad 16; it was doubled).
+- 2026-11-26 · F&O tab on the Indian stock page, only for stocks traded in F&O (`stockFno`, sample: all but SOUTHBANK): Open Interest (put / call OI, split bar, put : call ratio) and Top options (All / Call / Put, Volume ⇅ Price), dock Option Chain → fno-17 · ScalpPro → fno-05. New board frames stocks-50 (F&O, Reliance) and stocks-51 (no F&O). L3 gap: no two-colour split ProgressBar.
+- 2026-11-26 — **Invest in Ideas** cards drop the 1Y return (the app only has the basket's name and its stocks), and each card opens its own page, as the live app: `stocks-41` Oil Price Dependents · `stocks-42` High Growth Media (`screens/IdeaPage.tsx`). Top: overlapping logos, "Name (N)", a short description (sample text) and the disclaimer. Then the basket's stocks as list rows (price + day change, tap → the stock page), and a "More ideas" rail of the other baskets.
+- 2026-11-26 — **Invest in Ideas** (Home, Indian tab) is drawn like the US tab's Explore by themes: the same rail (1.9 across) of theme cards — overlapping logos (3, then +n), the basket's name, its 1Y return (sample) and "N stocks ›" (`BasketCard` in `components/us/ThemeCard.tsx`, shared by both). Was big cards with a 3 × 2 logo grid.
+- 2026-11-25 — US coming soon: new setting "Coming soon flag" — V2 (default) the white circle stays and the flag melts into it, as the Minted app's waving flags: tilted 4°, fading away at the left and the bottom, a soft white blur over its left edge (inside the circle) · V1 the flag in the white circle as it was.
+- 2026-11-25 — US coming soon: the in-review card adds one line under "Verification in progress" — "We'll notify you once your account is activated" (L3 Description/12, secondary, ListCell description).
 - 2026-11-24 · Home IN shortcuts: Smart Invest takes the lightbulb icon; Trade Ideas takes the Boosted ETFs icon, recoloured green for IN.
 - 2026-11-24 · Home IN shortcuts: Smart Invest is the fifth shortcut (first of row 2), so the grid is a full 4 × 2; it scrolls down to the Smart Invest section, as its chip does.
 - 2026-11-24 · Shortcut tags ("New", "5 New") are centred over the circle's top edge and no longer cut off by the cell's clip; they take the market's colour: IN green (L3 Tag success), US blue (L3 Tag discover), in every look.
@@ -1709,6 +1725,55 @@ D�W�k��&�� �?��DQ�y�� !i� ���n]�G��FS�
 <stop offset="1" stop-color="#B97502" style="stop-color:#B97502;stop-color:color(display-p3 0.7255 0.4588 0.0078);stop-opacity:1;"/>
 </linearGradient>
 </defs>
+</svg>
+```
+
+### `src/flows/stocks/assets/sip-icon.svg`
+
+```tsx
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon">
+<path id="Subtract" d="M14.167 1.66699C14.6271 1.66717 15 2.03987 15 2.5V3.33301H15.833C16.2913 3.33301 16.6844 3.49685 17.0107 3.82324C17.3369 4.14955 17.5 4.54186 17.5 5V16.667C17.4999 17.1251 17.337 17.5175 17.0107 17.8438C16.6844 18.1701 16.2913 18.333 15.833 18.333H4.16699C3.70866 18.333 3.31565 18.1701 2.98926 17.8438C2.66304 17.5175 2.50012 17.1251 2.5 16.667V5C2.5 4.54186 2.66314 4.14955 2.98926 3.82324C3.31565 3.49685 3.70866 3.33301 4.16699 3.33301H5V2.5C5 2.03987 5.37292 1.66717 5.83301 1.66699C6.29325 1.66699 6.66699 2.03976 6.66699 2.5V3.33301H13.333V2.5C13.333 2.03976 13.7068 1.66699 14.167 1.66699ZM10.8057 4.16699C10.4844 4.16699 10.1806 4.3043 9.96973 4.54102L9.88574 4.64844L7.91113 7.5H5C4.53982 7.5 4.16708 7.87285 4.16699 8.33301V15.833C4.16699 16.2932 4.53976 16.667 5 16.667H15C15.4602 16.667 15.833 16.2932 15.833 15.833V8.33301C15.8329 7.87285 15.4602 7.5 15 7.5H12.2549L12.5146 5.4248C12.5981 4.75693 12.0773 4.16705 11.4043 4.16699H10.8057Z" fill="url(#paint0_linear_4701_34)"/>
+<path id="Vector" d="M8.30541 15.8212C8.13155 15.8212 7.99799 15.6672 8.02258 15.4951L8.46539 12.3955C8.48998 12.2233 8.35642 12.0693 8.18255 12.0693H6.37735C6.14688 12.0693 6.01126 11.8105 6.14244 11.621L10.5707 5.22464C10.6241 5.14756 10.7118 5.10156 10.8056 5.10156H11.4042C11.5761 5.10156 11.709 5.25218 11.6877 5.42271L11.232 9.06828C11.2107 9.23881 11.3437 9.38943 11.5155 9.38943H13.7978C14.04 9.38943 14.1723 9.67195 14.0173 9.85804L9.13362 15.7184C9.07934 15.7836 8.99893 15.8212 8.91414 15.8212H8.30541Z" fill="#B1E50E" style="fill:#B1E50E;fill:color(display-p3 0.6941 0.8980 0.0549);fill-opacity:1;"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_4701_34" x1="12.4998" y1="-2.91683" x2="9.58309" y2="24.1665" gradientUnits="userSpaceOnUse">
+<stop stop-color="#048245" style="stop-color:#048245;stop-color:color(display-p3 0.0157 0.5098 0.2706);stop-opacity:1;"/>
+<stop offset="1" stop-color="#BBF198" style="stop-color:#BBF198;stop-color:color(display-p3 0.7333 0.9451 0.5961);stop-opacity:1;"/>
+</linearGradient>
+</defs>
+</svg>
+```
+
+### `src/flows/stocks/assets/smart-invest-approved.svg`
+
+```tsx
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="editor_choice_24dp_E3E3E3_FILL0_wght300_GRAD0_opsz24 1">
+<path id="Vector 6277" d="M3.57031 7.85718L6.7846 2.85718H13.2132L16.4275 7.85718L13.2132 13.2143H6.7846L3.57031 7.85718Z" fill="#EDFBBF" style="fill:#EDFBBF;fill:color(display-p3 0.9294 0.9843 0.7490);fill-opacity:1;stroke:#161616;stroke:color(display-p3 0.0863 0.0863 0.0863);stroke-opacity:1;" stroke-width="0.714286" stroke="#161616"/>
+<path id="Vector 6278" d="M6.07031 17.1429V13.2144H13.9275V16.7858L13.2132 17.5001L9.99888 16.7858L6.7846 17.5001L6.07031 17.1429Z" fill="#B1E50E" style="fill:#B1E50E;fill:color(display-p3 0.6941 0.8980 0.0549);fill-opacity:1;stroke:#161616;stroke:color(display-p3 0.0863 0.0863 0.0863);stroke-opacity:1;" stroke-width="0.714286" stroke="#161616"/>
+<path id="Vector" d="M9.99865 17.2517L7.56281 18.0769C7.47628 18.1047 7.39399 18.1242 7.31594 18.1355C7.23802 18.1467 7.16003 18.1523 7.08198 18.1523C6.68031 18.1523 6.32885 18.0107 6.0276 17.7275C5.72622 17.4445 5.57552 17.0839 5.57552 16.6459V12.4248L3.28073 8.7115C3.20267 8.58331 3.14552 8.45296 3.10927 8.32046C3.07288 8.1881 3.05469 8.05351 3.05469 7.91671C3.05469 7.7799 3.07288 7.64532 3.10927 7.51296C3.14552 7.38046 3.20267 7.25011 3.28073 7.12192L5.95385 2.79504C6.09052 2.56629 6.27184 2.39053 6.49781 2.26775C6.72378 2.14483 6.96927 2.08337 7.23427 2.08337H12.763C13.028 2.08337 13.2735 2.14483 13.4995 2.26775C13.7255 2.39053 13.9068 2.56629 14.0434 2.79504L16.7166 7.12192C16.7946 7.25011 16.8518 7.38046 16.888 7.51296C16.9244 7.64532 16.9426 7.7799 16.9426 7.91671C16.9426 8.05351 16.9244 8.1881 16.888 8.32046C16.8518 8.45296 16.7946 8.58331 16.7166 8.7115L14.4218 12.4248V16.6459C14.4218 17.0839 14.2711 17.4445 13.9697 17.7275C13.6684 18.0107 13.317 18.1523 12.9153 18.1523C12.8373 18.1523 12.7593 18.1467 12.6814 18.1355C12.6033 18.1242 12.521 18.1047 12.4345 18.0769L9.99865 17.2517ZM9.99865 15.9263L12.8351 16.8702C12.9207 16.8969 12.9982 16.8862 13.0676 16.8382C13.137 16.7901 13.1718 16.7207 13.1718 16.6298V13.75H6.82552V16.6298C6.82552 16.7207 6.86024 16.7901 6.92969 16.8382C6.99913 16.8862 7.07663 16.8969 7.16219 16.8702L9.99865 15.9263ZM7.23427 12.5H12.763C12.8058 12.5 12.8459 12.4893 12.8832 12.468C12.9206 12.4466 12.9527 12.4172 12.9795 12.3798L15.6605 8.05296C15.6872 8.01018 15.7005 7.96476 15.7005 7.91671C15.7005 7.86865 15.6872 7.82324 15.6605 7.78046L12.9795 3.45358C12.9527 3.41622 12.9206 3.38685 12.8832 3.36546C12.8459 3.34407 12.8058 3.33337 12.763 3.33337H7.23427C7.19149 3.33337 7.15142 3.34407 7.11406 3.36546C7.0767 3.38685 7.04462 3.41622 7.01781 3.45358L4.33677 7.78046C4.3101 7.82324 4.29677 7.86865 4.29677 7.91671C4.29677 7.96476 4.3101 8.01018 4.33677 8.05296L7.01781 12.3798C7.04462 12.4172 7.0767 12.4466 7.11406 12.468C7.15142 12.4893 7.19149 12.5 7.23427 12.5ZM9.12365 9.25483L12.2134 6.14421C12.3289 6.02032 12.4717 5.96053 12.642 5.96483C12.8124 5.96914 12.9596 6.02893 13.0836 6.14421C13.2128 6.26823 13.2782 6.41678 13.2799 6.58983C13.2814 6.76289 13.2202 6.91136 13.0964 7.03525L9.65094 10.4888C9.50024 10.6395 9.32448 10.7148 9.12365 10.7148C8.92281 10.7148 8.74705 10.6395 8.59635 10.4888L6.91365 8.81421C6.78448 8.69018 6.7199 8.54296 6.7199 8.37254C6.7199 8.20226 6.78448 8.05247 6.91365 7.92317C7.04295 7.79386 7.19149 7.72921 7.35927 7.72921C7.52691 7.72921 7.67538 7.79386 7.80469 7.92317L9.12365 9.25483ZM9.99865 13.75H6.82552H13.1718H9.99865Z" fill="black" style="fill:black;fill-opacity:1;"/>
+</g>
+</svg>
+```
+
+### `src/flows/stocks/assets/smart-invest-auto.svg`
+
+```tsx
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="mountain_flag_24dp_E3E3E3_FILL0_wght300_GRAD0_opsz24 1">
+<path id="Vector 6276" d="M6.42969 11.0714L7.85826 8.57141H12.144L13.5725 11.4286L11.7868 12.5L10.0011 11.7857L8.2154 12.5L6.42969 11.0714Z" fill="#B1E50E" style="fill:#B1E50E;fill:color(display-p3 0.6941 0.8980 0.0549);fill-opacity:1;stroke:black;stroke-opacity:1;" stroke-width="0.714286" stroke="black"/>
+<path id="Vector 6275" d="M3.21094 17.1428L6.42522 11.4286L8.21094 12.5L9.99665 11.7857L11.4252 12.5L13.5681 11.0714L16.4252 17.1428H3.21094Z" fill="#EDFBBF" style="fill:#EDFBBF;fill:color(display-p3 0.9294 0.9843 0.7490);fill-opacity:1;stroke:black;stroke-opacity:1;" stroke-width="0.714286" stroke="black"/>
+<path id="Vector" d="M7.16191 10.963L8.37983 11.782L9.65712 11.133C9.75754 11.0742 9.87052 11.0447 9.99608 11.0447C10.1216 11.0447 10.2346 11.0742 10.335 11.133L11.6202 11.782L12.8125 10.9887L11.9713 9.31075C11.9499 9.26811 11.9178 9.23339 11.875 9.20658C11.8323 9.17992 11.7868 9.16658 11.7388 9.16658H8.20191C8.15386 9.16658 8.10983 9.17992 8.06983 9.20658C8.02969 9.23339 7.99892 9.26811 7.97754 9.31075L7.16191 10.963ZM4.3542 16.6666H15.625L13.3702 12.1201L12.069 12.9918C11.9547 13.0698 11.8326 13.1123 11.7027 13.1193C11.5729 13.1262 11.4439 13.0976 11.3157 13.0335L10 12.3718L8.68441 13.0255C8.55622 13.0897 8.42719 13.1162 8.29733 13.1049C8.16747 13.0937 8.04538 13.049 7.93108 12.971L6.59629 12.0993L4.3542 16.6666ZM3.54504 17.9166C3.25754 17.9166 3.04066 17.798 2.89441 17.5608C2.74802 17.3235 2.73892 17.0794 2.86712 16.8285L6.84629 8.75804C6.97448 8.50693 7.16059 8.30395 7.40462 8.14908C7.64879 7.99408 7.91455 7.91658 8.20191 7.91658H9.37504V2.83658C9.37504 2.62172 9.44691 2.44249 9.59066 2.29888C9.73427 2.15513 9.91344 2.08325 10.1282 2.08325H14.0609C14.1977 2.08325 14.3037 2.14256 14.379 2.26117C14.4543 2.37978 14.4599 2.50318 14.3959 2.63138L14.0096 3.37013C13.9818 3.42888 13.968 3.48603 13.968 3.54159C13.968 3.59714 13.9818 3.65429 14.0096 3.71304L14.3959 4.45179C14.4599 4.57999 14.4543 4.70339 14.379 4.822C14.3037 4.94061 14.1977 4.99992 14.0609 4.99992H10.625V7.91658H11.7227C12.0101 7.91658 12.2724 7.99193 12.5096 8.14263C12.7468 8.29318 12.9338 8.49402 13.0705 8.74513L17.1121 16.8285C17.2403 17.0794 17.2312 17.3235 17.0848 17.5608C16.9386 17.798 16.7217 17.9166 16.4342 17.9166H3.54504Z" fill="#161616" style="fill:#161616;fill:color(display-p3 0.0863 0.0863 0.0863);fill-opacity:1;"/>
+</g>
+</svg>
+```
+
+### `src/flows/stocks/assets/tv-terminal.svg`
+
+```tsx
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.67606 17.5768H5.33803V10.7599H1V6.42188H9.67606V17.5768ZM23 6.42188L18.3521 17.5768H13.3944L18.0423 6.42188H23ZM13.3944 11.3796C14.0518 11.3796 14.6823 11.1185 15.1472 10.6536C15.6121 10.1887 15.8732 9.55819 15.8732 8.90075C15.8732 8.24331 15.6121 7.6128 15.1472 7.14792C14.6823 6.68304 14.0518 6.42188 13.3944 6.42188C12.7369 6.42188 12.1064 6.68304 11.6415 7.14792C11.1767 7.6128 10.9155 8.24331 10.9155 8.90075C10.9155 9.55819 11.1767 10.1887 11.6415 10.6536C12.1064 11.1185 12.7369 11.3796 13.3944 11.3796Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
 </svg>
 ```
 
@@ -20964,7 +21029,8 @@ export function Watchlists({ lists = watchlists, onOpen, onViewAll }: { lists?: 
             key={w.id}
             variant="card"
             as="button"
-            iconLeft={<Avatar initials={w.name.slice(0, 1)} size={40} />}
+            size="sm"
+            iconLeft={<Avatar initials={w.name.slice(0, 1)} size={32} />}
             label={w.name}
             description={t(w.count === 1 ? 'watchlists.one' : 'watchlists.many', { count: w.count })}
             iconRight={<Icon icon={msChevronRight} />}
@@ -21458,6 +21524,28 @@ export function HeroButtons({ buy, add }: HeroButtonsProps) {
   color: var(--l3-content-secondary);
 }
 
+/* Sector cards: the name on one line (cut with …), then the stock count over the change, the chevron at the bottom right. */
+.sectorTitle {
+  overflow: hidden;
+  font: var(--l3-text-label-14);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sectorFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--l3-spacing-08);
+}
+
+.sectorFigures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--l3-spacing-02);
+}
+
 /* A count under a card's name ("12 Stocks"): a number, so Label, not Description (L3 typography roles). */
 .cardCount {
   font: var(--l3-text-label-12);
@@ -21649,7 +21737,7 @@ export function HeroButtons({ buy, add }: HeroButtonsProps) {
 }
 
 .statValue {
-  font: var(--l3-text-label-16);
+  font: var(--l3-text-label-14);
   white-space: nowrap;
 }
 
@@ -21695,7 +21783,7 @@ export function HeroButtons({ buy, add }: HeroButtonsProps) {
   display: flex;
   align-items: baseline;
   gap: var(--l3-spacing-04);
-  font: var(--l3-text-label-16);
+  font: var(--l3-text-label-14);
 }
 
 .was {
@@ -21705,31 +21793,44 @@ export function HeroButtons({ buy, add }: HeroButtonsProps) {
 }
 
 /* ---- Highlights ---- */
+/* The rail makes both cards as tall as the taller one; the body takes the spare height so the Explore button sits at the
+   card's bottom in both (L3 gap: Card with a footer doesn't grow its body). */
+.highlightBox > :first-child {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 .highlightCard {
   display: flex;
+  flex-grow: 1;
   flex-direction: column;
   gap: var(--l3-spacing-08);
 }
 
+/* The number and its caption sit just above the button in every card, the spare height goes above them (30 Nov, the
+   user: "the numbers should stick close to the button, as in the MF card"). */
+.highlightValue,
+.highlightChange.highlightChange { margin-top: auto; }
+
 .highlightTitle {
-  font: var(--l3-text-heading-20);
+  font: var(--l3-text-heading-18); /* 30 Nov, the user: 18 */
 }
 
+/* The description 4 under the title, not 8 (30 Nov, the user). */
+.highlightTitle + * { margin-top: calc(-1 * var(--l3-spacing-04)); }
+
 .highlightValue {
-  font: var(--l3-text-heading-24);
+  font: var(--l3-text-heading-18); /* 30 Nov, the user: +2 */
   color: var(--l3-content-accent-success-default);
 }
 
-/* ---- Invest in ideas: a basket's logos, 3 across (live app; L3 Avatar tops out at 48 — live tiles are ~80) ---- */
-.logos {
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  gap: var(--l3-spacing-12);
-}
+/* The index cards' change, as big as the Mutual Funds value (30 Nov, the user). L3 gap: PriceChange stops at Label/16. */
+.highlightChange.highlightChange { font: var(--l3-text-heading-18); }
 
-.basketName {
-  font: var(--l3-text-heading-18);
-}
+/* The caption under the value ("Every year", "Nifty 50") sits 4 under it, not 8 (30 Nov, the user: closer). */
+.highlightValue + *,
+.highlightChange + * { margin-top: calc(-1 * var(--l3-spacing-04)); }
 
 /* ---- Disclosure ---- */
 .disclosureText {
@@ -22083,6 +22184,124 @@ export function HeroButtons({ buy, add }: HeroButtonsProps) {
 
 .featureChips > * {
   flex: none;
+}
+
+/* ---- Trade Ideas (Invest.tsx TradeIdeas): centred card, same type as the cards above (14 name, 12 meta) ---- */
+.liveDot {
+  width: var(--l3-size-08);
+  height: var(--l3-size-08);
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-accent-error-default);
+}
+
+.ideaCard {
+  text-align: center;
+}
+
+.ideaSymbol {
+  font: var(--l3-text-heading-14);
+}
+
+.ideaMoved {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--l3-spacing-04);
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
+}
+
+.ideaActions {
+  align-self: stretch;
+}
+
+/* Trade Ideas cards: rounder than the default card (live app). */
+.ideaBox {
+  border-radius: var(--l3-radius-20);
+}
+
+/* Live dot blinks like a live indicator. */
+.liveDot {
+  animation: liveBlink 1.4s ease-out infinite;
+}
+
+@keyframes liveBlink {
+  /* The red dot stays; a white glow ring (the tag's content colour) grows out of it and fades, like a live pulse. */
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 80%, transparent); }
+  100% { box-shadow: 0 0 0 var(--l3-spacing-06) color-mix(in srgb, currentColor 0%, transparent); }
+}
+
+/* ---- Smart Invest tag (Figma 4727:633): a white pill pinned to the screen's right edge (rounded on the left only),
+   38 tall, 16 / 12 inside; a 132-wide window where "NSE/BSE Approved" and "Auto Buy & Sell" tick upwards. ---- */
+.smartTag[data-variant][data-size] {
+  --tag-surface: var(--l3-surface-primary);
+  --tag-border: var(--l3-border-light);
+  --tag-content: var(--l3-content-primary);
+  --tag-height: 38px; /* Figma: 36 + hairlines; L3 has no 38 size (L3 gap) */
+  --tag-padding-inline: 0px;
+  --tag-label-padding: 0px;
+  --tag-font: var(--l3-text-label-12);
+  padding-inline: var(--l3-spacing-16) var(--l3-spacing-12);
+  border-radius: var(--l3-radius-full) 0 0 var(--l3-radius-full);
+  margin-inline-end: calc(-1 * var(--l3-spacing-16)); /* runs to the screen edge, past the 16 page inset */
+  flex: none;
+}
+
+.ticker {
+  position: relative;
+  display: grid;
+  width: 132px; /* Figma ticker window; fits the longer label (L3 gap: no 132 size) */
+  overflow: hidden;
+}
+
+.tickerRow {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--l3-spacing-04);
+  white-space: nowrap;
+}
+
+.tickerIcon {
+  width: var(--l3-size-20);
+  height: var(--l3-size-20);
+  flex: none;
+}
+
+.tickerIn {
+  animation: tickerIn 300ms ease-out both;
+}
+
+.tickerOut {
+  animation: tickerOut 300ms ease-out both;
+}
+
+@keyframes tickerIn {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes tickerOut {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-100%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot, .tickerIn, .tickerOut { animation: none; }
+  .tickerOut { display: none; }
+}
+
+/* Highlights card: the whole card greys on hover and press (L3 state layers), though only Explore is tappable. */
+@media (hover: hover) {
+  .highlightBox:hover {
+    background-image: linear-gradient(var(--l3-state-layer-dark-hover), var(--l3-state-layer-dark-hover));
+  }
+}
+
+.highlightBox:active {
+  background-image: linear-gradient(var(--l3-state-layer-dark-pressed), var(--l3-state-layer-dark-pressed));
 }
 ```
 
@@ -22666,38 +22885,32 @@ function MarketSection({ flag, label, value, muted, onClick, children }: { flag:
 
 ```tsx
 import { useState } from 'react'
-import { Avatar } from '@l3/components/Avatar'
-import { Card } from '@l3/components/Card'
-import { Icon } from '@l3/components/Icon'
 import { Inset } from '@l3/components/Inset'
 import { Section } from '@l3/components/Section'
 import { SectionHeader } from '@l3/components/SectionHeader'
 import { Stack } from '@l3/components/Stack'
-import { msChevronRight } from '@l3/icons/material'
 import { Rail } from '../../../shared/ui/Rail'
 import { disclosure, ideaBaskets } from '../data'
 import { t } from '../copy'
+import { BasketCard } from './us/ThemeCard'
 import styles from './Home.module.css'
 
-/** Invest in ideas: curated baskets — their stocks' logos, the name and the count. */
-export function IdeaBaskets({ onOpen }: { onOpen?: (id: string) => void }) {
+/** Invest in ideas: curated baskets, drawn like the US tab's Explore by themes (26 Nov, the user's call): the same rail
+ *  (1.9 across) of theme cards — overlapping logos, the name and "N stocks ›". No return: the API has none for a basket.
+ *  A card opens that basket's page (IdeaPage). `title` / `except`: the page's "More ideas" rail, without its own basket. */
+export function IdeaBaskets({ onOpen, title = t('baskets.title'), except }: { onOpen?: (id: string) => void; title?: string; except?: string }) {
   return (
-    <Stack as="section" gap="16" aria-label={t('baskets.title')}>
-      <Inset paddingInline="16" paddingBlock="00"><SectionHeader title={t('baskets.title')} /></Inset>
-      <Rail label={t('baskets.railLabel')} visible={1.19}>
-        {ideaBaskets.map((b) => (
-          <Card key={b.id} onClick={() => onOpen?.(b.id)}>
-            <span className={styles.cardStack}>
-              <span className={styles.logos} aria-hidden="true">
-                {b.stocks.slice(0, 6).map((s) => <Avatar key={s.symbol} initials={s.initials} src={s.logoUrl} size={48} shape="rounded" />)}
-              </span>
-              <span className={styles.basketName}>{b.name}</span>
-              <span className={styles.cardRow}>
-                <span className={styles.cardCount}>{t('baskets.count', { count: b.stocks.length })}</span>
-                <span className={styles.chevron}><Icon icon={msChevronRight} /></span>
-              </span>
-            </span>
-          </Card>
+    <Stack as="section" gap="16" aria-label={title}>
+      <Inset paddingInline="16" paddingBlock="00"><SectionHeader title={title} /></Inset>
+      <Rail label={t('baskets.railLabel')} visible={1.9}>
+        {ideaBaskets.filter((b) => b.id !== except).map((b) => (
+          <BasketCard
+            key={b.id}
+            name={b.name}
+            count={b.stocks.length}
+            logos={b.stocks.map((s) => ({ key: s.symbol, src: s.logoUrl, initials: s.initials }))}
+            onClick={onOpen ? () => onOpen(b.id) : undefined}
+          />
         ))}
       </Rail>
     </Stack>
@@ -22984,7 +23197,7 @@ export function FeatureChips({ items, label, onOpen, tone, raised = false }: { i
 ### `src/flows/stocks/components/Invest.tsx`
 
 ```tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Avatar } from '@l3/components/Avatar'
 import { BrandLogo } from '@l3/components/BrandLogo'
 import { Button } from '@l3/components/Button'
@@ -22996,28 +23209,42 @@ import { Section } from '@l3/components/Section'
 import { SectionHeader } from '@l3/components/SectionHeader'
 import { Stack } from '@l3/components/Stack'
 import { Tag } from '@l3/components/Tag'
-import { msAutorenew, msChevronRight, msVerified } from '@l3/icons/material'
+import { msChevronRight } from '@l3/icons/material'
 import { usePreview } from '../../../shared/prototype'
 import { inr } from '../../../shared/data/format'
 import { Rail } from '../../../shared/ui/Rail'
-import { announcement, highlights, sectors, strategies } from '../data'
+import { announcement, highlights, sectors, strategies, tradeIdeas } from '../data'
+import { getCompany } from '../../../shared/data/companies'
 import { t } from '../copy'
 import styles from './Home.module.css'
+import approvedIcon from '../assets/smart-invest-approved.svg'
+import autoIcon from '../assets/smart-invest-auto.svg'
 
 const TAG_SWAP_MS = 3000
 
-/** Smart Invest's tag: "NSE/BSE Approved" and "Auto Buy & Sell" take turns, every 3 s (live app). */
+/** Smart Invest's tag (Figma 4727:633): a white pill pinned to the screen's right edge. "Auto Buy & Sell" and "NSE/BSE Approved" take
+ *  turns every 3 s; the new one rises from below as the old one leaves upwards. */
 function SmartInvestTag() {
   const { interactive } = usePreview()
-  const [auto, setAuto] = useState(false)
+  const [auto, setAuto] = useState(true)
+  const [swaps, setSwaps] = useState(0)
   useEffect(() => {
     if (!interactive) return
-    const timer = window.setInterval(() => setAuto((a) => !a), TAG_SWAP_MS)
+    const timer = window.setInterval(() => { setAuto((a) => !a); setSwaps((n) => n + 1) }, TAG_SWAP_MS)
     return () => window.clearInterval(timer)
   }, [interactive])
+  const row = (isAuto: boolean, cls: string, key: string) => (
+    <span key={key} className={[styles.tickerRow, cls].join(' ')} aria-hidden={cls === styles.tickerOut || undefined}>
+      <img src={isAuto ? autoIcon : approvedIcon} alt="" className={styles.tickerIcon} />
+      {t(isAuto ? 'smartInvest.tagAuto' : 'smartInvest.tag')}
+    </span>
+  )
   return (
-    <Tag color="success" iconLeft={<Icon icon={auto ? msAutorenew : msVerified} size={16} />} aria-live="polite">
-      {t(auto ? 'smartInvest.tagAuto' : 'smartInvest.tag')}
+    <Tag variant="secondary" color="neutral" size="md" className={styles.smartTag} aria-live="polite">
+      <span className={styles.ticker}>
+        {swaps > 0 && row(!auto, styles.tickerOut, `out-${swaps}`)}
+        {row(auto, swaps > 0 ? styles.tickerIn : '', `in-${swaps}`)}
+      </span>
     </Tag>
   )
 }
@@ -23026,7 +23253,12 @@ function SmartInvestTag() {
 export function SmartInvest({ onInvest, onOpen }: { onInvest?: (id: string) => void; onOpen?: (id: string) => void }) {
   return (
     <Stack as="section" gap="16" aria-label={t('smartInvest.title')}>
-      <Inset paddingInline="16" paddingBlock="00"><SectionHeader title={t('smartInvest.title')} tag={<SmartInvestTag />} /></Inset>
+      <Inset paddingInline="16" paddingBlock="00">
+        <Stack direction="horizontal" align="center" justify="between" gap="08">
+          <SectionHeader title={t('smartInvest.title')} />
+          <SmartInvestTag />
+        </Stack>
+      </Inset>
       <Rail label={t('smartInvest.railLabel')} visible={1.07}>
         {strategies.map((s) => (
           <Card
@@ -23040,13 +23272,13 @@ export function SmartInvest({ onInvest, onOpen }: { onInvest?: (id: string) => v
                   <span className={styles.cardMeta}>{t('smartInvest.monthlyCharges')}</span>
                   <span className={styles.price}>{inr(s.monthlyCharge, 0)} <span className={styles.was}>{inr(s.monthlyChargeWas, 0)}</span></span>
                 </span>
-                <Button variant="tertiary" onClick={() => onInvest?.(s.id)}>{t('smartInvest.investNow')}</Button>
+                <Button variant="primary" size="sm" onClick={() => onInvest?.(s.id)}>{t('smartInvest.investNow')}</Button>
               </Stack>
             }
           >
             <Section padding="12" gap="12">
               <Stack direction="horizontal" align="center" gap="12" className={styles.strategyHead}>
-                <Avatar icon={<BrandLogo brand="lemonn" variant="icon" size={24} decorative />} size={40} />
+                <Avatar icon={<BrandLogo brand="lemonn" variant="icon" size={24} decorative />} size={32} />
                 <span className={styles.strategyName}>{s.name}</span>
                 <span className={styles.strategyDeposit}>
                   <span className={styles.statValue}>{inr(s.minDeposit, 0)}</span>
@@ -23099,14 +23331,16 @@ export function Sectors({ onOpen, onViewAll }: { onOpen?: (id: string) => void; 
       <Rail label={t('sectors.railLabel')} visible={2.07}>
         {sectors.map((s) => (
           <Card key={s.id} onClick={() => onOpen?.(s.id)}>
+            {/* 30 Nov, the user: names on one line (one- and two-line names made the cards uneven), the count over the
+                change (the user, same day), the chevron at the bottom right. */}
             <span className={styles.cardStack}>
-              <span className={styles.cardRow}>
-                <span className={styles.cardTitle}>{s.name}</span>
+              <span className={styles.sectorTitle}>{s.name}</span>
+              <span className={styles.sectorFoot}>
+                <span className={styles.sectorFigures}>
+                  <span className={styles.cardCount}>{t('sectors.count', { count: s.count })}</span>
+                  <PriceChange value={s.changePct} size="sm" />
+                </span>
                 <span className={styles.chevron}><Icon icon={msChevronRight} size={16} /></span>
-              </span>
-              <span className={styles.cardRow}>
-                <span className={styles.cardCount}>{t('sectors.count', { count: s.count })}</span>
-                <PriceChange value={s.changePct} size="sm" />
               </span>
             </span>
           </Card>
@@ -23116,22 +23350,87 @@ export function Sectors({ onOpen, onViewAll }: { onOpen?: (id: string) => void; 
   )
 }
 
-/** Highlights: product spotlights — mutual funds (tax saving) and F&O (the index today). */
+/** Highlights: product spotlights — mutual funds (tax saving), F&O (the index today) and IPO (recent returns). */
 export function Highlights({ onExplore }: { onExplore?: (id: string) => void }) {
   return (
     <Stack as="section" gap="16" aria-label={t('highlights.title')}>
       <Inset paddingInline="16" paddingBlock="00"><SectionHeader title={t('highlights.title')} /></Inset>
       <Rail label={t('highlights.railLabel')} visible={1.67}>
         {highlights.map((h) => (
-          <Card key={h.id} onClick={() => onExplore?.(h.id)} footer={<Button variant="tertiary" onClick={() => onExplore?.(h.id)}>{h.cta}</Button>}>
+          <Card key={h.id} className={styles.highlightBox} footer={<Button variant="secondary" size="sm" fullWidth onClick={() => onExplore?.(h.id)}>{h.cta}</Button>}>
             <span className={styles.highlightCard}>
               <span className={styles.highlightTitle}>{h.title}</span>
               <span className={styles.cardMeta}>{h.description}</span>
-              {h.id === 'mutual-funds' ? <span className={styles.highlightValue}>{h.value}</span> : <PriceChange value={h.changePct} size="lg" />}
+              {h.id === 'mutual-funds' ? <span className={styles.highlightValue}>{h.value}</span> : <PriceChange value={h.changePct} size="md" className={styles.highlightChange} />}
               <span className={styles.cardMeta}>{h.caption}</span>
             </span>
           </Card>
         ))}
+      </Rail>
+    </Stack>
+  )
+}
+
+/** Trade Ideas (live app, Home, on the discover tint): one analyst call per card — the stock, the profit it targets, how
+ *  it moved this week, then Details (the stock page) and Buy. Same compact type as the cards above it (14 / 12). */
+export function TradeIdeas({ onStock, onBuy }: { onStock?: (symbol: string) => void; onBuy?: (symbol: string) => void }) {
+  // Endless, centred carousel: three copies of the ideas side by side; it starts on the middle copy and, when a swipe
+  // settles in the first or last copy, jumps one copy back silently, so it never reaches an end.
+  const railRef = useRef<HTMLDivElement>(null)
+  const settle = useRef<number | undefined>(undefined)
+  const loopIdeas = [0, 1, 2].flatMap((copy) => tradeIdeas.map((idea) => ({ idea, copy })))
+  const setWidth = (rail: HTMLDivElement) => {
+    const cards = rail.children as HTMLCollectionOf<HTMLElement>
+    return cards[tradeIdeas.length].offsetLeft - cards[0].offsetLeft
+  }
+  const centreOn = (rail: HTMLDivElement, index: number) => {
+    const card = rail.children[index] as HTMLElement
+    rail.scrollLeft = card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2
+  }
+  useEffect(() => {
+    if (railRef.current) centreOn(railRef.current, tradeIdeas.length)
+  }, [])
+  const onLoopScroll = () => {
+    window.clearTimeout(settle.current)
+    settle.current = window.setTimeout(() => {
+      const rail = railRef.current
+      if (!rail) return
+      const w = setWidth(rail)
+      if (rail.scrollLeft < w * 0.5) rail.scrollLeft += w
+      else if (rail.scrollLeft > w * 1.5) rail.scrollLeft -= w
+    }, 150)
+  }
+  return (
+    <Stack as="section" gap="16" aria-label={t('tradeIdeas.title')}>
+      <Inset paddingInline="16" paddingBlock="00">
+        <Stack direction="horizontal" align="center" justify="between" gap="08">
+          <SectionHeader title={t('tradeIdeas.title')} />
+          <Tag color="discover" variant="primary" iconLeft={<span className={styles.liveDot} aria-hidden="true" />}>{t('tradeIdeas.live')}</Tag>
+        </Stack>
+      </Inset>
+      <Rail label={t('tradeIdeas.railLabel')} visible={1.4} snap="center" railRef={railRef} onScroll={onLoopScroll}>
+        {loopIdeas.map(({ idea, copy }) => {
+          const company = getCompany(idea.symbol)
+          return (
+            <Card key={`${copy}-${idea.symbol}`} className={styles.ideaBox}>
+              <Stack gap="12" align="center" className={styles.ideaCard}>
+                <Avatar initials={company?.initials ?? idea.symbol.slice(0, 2)} src={company?.logoUrl} size={40} label={company?.name ?? idea.symbol} />
+                <Stack gap="04" align="center">
+                  <span className={styles.ideaSymbol}>{idea.symbol}</span>
+                  <PriceChange value={idea.potentialPct} size="md" />
+                  <span className={styles.cardMeta}>{t('tradeIdeas.potential')}</span>
+                </Stack>
+                <span className={styles.ideaMoved}>
+                  {t('tradeIdeas.movedBefore')} <PriceChange value={idea.moved7dPct} size="sm" arrow={false} /> {t('tradeIdeas.movedAfter')}
+                </span>
+                <Stack direction="horizontal" gap="08" className={styles.ideaActions}>
+                  <Button variant="secondary" size="sm" fullWidth onClick={() => onStock?.(idea.symbol)}>{t('tradeIdeas.details')}</Button>
+                  <Button variant="primary" size="sm" fullWidth onClick={() => onBuy?.(idea.symbol)}>{t('tradeIdeas.buy')}</Button>
+                </Stack>
+              </Stack>
+            </Card>
+          )
+        })}
       </Rail>
     </Stack>
   )
@@ -24454,6 +24753,137 @@ export function StockEvents({ events, shown, onFilters, onEvent, expanded = fals
 }
 ```
 
+### `src/flows/stocks/components/StockFno.tsx`
+
+```tsx
+import { useState, type ReactNode } from 'react'
+import { Card } from '@l3/components/Card'
+import { Inset } from '@l3/components/Inset'
+import { ListCell } from '@l3/components/ListCell'
+import { PriceChange } from '@l3/components/PriceChange'
+import { SectionHeader } from '@l3/components/SectionHeader'
+import { Select } from '@l3/components/Select'
+import { Stack } from '@l3/components/Stack'
+import { Tabs } from '@l3/components/Tabs'
+import { inr } from '../../../shared/data/format'
+import { t } from '../copy'
+import type { OptionType, StockFnoData } from '../data'
+import styles from '../screens/StockPage.module.css'
+
+const count = (n: number) => n.toLocaleString('en-IN')
+
+type Filter = 'all' | OptionType
+type Sort = 'volume' | 'price'
+
+type Props = {
+  symbol: string
+  fno: StockFnoData
+  /** A tapped option: the option chain (the F&O flow). */
+  onOption: () => void
+  /** A tapped futures contract (no stock futures page in the prototype yet: the option chain for now). */
+  onFuture: () => void
+}
+
+/** A section: its 16 heading, then the content 16 under it (as on Overview). */
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <Stack as="section" gap="16" aria-label={title}>
+      <SectionHeader className={styles.heading} title={title} description={description} />
+      {children}
+    </Stack>
+  )
+}
+
+/**
+ * The F&O tab — only for stocks traded in F&O (26 Nov, redone in L3 from the live app's tab). Open interest: total put
+ * and call OI, a put | call split bar and the put : call ratio. Top options: the most traded contracts, All / Call /
+ * Put, sorted by volume or price; a tap opens the option chain. Other {symbol} Futures: the stock's monthly
+ * futures as cards that swipe sideways, near month first.
+ */
+export function StockFno({ symbol, fno, onOption, onFuture }: Props) {
+  const [filter, setFilter] = useState<Filter>('all')
+  const [sort, setSort] = useState<Sort>('volume')
+  const total = fno.putOi + fno.callOi
+  const putShare = (fno.putOi / total) * 100
+  const options = fno.options
+    .filter((o) => filter === 'all' || o.type === filter)
+    .sort((a, b) => (sort === 'volume' ? b.volume - a.volume : b.price - a.price))
+
+  return (
+    <Stack gap="24">
+      <Section title={t('fno.oi')}>
+        <Card>
+          <Stack gap="12">
+            <dl className={styles.lowHigh}>
+              <div className={styles.stat}><dt>{t('fno.putOi')}</dt><dd>{count(fno.putOi)}</dd></div>
+              <div className={styles.stat} data-end><dt>{t('fno.callOi')}</dt><dd>{count(fno.callOi)}</dd></div>
+            </dl>
+            {/* L3 gap: ProgressBar has no two-colour split. */}
+            <div className={styles.oiSplit} data-draw="wipe" role="img" aria-label={t('fno.split', { put: Math.round(putShare), call: 100 - Math.round(putShare) })}>
+              <span className={styles.oiPut} style={{ flexBasis: `${putShare}%` }} />
+              <span className={styles.oiCall} />
+            </div>
+            <dl className={styles.pcr}>
+              <dt>{t('fno.pcr')}</dt>
+              <dd>{(fno.putOi / fno.callOi).toFixed(2)}</dd>
+            </dl>
+          </Stack>
+        </Card>
+      </Section>
+      <Section title={t('fno.top')} description={t(sort === 'volume' ? 'fno.byVolume' : 'fno.byPrice')}>
+        <Stack direction="horizontal" gap="08" align="center" justify="between">
+          <Tabs appearance="pill" emphasis="primary" size="sm" behavior="filter" aria-label={t('fno.type')} value={filter} onChange={(v) => setFilter(v as Filter)}
+            items={[{ value: 'all', label: t('fno.all') }, { value: 'call', label: t('fno.call') }, { value: 'put', label: t('fno.put') }]} />
+          <Select size="sm" subtle aria-label={t('fno.sort')} onClick={() => setSort(sort === 'volume' ? 'price' : 'volume')}>
+            {t(sort === 'volume' ? 'fno.sortVolume' : 'fno.sortPrice')}
+          </Select>
+        </Stack>
+        <Card padding="none">
+          <ul className={styles.optionList} aria-label={t('fno.top')}>
+            {options.map((o) => (
+              <li key={`${o.strike}-${o.type}`}>
+                <ListCell
+                  as="button"
+                  density="breathable"
+                  label={`${symbol} ${count(o.strike)}`}
+                  description={t('fno.contract', { type: t(o.type === 'call' ? 'fno.call' : 'fno.put'), expiry: o.expiry })}
+                  trailing={inr(o.price)}
+                  caption={<PriceChange value={o.changePct} size="sm" arrow />}
+                  onClick={onOption}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </Section>
+      <Section title={t('fno.futures', { symbol })}>
+        {/* Swipes sideways, running to the screen edges; the next card peeks in. */}
+        <ul className={styles.futures} aria-label={t('fno.futures', { symbol })}>
+          {fno.futures.map((f) => (
+            <li key={f.expiry}>
+              <Card padding="none" onClick={onFuture} aria-label={t('fno.futureLabel', { symbol, expiry: f.expiry, price: inr(f.price) })}>
+                <Inset paddingInline="12" paddingBlock="12">
+                  <Stack gap="04">
+                    <span className={styles.futureName}>{t('fno.future', { symbol })}</span>
+                    <span className={styles.futureDate}>{f.expiry}</span>
+                  </Stack>
+                </Inset>
+                <Inset paddingInline="12" paddingBlock="12" className={styles.futurePrice}>
+                  <Stack direction="horizontal" gap="08" align="center" justify="between">
+                    <span>{inr(f.price)}</span>
+                    <PriceChange value={f.changePct} size="sm" arrow />
+                  </Stack>
+                </Inset>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </Stack>
+  )
+}
+```
+
 ### `src/flows/stocks/components/StockOverview.tsx`
 
 ```tsx
@@ -24465,11 +24895,14 @@ import { ProgressBar } from '@l3/components/ProgressBar'
 import { SectionHeader } from '@l3/components/SectionHeader'
 import { Select } from '@l3/components/Select'
 import { Stack } from '@l3/components/Stack'
+import { Inset } from '@l3/components/Inset'
 import { Tabs } from '@l3/components/Tabs'
-import { msBoltFill, msChevronLeft, msChevronRight, msEventRepeat } from '@l3/icons/material'
+import { msBoltFill, msCheckCircleFill, msChevronLeft, msChevronRight, msEventRepeat, msHistory } from '@l3/icons/material'
+import { Button } from '@l3/components/Button'
+import { PriceChange } from '@l3/components/PriceChange'
 import { inr } from '../../../shared/data/format'
 import { t } from '../copy'
-import type { FinancialMetric, FinancialPeriod, StockPageData } from '../data'
+import { stockHolding, type FinancialMetric, type FinancialPeriod, type StockPageData } from '../data'
 import styles from '../screens/StockPage.module.css'
 
 const num = (n: number, decimals = 2) => n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
@@ -24482,6 +24915,14 @@ type Props = {
   aboutOpen?: boolean
   /** ⓘ on Daily Performance / Fundamentals: the glossary page. */
   onGlossary: (kind: 'performance' | 'fundamentals') => void
+  /** The user holds this stock ("Holds this stock" setting): Your Holdings comes first. */
+  holding?: boolean
+  /** Set TP/SL on the holdings card: the sell pad, where TP/SL is set. */
+  onSetTpsl?: () => void
+  /** The holding has a TP/SL: the strip turns green with its prices. */
+  tpslSet?: boolean
+  /** The SIP card: no SIP yet → "Automate investment with SIP"; one running → "Boost your SIP by 2.5x" (30 Nov, user). */
+  hasSip?: boolean
 }
 
 /**
@@ -24489,19 +24930,29 @@ type Props = {
  * over value), top to bottom: Boost SIP, Daily Performance, Fundamentals, Market Depth, About Company, Key Holders,
  * Company financials, then the data source line. Boost SIP and Market Depth are Indian-only.
  */
-export function StockOverview({ page, price, aboutOpen = false, onGlossary }: Props) {
+export function StockOverview({ page, price, aboutOpen = false, onGlossary, holding = false, tpslSet = false, hasSip = false, onSetTpsl }: Props) {
+  // No SIP flow in the prototype yet: the card doesn't go anywhere.
+  const boostSip = (
+    <ListCell
+      variant="card"
+      as="button"
+      iconLeft={<span className={styles.boostIcon}><Icon icon={msEventRepeat} size={24} /></span>}
+      label={t(hasSip ? 'stock.boostTitle' : 'stock.sipStart')}
+      labelSize="14" // L3 Label/14 (30 Nov, user: "use label text")
+      // No description (30 Nov, user: "hide description"); stock.boostBody stays in copy.json.
+      iconRight={<Icon icon={msChevronRight} size={24} />}
+      onClick={() => {}}
+    />
+  )
   return (
     <Stack gap="32">
-      {/* No SIP flow in the prototype yet: the card doesn't go anywhere. */}
-      <ListCell
-        variant="card"
-        as="button"
-        iconLeft={<span className={styles.boostIcon}><Icon icon={msEventRepeat} size={24} /></span>}
-        label={t('stock.boostTitle')}
-        description={t('stock.boostBody')}
-        iconRight={<Icon icon={msChevronRight} size={24} />}
-        onClick={() => {}}
-      />
+      {/* Holding: the holdings card, View Order History and Boost SIP are one run of cards, 16 apart (28 Nov, user). */}
+      {holding ? (
+        <Stack gap="16">
+          <YourHoldings page={page} price={price} tpslSet={tpslSet} onSetTpsl={onSetTpsl} />
+          {boostSip}
+        </Stack>
+      ) : boostSip}
       <DailyPerformance page={page} price={price} onInfo={() => onGlossary('performance')} />
       <Fundamentals page={page} onInfo={() => onGlossary('fundamentals')} />
       <div data-part="depth"><MarketDepth page={page} /></div>
@@ -24533,6 +24984,70 @@ function Stat({ label, value, end }: { label: string; value: string; end?: boole
   )
 }
 
+/** Your Holdings (28 Nov, from the live app; drawn like the US page's): Total / 1D Returns switch; quantity, average
+ *  price, returns % over current, invested, returns; "Protect your order · Set TP/SL" as the card's grey footer; then
+ *  View Order History. Values in the app's other stats' type (heading 12), returns coloured by PriceChange. */
+function YourHoldings({ page, price, tpslSet, onSetTpsl }: { page: StockPageData; price: number; tpslSet: boolean; onSetTpsl?: () => void }) {
+  const [daily, setDaily] = useState(false)
+  const { qty, avg, tp, sl } = stockHolding(page)
+  const current = qty * price
+  const invested = qty * avg
+  const returns = daily ? qty * (price - page.prevClose) : current - invested
+  const returnsPct = daily ? ((price - page.prevClose) / page.prevClose) * 100 : (returns / invested) * 100
+  const label = daily ? t('stock.dayReturns') : t('stock.totalReturns')
+  return (
+    <Stack as="section" gap="16" aria-label={t('stock.holdings')}>
+      <SectionHeader className={styles.heading} title={t('stock.holdings')}
+        action={{ type: 'switcher', label, onClick: () => setDaily((d) => !d), 'aria-label': t('stock.returnsShown', { label }) }} />
+      {/* Card and Order History 16 apart, the same as the heading above (28 Nov, user: "increase spacing, keep it consistent"). */}
+      <Card padding="none">
+          <Stack gap="12" className={styles.holdingStats}>
+            <dl className={styles.statGrid} data-columns="3">
+              <Stat label={t('stock.qty')} value={String(qty)} />
+              <Stat label={t('stock.avgPrice')} value={inr(avg)} />
+              <div className={styles.stat} data-end>
+                <dt>{daily ? t('stock.dayReturnsPct') : t('stock.returnsPct')}</dt>
+                <dd><PriceChange value={returnsPct} size="sm" /></dd>
+              </div>
+            </dl>
+            <hr className={styles.hairline} />
+            <dl className={styles.statGrid} data-columns="3">
+              <Stat label={t('stock.current')} value={inr(current)} />
+              <Stat label={t('stock.invested')} value={inr(invested)} />
+              <div className={styles.stat} data-end>
+                <dt>{daily ? t('stock.dayReturns') : t('stock.returns')}</dt>
+                <dd><PriceChange value={returns} unit="currency" size="sm" /></dd>
+              </div>
+            </dl>
+          </Stack>
+          {/* The F&O positions card's TP/SL strip (fno Cards.tsx): 8 × 12, label 12, a ghost Small button at the right
+              (28 Nov, user: "use the same strip"). Grey until TP/SL is set. */}
+          {/* The whole strip is the tap target (28 Nov, user): a tap anywhere, or the button's own click (keyboard), bubbles here. */}
+          <Inset paddingInline="12" paddingBlock="08" className={styles.tpslStrip} data-set={tpslSet || undefined} onClick={onSetTpsl}>
+            {tpslSet ? (
+              // Applied: green, a tick, the prices, and the quantity covered (as the F&O strip's "Qty 150/150").
+              <Stack direction="horizontal" align="center" justify="between" gap="08">
+                <Stack direction="horizontal" align="center" gap="08">
+                  <Icon icon={msCheckCircleFill} size={20} className={styles.tpslCheck} aria-label={t('stock.tpslOn')} />
+                  <span className={styles.tpslText}>{t('stock.tpslSet', { tp: inr(tp), sl: inr(sl) })}</span>
+                </Stack>
+                <Button variant="ghost" size="sm" iconRight={<Icon icon={msChevronRight} />}>{t('stock.tpslQty', { qty })}</Button>
+              </Stack>
+            ) : (
+              <Stack direction="horizontal" align="center" justify="between" gap="08">
+                <span className={styles.tpslText}>{t('stock.protect')}</span>
+                <Button variant="ghost" size="sm" iconRight={<Icon icon={msChevronRight} />}>{t('stock.setTpsl')}</Button>
+              </Stack>
+            )}
+          </Inset>
+        </Card>
+        {/* No Indian order history screen in the prototype yet: the row doesn't go anywhere. */}
+        <ListCell variant="card" as="button" iconLeft={<Icon icon={msHistory} size={24} />} label={t('stock.orderHistory')} labelSize="14"
+          iconRight={<Icon icon={msChevronRight} size={24} />} onClick={() => {}} />
+    </Stack>
+  )
+}
+
 /** The day's low → high with the last traded price on it (red → green, the bolt at the price), then the day's
  *  numbers as a 3 × 2 grid. */
 function DailyPerformance({ page, price, onInfo }: { page: StockPageData; price: number; onInfo: () => void }) {
@@ -24549,6 +25064,7 @@ function DailyPerformance({ page, price, onInfo }: { page: StockPageData; price:
           </dl>
           <div
             className={styles.dayRange}
+            data-draw="wipe"
             role="meter"
             aria-label={t('stock.dayRange')}
             aria-valuemin={low}
@@ -24675,10 +25191,10 @@ function KeyHolders({ page }: { page: StockPageData }) {
         <Stack gap="12">
           <p className={styles.holdersHead} aria-hidden="true"><span>{t('stock.holderTypes', { count: groups.length })}</span><span>{t('stock.weight')}</span></p>
           <ul className={styles.holders} aria-label={t('stock.keyHolders')}>
-            {groups.map(([label, pct]) => (
+            {groups.map(([label, pct], i) => (
               <li key={label} aria-label={`${label}, ${num(pct)}%`}>
                 <span className={styles.holder}>{label}</span>
-                <ProgressBar className={styles.holderBar} size="sm" value={(pct / biggest) * 100} label={label} valueText={`${num(pct)}%`} />
+                <span className={styles.holderBar} data-draw="wipe" style={{ '--draw-i': i } as CSSProperties}><ProgressBar size="sm" value={(pct / biggest) * 100} label={label} valueText={`${num(pct)}%`} /></span>
                 <span className={styles.pct}>{num(pct)}%</span>
               </li>
             ))}
@@ -24719,7 +25235,7 @@ function Financials({ page }: { page: StockPageData }) {
           {bars.map((b, i) => (
             <button key={b.label} type="button" className={styles.barCol} data-active={i === picked || undefined} aria-label={t('stock.showPeriod', { period: b.label })} onClick={() => setPicked(i)}>
               <span className={styles.barTrack}>
-                <span className={styles.bar} style={{ height: `${(b[metric] / max) * 100}%` }}>
+                <span className={styles.bar} data-draw="rise" style={{ height: `${(b[metric] / max) * 100}%`, '--draw-i': i } as CSSProperties}>
                   <span className={styles.barValue}>{t('stock.crore', { value: num(b[metric], 0) }).replace(' ', '')}</span>
                 </span>
               </span>
@@ -24927,11 +25443,11 @@ function Financials({ page }: { page: StockPageData }) {
 ```tsx
 import { useState, type ReactNode } from 'react'
 import { Icon } from '@l3/components/Icon'
-import { msAccountBalanceWallet, msSearch } from '@l3/icons/material'
+import { msSearch } from '@l3/icons/material'
 import { lmSwitchArrowVertical } from '@l3/icons/lemonnade'
 import { Flag, type Market } from './MarketTabs'
 import { t } from '../copy'
-import { SearchWalletActions, TopBarAction } from '../../../shared/ui/TopBarAction'
+import { SearchWalletActions, TopBarAction, walletIcon } from '../../../shared/ui/TopBarAction'
 import styles from './TopBar.module.css'
 
 type TopBarProps = {
@@ -24996,7 +25512,7 @@ export function TopBar({ initials, onProfile, onSearch, onWallet, scrolled = fal
             <Icon icon={msSearch} size={20} />
             <span className={styles.placeholder}>{placeholder}</span>
           </button>
-          <TopBarAction icon={msAccountBalanceWallet} label={t('top.wallet')} onClick={() => onWallet?.()} />
+          <TopBarAction icon={walletIcon} label={t('top.wallet')} onClick={() => onWallet?.()} />
         </>
       )}
       {end}
@@ -25754,19 +26270,38 @@ type Theme = (typeof themes)[number]
 export function ThemeCard({ theme, onOpen }: { theme: Theme; onOpen: (id: ThemeId) => void }) {
   const name = t(`us.theme.${theme.id}`)
   return (
-    <Card onClick={() => onOpen(theme.id)} surface="primary" className={styles.card} aria-label={t('us.themes.cardLabel', { name, pct: theme.returns['1y'].toFixed(1), count: theme.symbols.length })}>
+    <BasketCard
+      name={name}
+      return1y={theme.returns['1y']}
+      count={theme.symbols.length}
+      logos={theme.symbols.map((sym) => ({ key: sym, src: usLogo(sym), initials: sym.slice(0, 1) }))}
+      onClick={() => onOpen(theme.id)}
+    />
+  )
+}
+
+type StackLogo = { key: string; src?: string; initials: string }
+
+/** The theme card's look for any basket of stocks (also the Indian home's Invest in Ideas, 26 Nov, the user's call).
+ *  `return1y` left out (Ideas: the API has no return for a basket): the name stands alone. */
+export function BasketCard({ name, return1y, count, logos, onClick }: { name: string; return1y?: number; count: number; logos: StackLogo[]; onClick?: () => void }) {
+  const label = return1y === undefined ? t('baskets.cardLabel', { name, count }) : t('us.themes.cardLabel', { name, pct: return1y.toFixed(1), count })
+  return (
+    <Card onClick={onClick} surface="primary" className={styles.card} aria-label={label}>
       <Stack gap="12">
-        <LogoStack symbols={theme.symbols} max={3} />
+        <LogoStack logos={logos} max={3} />
         {/* Name and 1Y return read as one block: 4 apart (the card's other parts stay 12 apart). */}
         <Stack gap="04">
           <span className={styles.name}>{name}</span>
-          <span className={styles.return}>
-            <PriceChange value={theme.returns['1y']} size="md" />
-            <span className={styles.returnLabel}>{t('us.themes.return1y')}</span>
-          </span>
+          {return1y !== undefined && (
+            <span className={styles.return}>
+              <PriceChange value={return1y} size="md" />
+              <span className={styles.returnLabel}>{t('us.themes.return1y')}</span>
+            </span>
+          )}
         </Stack>
         <span className={styles.foot}>
-          <span>{t('us.themes.stocks', { count: theme.symbols.length })}</span>
+          <span>{t('us.themes.stocks', { count })}</span>
           <Icon icon={msChevronRight} size={16} />
         </span>
       </Stack>
@@ -25786,12 +26321,13 @@ export function ThemeRail({ onOpen }: { onOpen: (id: ThemeId) => void }) {
 
 /** Overlapping logos (32, or 24 on the F1 home's theme tiles; up to `max`) and a "+n" disc for the rest (`more` when the
  *  list given is only the first few). */
-export function LogoStack({ symbols, max = 3, size = 32, more }: { symbols: string[]; max?: number; size?: 24 | 32; more?: number }) {
-  const rest = more ?? symbols.length - max
+export function LogoStack({ symbols, logos, max = 3, size = 32, more }: { symbols?: string[]; logos?: StackLogo[]; max?: number; size?: 24 | 32; more?: number }) {
+  const items = logos ?? (symbols ?? []).map((sym) => ({ key: sym, src: usLogo(sym), initials: sym.slice(0, 1) }))
+  const rest = more ?? items.length - max
   return (
     <span className={styles.stack} data-size={size} aria-hidden="true">
-      {symbols.slice(0, max).map((sym) => (
-        <span key={sym} className={styles.stackLogo}><Avatar src={usLogo(sym)} initials={sym.slice(0, 1)} size={size} /></span>
+      {items.slice(0, max).map((logo) => (
+        <span key={logo.key} className={styles.stackLogo}><Avatar src={logo.src} initials={logo.initials} size={size} /></span>
       ))}
       {rest > 0 && <span className={styles.stackMore}>+{rest}</span>}
     </span>
@@ -26141,6 +26677,40 @@ export function UsActivationCard({ state, spec: specOverride, holdings, onCta }:
   width: 82%;
   height: auto;
 }
+/* V2 (setting "Coming soon flag", 25 Nov, user): the white circle stays, and the flag melts into it — as the Minted
+   app's waving flags (minted-source, Global ETF cards): tilted a touch, fading away at the hoist (left) and the bottom
+   (two fades, intersected), with a soft white blur over the hoist so the cloth seems to come out of the circle. The
+   blur stays inside the circle. */
+.sun[data-merged='true'] {
+  position: relative;
+  overflow: hidden;
+}
+.sun[data-merged='true'] .flag {
+  width: 88%;
+  transform: rotate(-4deg);
+  -webkit-mask:
+    linear-gradient(90deg, transparent 0, rgb(0 0 0 / 0.6) 22%, #000 48%),
+    linear-gradient(0deg, transparent 0, rgb(0 0 0 / 0.6) 20%, #000 45%);
+  -webkit-mask-composite: source-in;
+  mask:
+    linear-gradient(90deg, transparent 0, rgb(0 0 0 / 0.6) 22%, #000 48%),
+    linear-gradient(0deg, transparent 0, rgb(0 0 0 / 0.6) 20%, #000 45%);
+  mask-composite: intersect;
+}
+.sun[data-merged='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: var(--l3-size-32);
+  height: var(--l3-size-64);
+  translate: 0 -50%;
+  rotate: -4deg;
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-primary);
+  filter: blur(var(--l3-spacing-08));
+  pointer-events: none;
+}
 
 .copy {
   text-align: center;
@@ -26218,6 +26788,7 @@ import { Inset } from '@l3/components/Inset'
 import { ListCell } from '@l3/components/ListCell'
 import { Stack } from '@l3/components/Stack'
 import { msCheckCircle, msHourglassTop } from '@l3/icons/material'
+import { useFlowOption } from '../../../../shared/prototype'
 import { usLogo } from '../../../../shared/data/usStocks'
 import flag from '../../assets/us/ftux/flag.webp'
 import bloomBlue from '../../assets/us/ftux/bloom-blue.svg'
@@ -26273,6 +26844,9 @@ export function UsComingSoon({ usState = 'activate', onActivate }: { usState?: U
   const inReview = usState === 'review' || usState === 'support'
   const page = useRef<HTMLElement>(null)
   const fillHeight = useScreenFill(page)
+  // Prototype setting "Coming soon flag" (25 Nov, user): V2 (default) the flag melting into the white circle (Minted's
+  // fade + a white blur at the hoist); V1 the flag in the white circle as it was.
+  const mergedFlag = useFlowOption('stocks', 'usSoonFlag', 'merged') !== 'circle'
   return (
     <Stack ref={page} gap="24" justify="center" className={styles.soon} style={fillHeight ? { minHeight: fillHeight } : undefined}>
       <div className={styles.stage} aria-hidden="true">
@@ -26282,7 +26856,7 @@ export function UsComingSoon({ usState = 'activate', onActivate }: { usState?: U
         <span className={styles.track} data-ring="inner" />
         <Ring symbols={OUTER} ring="outer" size={32} />
         <Ring symbols={INNER} ring="inner" size={40} />
-        <span className={styles.sun}><img className={styles.flag} src={flag} alt="" /></span>
+        <span className={styles.sun} data-merged={mergedFlag}><img className={styles.flag} src={flag} alt="" /></span>
       </div>
 
       <Inset paddingInline="16" paddingBlock="00">
@@ -26293,11 +26867,13 @@ export function UsComingSoon({ usState = 'activate', onActivate }: { usState?: U
           </Stack>
 
           {ready || inReview ? (
-            // The small version (24 Nov, user): one line that says it all, no description; 8 more above it.
+            // The small version (24 Nov, user): one line that says it all; 8 more above it. In review it adds one line under
+            // it in Description/12 (25 Nov, user): we'll notify you once the account is activated.
             <Card padding="none" className={styles.statusCard}>{/* the ListCell brings its own padding (no double padding) */}
               <ListCell size="md" multiline className={styles.statusCell}
                 iconLeft={<span className={styles.status} data-tone={ready ? 'ready' : 'review'}><Icon icon={ready ? msCheckCircle : msHourglassTop} /></span>}
-                label={t(ready ? 'us.soon.ready.title' : 'us.soon.review.title')} />
+                label={t(ready ? 'us.soon.ready.title' : 'us.soon.review.title')}
+                description={inReview && !ready ? t('us.soon.review.note') : undefined} />
             </Card>
           ) : (
             <Stack gap="08" align="center">
@@ -29829,10 +30405,23 @@ export function useLiveHeatmap(symbols: string[] = heatSymbols): HeatValue[] {
   "sectors.count": "{count} Stocks",
   "highlights.title": "Highlights",
   "highlights.railLabel": "Highlights",
+  "tradeIdeas.title": "Trade Ideas",
+  "tradeIdeas.railLabel": "Trade ideas",
+  "tradeIdeas.live": "Live Analysis",
+  "tradeIdeas.potential": "Potential profit",
+  "tradeIdeas.movedBefore": "Moved",
+  "tradeIdeas.movedAfter": "in last 7 days",
+  "tradeIdeas.details": "Details",
+  "tradeIdeas.buy": "Buy",
   "baskets.title": "Invest in Ideas",
   "baskets.description": "Curated industry-based stock offerings",
   "baskets.railLabel": "Idea baskets",
   "baskets.count": "{count} Stocks",
+  "baskets.cardLabel": "{name}, {count} stocks",
+  "baskets.nameCount": "{name} ({count})",
+  "baskets.disclaimer": "The securities are quoted as an example, not as a recommendation.",
+  "baskets.more": "More ideas",
+  "baskets.back": "Back",
   "smartInvest.tagAuto": "Auto Buy & Sell",
   "disclosure.readMore": "Read More",
   "disclosure.readLess": "Read Less",
@@ -29852,6 +30441,8 @@ export function useLiveHeatmap(symbols: string[] = heatSymbols): HeatValue[] {
   "stock.sell": "Sell",
   "stock.trade": "Trade {symbol}",
   "stock.boostTitle": "Boost your SIP by 2.5x",
+  "stock.sipStart": "Automate investment with SIP",
+  "home.kycPrices": "Prices will be live after KYC is completed",
   "stock.boostBody": "Start your Boost SIP",
   "stock.daily": "Daily Performance",
   "stock.dailyInfo": "What these numbers mean",
@@ -29876,7 +30467,7 @@ export function useLiveHeatmap(symbols: string[] = heatSymbols): HeatValue[] {
   "stock.depth": "Market Depth",
   "stock.bid": "Bid Price",
   "stock.ask": "Ask Price",
-  "stock.qty": "Qty",
+  "stock.qty": "Quantity",
   "stock.total": "Total",
   "stock.about": "About Company",
   "stock.readMore": "Read more",
@@ -30256,8 +30847,47 @@ export function useLiveHeatmap(symbols: string[] = heatSymbols): HeatValue[] {
   "us.soon.cta": "Activate US Stocks in advance",
   "us.soon.note": "Free to activate · No money needed now",
   "us.soon.review.title": "Verification in progress",
+  "us.soon.review.note": "We'll notify you once your account is activated",
   "us.soon.ready.title": "All set! We'll notify you at launch",
-  "f3.in.ipoNew": "{count} New"
+  "f3.in.ipoNew": "{count} New",
+  "stock.fno": "F&O",
+  "stock.optionChain": "Option Chain",
+  "stock.scalpPro": "ScalpPro",
+  "fno.oi": "Open Interest (OI)",
+  "fno.putOi": "Total Put OI",
+  "fno.callOi": "Total Call OI",
+  "fno.split": "Put {put}%, call {call}% of open interest",
+  "fno.pcr": "Put : Call ratio",
+  "fno.top": "Top options",
+  "fno.byVolume": "By trade volume",
+  "fno.byPrice": "By price",
+  "fno.type": "Option type",
+  "fno.all": "All",
+  "fno.call": "Call",
+  "fno.put": "Put",
+  "fno.sort": "Sort options",
+  "fno.sortVolume": "Volume",
+  "fno.sortPrice": "Price",
+  "fno.contract": "{type} · {expiry}",
+  "fno.futures": "Other {symbol} Futures",
+  "fno.future": "{symbol} Fut",
+  "fno.futureLabel": "{symbol} futures, {expiry}, {price}",
+  "stock.holdings": "Your Holdings",
+  "stock.totalReturns": "Total Returns",
+  "stock.dayReturns": "1D Returns",
+  "stock.returnsShown": "Returns shown: {label}",
+  "stock.avgPrice": "Avg. Price",
+  "stock.returnsPct": "Returns %",
+  "stock.dayReturnsPct": "1D Returns %",
+  "stock.current": "Current",
+  "stock.invested": "Invested",
+  "stock.returns": "Returns",
+  "stock.protect": "Protect your order",
+  "stock.setTpsl": "Set TP/SL",
+  "stock.tpslSet": "TP ({tp}) • SL ({sl})",
+  "stock.tpslQty": "Qty {qty}/{qty}",
+  "stock.tpslOn": "TP and SL set",
+  "stock.orderHistory": "View Order History"
 }
 ```
 
@@ -30415,19 +31045,23 @@ export const sectors: Sector[] = [
 /** Highlights: product spotlights with one number each. */
 export type Highlight =
   | { id: 'mutual-funds'; title: string; description: string; value: string; caption: string; cta: string }
-  | { id: 'fno'; title: string; description: string; changePct: number; caption: string; cta: string }
+  | { id: 'fno' | 'ipo'; title: string; description: string; changePct: number; caption: string; cta: string }
 export const highlights: Highlight[] = [
   { id: 'mutual-funds', title: 'Mutual Funds', description: 'Invest in Mutual Funds and save taxes upto', value: 'Rs 46,800', caption: 'Every year', cta: 'Explore' },
   { id: 'fno', title: 'F&O', description: 'Trade in Futures and Options', changePct: -0.54, caption: 'Nifty 50', cta: 'Explore' },
+  { id: 'ipo', title: 'IPO', description: 'Previous top 5 IPOs have given', changePct: 28.88, caption: 'Returns', cta: 'Explore' },
 ]
 
-/** Invest in ideas: curated baskets of stocks. */
-export type IdeaBasket = { id: string; name: string; stocks: Stock[] }
+/** Invest in ideas: curated baskets of stocks — a name, a line on what ties them together, and the stocks. No return:
+ *  the API has none for a basket (26 Nov, the user). */
+export type IdeaBasket = { id: string; name: string; description: string; stocks: Stock[] }
 export const ideaBaskets: IdeaBasket[] = [
-  { id: 'oil-price-dependents', name: 'Oil Price Dependents', stocks: [stocks.JINDRILL, stocks.HINDOILEXP, stocks.OIL, stocks.ONGC, stocks.RELIANCE] },
+  { id: 'oil-price-dependents', name: 'Oil Price Dependents', description: 'Companies whose earnings rise and fall with the price of crude: explorers, drillers and refiners. When oil climbs, they tend to climb with it.', stocks: [stocks.JINDRILL, stocks.HINDOILEXP, stocks.OIL, stocks.ONGC, stocks.RELIANCE] },
   // the second basket only peeks in at the screen edge on the live app; its full name isn't visible there
-  { id: 'high-growth', name: 'High Growth Media', stocks: [stocks.TVTODAY, stocks.NTPC, stocks.IRFC, stocks.COALINDIA, stocks.HAL, stocks.SBIN, stocks.NHPC] },
+  { id: 'high-growth', name: 'High Growth Media', description: 'Companies that grew revenue fastest over the last three years, across media, power, rail finance and defence. Higher growth, and bigger swings.', stocks: [stocks.TVTODAY, stocks.NTPC, stocks.IRFC, stocks.COALINDIA, stocks.HAL, stocks.SBIN, stocks.NHPC] },
 ]
+/** Each basket's own page (stocks-41 …), in the order above. */
+export const ideaScreenId = (id: string) => `stocks-${41 + ideaBaskets.findIndex((b) => b.id === id)}`
 
 /** The broker's regulatory line (shared with Profile). */
 export { disclosure } from '../../shared/data/broker'
@@ -30601,6 +31235,104 @@ export function priceSeries(page: StockPageData, range: ChartRange, price: numbe
 
 /** IPOs open or opening soon: the count on Home's IPO shortcut tag ("5 New"). API: GET /ipos?status=open,upcoming → its length. */
 export const newIpoCount = 5
+
+/** F&O on the stock page (26 Nov, from the live app): stocks traded in F&O get a third tab with their open interest
+ *  and the most traded options. */
+export type OptionType = 'call' | 'put'
+export type TopOption = {
+  /** Strike, ₹. */
+  strike: number
+  type: OptionType
+  /** As the app writes it: "29 Dec 26". */
+  expiry: string
+  /** Premium, ₹. */
+  price: number
+  changePct: number
+  /** Contracts traded today. */
+  volume: number
+}
+/** A futures contract on the stock, one per monthly expiry. */
+export type StockFuture = {
+  /** As the app writes it on the card: "29 Dec 2026". */
+  expiry: string
+  price: number
+  changePct: number
+}
+export type StockFnoData = {
+  /** Open interest, shares. */
+  putOi: number
+  callOi: number
+  /** Most traded first. */
+  options: TopOption[]
+  /** Near month first. */
+  futures: StockFuture[]
+}
+
+/** sample: the catalogue stocks NOT traded in F&O (every other one is). The API says per stock. */
+const NO_FNO = new Set(['SOUTHBANK'])
+/** sample: the month's expiry (NSE's monthly contracts end on the last Tuesday). */
+const FNO_EXPIRY = '29 Dec 26'
+/** sample: the three monthly futures (last Tuesday of Dec, Jan, Feb). */
+const FUTURE_EXPIRIES = ['29 Dec 2026', '26 Jan 2027', '23 Feb 2027']
+
+/** A stock's F&O data, or undefined when it isn't traded in F&O (then the page has no F&O tab). */
+export function stockFno(symbol: string, price: number): StockFnoData | undefined {
+  if (NO_FNO.has(symbol)) return undefined
+  const seed = seedOf(symbol)
+  const step = price < 100 ? 1 : price < 250 ? 2.5 : price < 500 ? 5 : price < 1000 ? 10 : price < 2500 ? 20 : price < 5000 ? 50 : 100
+  const atm = Math.round(price / step) * step
+  const tick = (n: number) => Math.max(0.05, Math.round(n * 20) / 20)
+  const options: TopOption[] = []
+  for (let i = -3; i <= 3; i++) {
+    const strike = atm + i * step
+    for (const type of ['call', 'put'] as const) {
+      const n = options.length
+      const intrinsic = Math.max(0, type === 'call' ? price - strike : strike - price)
+      const timeValue = price * 0.022 * Math.max(0.15, 1 - Math.abs(strike - price) / (price * 0.12))
+      // most trades sit near the money; calls a little above it, puts a little below
+      const near = Math.abs(i + (type === 'call' ? -1 : 1))
+      options.push({
+        strike,
+        type,
+        expiry: FNO_EXPIRY,
+        price: tick(intrinsic + timeValue * (1 + wiggle(seed, n) * 0.3)),
+        changePct: round(wiggle(seed, n + 20) * 24),
+        volume: Math.round((60_000 / (1 + near)) * (0.7 + Math.abs(wiggle(seed, n + 40)))),
+      })
+    }
+  }
+  return {
+    putOi: Math.round((40_00_000 + Math.abs(wiggle(seed, 60)) * 40_00_000) / 25) * 25,
+    callOi: Math.round((40_00_000 + Math.abs(wiggle(seed, 61)) * 40_00_000) / 25) * 25,
+    options: options.sort((a, b) => b.volume - a.volume).slice(0, 8),
+    // sample: each later month trades a little above the stock (cost of carry ≈ 0.6% a month)
+    futures: FUTURE_EXPIRIES.map((expiry, i) => ({
+      expiry,
+      price: tick(price * (1 + 0.006 * (i + 1)) * (1 + wiggle(seed, 70 + i) * 0.002)),
+      changePct: round(((price - (price / (1 + wiggle(seed, 3) * 0.04))) / price) * 100 + wiggle(seed, 80 + i) * 0.3),
+    })),
+  }
+}
+
+/** The sample holding on the stock page ("Your Holdings", the "Holds this stock" setting): 2 shares bought a little
+ *  above yesterday's close, so it reads as a small loss, as in the live app. FICTIONAL. */
+export type StockHolding = { qty: number; avg: number; tp: number; sl: number }
+/** To the exchange's 0.05 tick. */
+const tick = (n: number) => Math.round(n * 20) / 20
+export const stockHolding = (page: StockPageData): StockHolding => {
+  const avg = tick(page.prevClose * 1.0093)
+  // The TP/SL when the "TP/SL set on holding" setting is on: take profit 8% above the average, stop loss 5% below.
+  return { qty: 2, avg, tp: tick(avg * 1.08), sl: tick(avg * 0.95) }
+}
+
+/** Trade Ideas (live app, Home): an analyst call per stock — the profit it targets and how it moved this week. */
+export type TradeIdea = { symbol: string; potentialPct: number; moved7dPct: number }
+export const tradeIdeas: TradeIdea[] = [
+  { symbol: 'DIVISLAB', potentialPct: 18.4, moved7dPct: 0.51 },
+  { symbol: 'HAL', potentialPct: 12.6, moved7dPct: -1.12 },
+  { symbol: 'TATASTEEL', potentialPct: 9.8, moved7dPct: 2.04 },
+  { symbol: 'TITAN', potentialPct: 7.2, moved7dPct: 0.36 },
+]
 ```
 
 ### `src/flows/stocks/index.tsx`
@@ -30622,6 +31354,8 @@ import { t } from './copy'
 import { activeHomeVersions, DEFAULT_HOME_VERSION } from './components/homeVersions'
 import { themes, themeScreenId, type ThemeId, type UsState } from './components/us/data'
 import { ThemePage } from './screens/ThemePage'
+import { IdeaPage } from './screens/IdeaPage'
+import { ideaBaskets, ideaScreenId } from './data'
 import { BrandsPage } from './screens/BrandsPage'
 import { AnalystPicksPage } from './screens/AnalystPicksPage'
 import { setUsJourney, useUsJourney } from '../../shared/userStatus'
@@ -30643,7 +31377,7 @@ function StockPageFromAnywhere({ onBack, ...props }: ComponentProps<typeof Stock
   return <StockPage {...props} onBack={() => { if (!preview.back?.()) onBack() }} />
 }
 
-const chrome = (go: Go) => ({ onStock: (sym: string) => { openStock(sym); go('stocks-32') }, onTab: (t: Parameters<typeof goToTab>[1]) => goToTab(go, t), onSearch: (m: 'in' | 'us') => go(searchFor(m)), onProfile: () => go('profile-01'), onWatchlist: () => go('market-11'), onCommodities: () => go('fno-08'), onAddMoney: () => go('deposit-01') })
+const chrome = (go: Go) => ({ onStock: (sym: string) => { openStock(sym); go('stocks-32') }, onTab: (t: Parameters<typeof goToTab>[1]) => goToTab(go, t), onSearch: (m: 'in' | 'us') => go(searchFor(m)), onProfile: () => go('profile-01'), onWatchlist: () => go('market-11'), onCommodities: () => go('fno-08'), onAddMoney: () => go('deposit-01'), onIdea: (id: string) => go(ideaScreenId(id)) })
 
 /** Wallet icon on the US tab, by where the user is (screens of the US Stocks flow): Indian wallet · under review · failed · $0 · funded. */
 // The Indian stock page's Buy / Sell open the shared order pad (US Stocks flow) in its Indian version (23 Nov, the
@@ -30652,6 +31386,9 @@ const chrome = (go: Go) => ({ onStock: (sym: string) => { openStock(sym); go('st
 const indianPad = (go: Go) => ({
   onBuy: () => { setPadMarket('india'); go('us-stocks-33') },
   onSell: () => { setPadMarket('india'); go('us-stocks-47') },
+  // F&O tab (26 Nov): the F&O flow's option chain and Scalper — they show their own sample underlying, not this stock.
+  onOptionChain: () => go('fno-17'),
+  onScalpPro: () => go('fno-05'),
 })
 const walletFor: Record<UsState, string> = { kyc: 'us-stocks-53', activate: 'us-stocks-53', review: 'us-stocks-55', support: 'us-stocks-57', failed: 'us-stocks-56', activated: 'us-stocks-20', onTheWay: 'us-stocks-28', ready: 'us-stocks-59', holding: 'us-stocks-59' }
 
@@ -30708,6 +31445,11 @@ export const stocks: Flow = {
   description: 'The Stocks tab — the home after login: indices, holdings, products, movers, watchlists, ideas.',
   figmaFile: '',
   options: [
+    // The stock page's "Your Holdings" card (28 Nov, the user, from the live app): shown when the user holds the stock.
+    { id: 'stockHolding', group: 'Stock page', label: 'Holds this stock', picker: 'toggle', values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], default: 'on', floatOn: ['stocks-32', 'stocks-33', 'stocks-34'] },
+    // The holding's TP/SL: off = the grey "Protect your order" strip, on = the green applied strip (28 Nov, user).
+    { id: 'stockTpsl', group: 'Stock page', label: 'TP/SL set on holding', picker: 'toggle', values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], default: 'off', floatOn: ['stocks-32', 'stocks-33', 'stocks-34'] },
+    { id: 'stockSip', group: 'Stock page', label: 'Has a SIP', picker: 'toggle', values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], default: 'off', floatOn: ['stocks-32', 'stocks-33', 'stocks-34'] },
     // Jojo's homepage versions (designs/lemonn-us-stocks-design.html "Homepage version"): applies to every Home screen.
     {
       id: 'homeVersion',
@@ -30737,6 +31479,8 @@ export const stocks: Flow = {
     // are archived (19 Nov): still in the code (Discover.tsx, Instruments.tsx), no longer offered.
     // Archived 24 Nov (the user's call): the Shortcuts setting — the circles (v6) are the shortcuts; the card stays in the code.
     { id: 'usComingSoon', group: 'Home', label: 'US Stocks coming soon', picker: 'toggle', values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], default: 'off', floatOn: HOME_SCREEN_IDS },
+    // The coming-soon page's flag (25 Nov): V2 the flag melting into the white circle (default) · V1 the white circle as it was.
+    { id: 'usSoonFlag', group: 'Home', label: 'Coming soon flag', showIf: { usComingSoon: ['on'] }, values: [{ value: 'merged', label: 'V2 · Flag merging' }, { value: 'circle', label: 'V1 · White circle' }], default: 'merged', floatOn: HOME_SCREEN_IDS },
     // US tab, Discover ETFs: the region pills with their round flags (default) or text only — testing whether the flags are too much (3 Nov).
     // Archived 18 Nov (the user's call): "Chips" on the US home rows (Top Movers, Heatmap, ETFs). V2 kept (L3's primary
     // switcher pill + outlined-selected chips); the V1 hand-made switcher stays in UsHome.tsx behind US_CHIPS_V1.
@@ -30786,13 +31530,26 @@ export const stocks: Flow = {
     { id: 'stocks-32', name: 'Stock · Overview', figma: '', badge: 'new', note: 'Rebuilt from the live app (ADB, 2026-11-02). The top part follows the US stock page: change over the chart range, NSE / BSE switch, line chart, ranges.', render: (go) => <StockPageFromAnywhere {...indianPad(go)} onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
     { id: 'stocks-33', name: 'Stock · depth & about', figma: '', badge: 'new', note: 'Scrolled: the Actionbar shows symbol + price, the tabs stick under it. About Company opened (Read more).', render: (go) => <StockPage {...indianPad(go)} scrollTo="depth" aboutOpen onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
     { id: 'stocks-34', name: 'Stock · shareholding & financials', figma: '', badge: 'new', note: 'Quarter chips change the bars; Quarterly ⇅ switches the Financials to yearly; Revenue / Profit / Networth.', render: (go) => <StockPage {...indianPad(go)} scrollTo="shareholding" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
-    { id: 'stocks-35', name: 'Stock · Events', figma: '', badge: 'new', note: 'Events by year, latest first; Filters on the first year; View more lists older years.', render: (go) => <StockPage {...indianPad(go)} tab="events" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
-    { id: 'stocks-36', name: 'Stock · event details', figma: '', badge: 'new', note: 'A tapped event: period and release date.', render: (go) => <StockPage {...indianPad(go)} tab="events" sheet="event" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
-    { id: 'stocks-37', name: 'Stock · event filters', figma: '', badge: 'new', note: 'Choose filter: one checkbox per event type, Done applies.', render: (go) => <StockPage {...indianPad(go)} tab="events" sheet="filter" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
-    { id: 'stocks-38', name: 'Performance (ⓘ)', figma: '', badge: 'new', note: 'Daily Performance ⓘ: what each number means.', render: (go) => <Glossary kind="performance" onBack={() => go('stocks-32')} /> },
-    { id: 'stocks-39', name: 'Glossary · Fundamentals (ⓘ)', figma: '', badge: 'new', note: 'Fundamentals ⓘ: what each ratio means.', render: (go) => <Glossary kind="fundamentals" onBack={() => go('stocks-32')} /> },
+    { id: 'stocks-35', stateOf: 'stocks-32', name: 'Stock · Events', figma: '', badge: 'new', note: 'Events by year, latest first; Filters on the first year; View more lists older years.', render: (go) => <StockPage {...indianPad(go)} tab="events" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
+    { id: 'stocks-36', stateOf: 'stocks-32', name: 'Stock · event details', figma: '', badge: 'new', note: 'A tapped event: period and release date.', render: (go) => <StockPage {...indianPad(go)} tab="events" sheet="event" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
+    { id: 'stocks-37', stateOf: 'stocks-32', name: 'Stock · event filters', figma: '', badge: 'new', note: 'Choose filter: one checkbox per event type, Done applies.', render: (go) => <StockPage {...indianPad(go)} tab="events" sheet="filter" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
+    { id: 'stocks-50', stateOf: 'stocks-32', name: 'Stock · F&O', figma: '', badge: 'new', note: 'Only for stocks traded in F&O (most large caps; the API says per stock): a third tab after Overview and Events, redone in L3 from the live app. Open Interest (OI): total put and call OI, a put | call split bar (L3 gap: no split ProgressBar), the put : call ratio. Top options by trade volume (or price, via the Volume ⇅ select), All / Call / Put; a row opens the option chain. Other {symbol} Futures: the three monthly futures as cards that swipe sideways, near month first. On this tab the dock is Option Chain (fno-17) · ScalpPro (fno-05). Shown on Reliance.', render: (go) => <StockPage {...indianPad(go)} symbol="RELIANCE" tab="fno" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
+    { id: 'stocks-51', stateOf: 'stocks-32', name: 'Stock · no F&O', figma: '', badge: 'new', note: 'A stock not traded in F&O (South Indian Bank): Overview and Events only, the usual SIP · Buy · Sell dock.', render: (go) => <StockPage {...indianPad(go)} symbol="SOUTHBANK" onBack={() => go('stocks-01')} onGlossary={(k) => go(k === 'performance' ? 'stocks-38' : 'stocks-39')} /> },
+    { id: 'stocks-38', name: 'Stock · Performance (ⓘ)', figma: '', badge: 'new', note: 'Daily Performance ⓘ: what each number means.', render: (go) => <Glossary kind="performance" onBack={() => go('stocks-32')} /> },
+    { id: 'stocks-39', name: 'Stock · Glossary · Fundamentals (ⓘ)', figma: '', badge: 'new', note: 'Fundamentals ⓘ: what each ratio means.', render: (go) => <Glossary kind="fundamentals" onBack={() => go('stocks-32')} /> },
     // The launch splash (hidden at launch for now).
-    { id: 'stocks-40', name: 'Splash', figma: '', badge: 'new', tab: true, note: 'The launch splash: the Lemonn logo centred for 2 s, then it fades into Home (a tap skips ahead). Hidden at launch for now (src/shared/ui/Splash: SPLASH_SCREENS is empty), so the app opens straight on the home; this page still plays it.', render: (go) => <SplashScreen onDone={() => go('stocks-01')} home={<HomeInState go={go} />} /> },
+    { id: 'stocks-40', stateOf: 'stocks-01', name: 'Splash', figma: '', badge: 'new', tab: true, note: 'The launch splash: the Lemonn logo centred for 2 s, then it fades into Home (a tap skips ahead). Hidden at launch for now (src/shared/ui/Splash: SPLASH_SCREENS is empty), so the app opens straight on the home; this page still plays it.', render: (go) => <SplashScreen onDone={() => go('stocks-01')} home={<HomeInState go={go} />} /> },
+    // Invest in Ideas: one page per basket (26 Nov, the user: the live app's basket page, in the new design).
+    ...ideaBaskets.map((basket, i) => ({
+      id: ideaScreenId(basket.id),
+      name: `Invest in Ideas · ${basket.name}`,
+      figma: '',
+      badge: 'new' as const,
+      note: i === 0
+        ? 'A basket from Home\'s Invest in Ideas. Back + "Invest in Ideas"; the basket\'s logos, name (count), what ties its stocks together and "quoted as an example"; a hairline; its stocks as list rows (→ the stock page); "More ideas": the other baskets as Home\'s rail of cards (→ their pages). No returns: the API has none for a basket.'
+        : `Invest in Ideas, opened on ${basket.name}. Same page as stocks-41.`,
+      render: (go: Go) => <IdeaPage basket={basket.id} onStock={(sym) => { openStock(sym); go('stocks-32') }} onIdea={(id) => go(ideaScreenId(id))} />,
+    })),
   ],
 }
 ```
@@ -31161,8 +31918,13 @@ export function Glossary({ kind, onBack }: { kind: keyof typeof TERMS; onBack: (
 }
 
 /* Smart Invest sits on the brand tint, edge to edge. */
+.tinted[data-tint='discover'] {
+  background: var(--l3-surface-accent-discover-light);
+}
+
 .tinted[data-tint='brand'] {
-  background: var(--l3-surface-accent-brand-light);
+  /* Half-strength brand tint (L3 has no lighter brand surface: L3 gap). */
+  background: color-mix(in srgb, var(--l3-surface-accent-brand-light) 50%, var(--l3-surface-primary));
 }
 
 /*
@@ -31317,6 +32079,7 @@ export function Glossary({ kind, onBack }: { kind: keyof typeof TERMS; onBack: (
 .stickySwitch {
   position: relative;
   margin-bottom: var(--l3-spacing-12);
+  padding-top: var(--l3-spacing-08); /* 8 between the top bar and the IN / US tabs, as F&O home V2 (30 Nov, the user) */
 }
 
 /* Ticker above the tabs (18 Nov): 12 between the strip and the tabs. The 12 under the tabs stays as plain space down to
@@ -31730,6 +32493,11 @@ export function Glossary({ kind, onBack }: { kind: keyof typeof TERMS; onBack: (
 .marquee[data-docked] .band {
   box-shadow: none;
 }
+
+/* Under the index marquee while KYC isn't done (30 Nov, user): a Ghost Small link to KYC, centred. */
+.tickerBetween .kycPricesNote { padding-top: var(--l3-spacing-16); }
+/* Secondary text, not the ghost's primary (30 Nov, user). FLAG (L3 gap): Button has no secondary-content ghost. */
+.kycPricesNote > button[data-variant] { --btn-content: var(--l3-content-secondary); }
 ```
 
 ### `src/flows/stocks/screens/Home.tsx`
@@ -31737,11 +32505,12 @@ export function Glossary({ kind, onBack }: { kind: keyof typeof TERMS; onBack: (
 ```tsx
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Aerobar } from '@l3/components/Aerobar'
+import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
 import { Inset } from '@l3/components/Inset'
 import { Section } from '@l3/components/Section'
 import { Stack } from '@l3/components/Stack'
-import { msAnalyticsFill, msOilBarrelFill, msBoltFill, msBookmarkFill, msCandlestickChartFill, msCategoryFill, msCheckCircle, msCurrencyRupee, msDonutSmallFill, msGridViewFill, msInterestsFill, msLightbulbFill, msPieChartFill, msRedeem, msRocketLaunchFill, msScheduleFill, msShoppingBasketFill, msSmartToyFill, msStorefrontFill } from '@l3/icons/material'
+import { msAnalyticsFill, msOilBarrelFill, msBoltFill, msBookmarkFill, msCandlestickChartFill, msCategoryFill, msCheckCircle, msChevronRight, msCurrencyRupee, msDonutSmallFill, msGridViewFill, msInterestsFill, msLightbulbFill, msPieChartFill, msRedeem, msRocketLaunchFill, msScheduleFill, msShoppingBasketFill, msSmartToyFill, msStorefrontFill } from '@l3/icons/material'
 import { useAutoAdvance, useFlowOption, usePreview } from '../../../shared/prototype'
 import { user } from '../../../shared/data/user'
 import { useTheme } from '@l3/theme'
@@ -31749,7 +32518,7 @@ import { viewUsStock } from '../../../shared/data/usStocks'
 import { MainNav, rememberStocksHome, takeStocksTab, type Section as NavSection } from '../../../shared/ui/MainNav'
 import { Screen } from '../../../shared/ui/Screen'
 import { Disclosure, IdeaBaskets } from '../components/Ideas'
-import { Announcement, Highlights, Sectors, SmartInvest } from '../components/Invest'
+import { Announcement, Highlights, Sectors, SmartInvest, TradeIdeas } from '../components/Invest'
 import { HoldingsSummary, HoldingsSwitcher, IndexPill, IndexStrip, ProductCards, type HoldingsView } from '../components/Overview'
 import { ProductRowF1 } from '../components/ProductRowF1'
 import { MarketSwitch, MarketTabs, PinnedMarketTabs, type Market } from '../components/MarketTabs'
@@ -31863,6 +32632,8 @@ type Props = {
   onUsPicks?: () => void
   /** US tab: Brands You Know's View all → the Brands page. */
   onUsBrands?: () => void
+  /** An Invest in Ideas card → that basket's page. */
+  onIdea?: (id: string) => void
   /** Prototype: after 2 s go on to this screen (the under-review Home moves on to "activated" by itself). */
   autoNext?: string
   /** A sheet over the page: the US Stocks intro, "activation submitted". */
@@ -31915,7 +32686,7 @@ const riskAgreedThisSession = () => {
   try { return sessionStorage.getItem(RISK_AGREED_KEY) === '1' } catch { return false }
 }
 
-export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, onSearch, onWatchlist, onProfile, onWallet, onCommodities, onAddMoney, usState = 'activate', onActivateUs, onUsAddMoney, onUsHoldings, onInHoldings, onUsStock, onUsMarket, onUsTheme, onUsEtfs, onUsFractional, onUsEtf, onUsPicks, onUsBrands, autoNext, sheet, introOnOpen = false }: Props) {
+export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, onSearch, onWatchlist, onProfile, onWallet, onCommodities, onAddMoney, usState = 'activate', onActivateUs, onUsAddMoney, onUsHoldings, onInHoldings, onUsStock, onUsMarket, onUsTheme, onUsEtfs, onUsFractional, onUsEtf, onUsPicks, onUsBrands, onIdea, autoNext, sheet, introOnOpen = false }: Props) {
   // Money on the way: its card opens the deposit explainer over Home (the timed move to "money ready" waits while it's open).
   const [explaining, setExplaining] = useState(false)
   const depositsOnTheWay = useDepositsOnTheWay()
@@ -32269,6 +33040,13 @@ export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, 
   // user holds a US stock. Header card on: the holdings sit inside the card — on IND always, on US once activated (with
   // the state's next step, e.g. Add money, below them).
   const inCard = (node: ReactNode) => <Inset paddingInline="16" paddingBlock="00">{node}</Inset>
+  // KYC not done (User status "Not active · KYC pending"): the index prices aren't live yet, said under the marquee (30 Nov,
+  // user), with a chevron because it opens KYC. L3 Ghost Small button (an inline link, not a dock action).
+  const kycPricesNote = (
+    <Stack align="center" className={styles.kycPricesNote}>
+      <Button variant="ghost" size="sm" iconRight={<Icon icon={msChevronRight} />} onClick={onActivateUs}>{t('home.kycPrices')}</Button>
+    </Stack>
+  )
   // A version without the IND / US switch: only the IND summary.
   const inSummaryTop = () => {
     return headerCard ? inCard(<UsActivationCard holdings={<HoldingsSummary onOpen={onInHoldings} />} />) : <HoldingsSummary onOpen={onInHoldings} />
@@ -32419,7 +33197,9 @@ export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, 
             : f1 && m === 'us' && usState === 'onTheWay' ? (heroCards
               ? <UsHero empty onHoldings={onUsHoldings}>{oneCard ? <TransferStatusCard onOpen={() => setExplaining(true)} /> : <Stack gap="16"><TransferStatusCard onOpen={() => setExplaining(true)} />{cardsRail(m)}</Stack>}</UsHero>
               : <UsHero empty onHoldings={onUsHoldings}><TransferStatusCard onOpen={() => setExplaining(true)} /></UsHero>)
-            : f1 ? <HeroShell market={m} tone={shellTone} subtle={preActivation || justActivated}>{heroCards && !oneCard ? <Stack gap="16">{inCard(topCard(m))}{inCard(cardsRail(m))}</Stack> : inCard(topCard(m))}</HeroShell>
+            // Not activated yet (every state before Active): the market ticker still runs, right under the KYC / activation
+            // card, and pins under the tabs on scroll like the activated hero's (30 Nov, the user's call).
+            : f1 ? <HeroShell market={m} tone={shellTone} subtle={preActivation || justActivated}>{heroCards && !oneCard ? <Stack gap="16">{inCard(topCard(m))}{inCard(cardsRail(m))}</Stack> : preActivation && tickerInHero ? <Stack gap="16">{inCard(topCard(m))}{inCard(heroTicker(m))}</Stack> : inCard(topCard(m))}</HeroShell>
             : inCard(topCard(m))}
         </div>
       ))}
@@ -32529,7 +33309,7 @@ export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, 
         ) : usComingSoon && tab === 'us' ? null : (
           <Stack key="summary" gap="24" className={styles.summary} data-hero={heroTop || undefined}>
             {usState === 'kyc'
-              ? (f1 ? <HeroShell market={tab} subtle>{inCard(<UsActivationCard spec={inKycCard} onCta={onActivateUs} />)}</HeroShell> : inCard(<UsActivationCard spec={inKycCard} onCta={onActivateUs} />))
+              ? (f1 ? <HeroShell market={tab} subtle>{tickerInHero ? <Stack gap="16">{inCard(<UsActivationCard spec={inKycCard} onCta={onActivateUs} />)}{inCard(<Stack gap="16">{heroTicker(tab)}{kycPricesNote}</Stack>)}</Stack> : inCard(<UsActivationCard spec={inKycCard} onCta={onActivateUs} />)}</HeroShell> : inCard(<UsActivationCard spec={inKycCard} onCta={onActivateUs} />))
               : hasSwitch ? topCards : inSummaryTop()}
             {/* The US tab has no tiles here (every version): its quick access is the shortcuts in the white body. No empty
                 box either, or the summary's gap would leave 24 of extra grey under the card. */}
@@ -32541,7 +33321,7 @@ export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, 
           </Stack>
         )}
         {/* V19: the index marquee between the hero (the header) and the feed (the body), scrolling with the page. */}
-        {tickerBetween && <div ref={betweenStrip} className={styles.tickerBetween} data-hero={heroTop || undefined}>{indexStrip}</div>}
+        {tickerBetween && <div ref={betweenStrip} className={styles.tickerBetween} data-hero={heroTop || undefined}>{indexStrip}{usState === 'kyc' && kycPricesNote}</div>}
         {version.place === 'mid' && !hub && <MarketSwitchFor version={version} value={tab} onChange={(next) => switchTo(next)} />}
         {/* The white sheet stays; only what's on it changes (with the tiles above, in one movement). */}
         <div className={hub ? `${styles.feed} ${styles.hubFeed}` : feedClass} data-hero={heroTop || undefined} data-feed>
@@ -32567,7 +33347,8 @@ export function Home({ scrollTo = 'top', market = 'in', movers, onStock, onTab, 
               <Announcement />
               <div data-home="sectors"><Sectors /></div>
               <div data-home="highlights"><Highlights /></div>
-              <div data-home="more"><IdeaBaskets /></div>
+              <Section paddingBlock="24" className={styles.tinted} data-tint="discover" data-home="trade-ideas"><TradeIdeas onStock={onStock} onBuy={onStock} /></Section>
+              <div data-home="more"><IdeaBaskets onOpen={onIdea} /></div>
               <Disclosure />
             </Stack>
           ) : usComingSoon ? (
@@ -32645,6 +33426,98 @@ function horizontalRail(el: HTMLElement, root: HTMLElement): HTMLElement | null 
 }
 ```
 
+### `src/flows/stocks/screens/IdeaPage.module.css`
+
+```css
+/* About the basket: a hairline separates it from the list of its stocks (as the Portfolio pages' sections). */
+.about {
+  border-bottom: 1px solid var(--l3-border-light);
+}
+
+.name {
+  margin: 0;
+  font: var(--l3-text-heading-18);
+  color: var(--l3-content-primary);
+}
+
+.desc {
+  margin: 0;
+  font: var(--l3-text-description-14);
+  color: var(--l3-content-secondary);
+}
+
+/* "Quoted as an example": the page's fine print. */
+.disclaimer {
+  margin: 0;
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
+}
+```
+
+### `src/flows/stocks/screens/IdeaPage.tsx`
+
+```tsx
+// stocks-41 …: one Invest in Ideas basket — what a card on Home opens (26 Nov, the user: as the live app's page, in the
+// new design, like the US theme page). Back + "Invest in Ideas", then:
+// 1. About the basket: its logos overlapping, its name with the stock count in brackets, a line on what ties the stocks
+//    together and "quoted as an example, not as a recommendation". A hairline closes it.
+// 2. Its stocks as edge-to-edge list rows (logo, symbol, name, price, today's move), as a US theme's "All stocks".
+// 3. "More ideas": the other baskets as the same rail of cards as Home's (each opens its own page).
+// No return anywhere: the API sends none for a basket.
+import { Actionbar } from '@l3/components/Actionbar'
+import { Section } from '@l3/components/Section'
+import { Stack } from '@l3/components/Stack'
+import { usePreview } from '../../../shared/prototype'
+import { useMarketSnapshot } from '../../../shared/data/companies'
+import { formatInr } from '../../../shared/money'
+import { Screen } from '../../../shared/ui/Screen'
+import { StockListCard } from '../../../shared/ui/StockListCard'
+import { IdeaBaskets } from '../components/Ideas'
+import { LogoStack } from '../components/us/ThemeCard'
+import { t } from '../copy'
+import { ideaBaskets } from '../data'
+import styles from './IdeaPage.module.css'
+
+type IdeaPageProps = {
+  /** The basket shown (the card that was tapped). */
+  basket: string
+  /** A stock was tapped → its page. */
+  onStock?: (symbol: string) => void
+  /** Another basket from "More ideas" → its page. */
+  onIdea?: (id: string) => void
+}
+
+export function IdeaPage({ basket: id, onStock, onIdea }: IdeaPageProps) {
+  useMarketSnapshot()
+  const { back, go } = usePreview()
+  const basket = ideaBaskets.find((b) => b.id === id) ?? ideaBaskets[0]
+  return (
+    <Screen
+      top={<Actionbar title={t('baskets.title')} headingLevel={2} onBack={() => { if (!back?.()) go('stocks-01') }} backLabel={t('baskets.back')} />}
+    >
+      <Stack gap="32">
+        <Stack gap="00">
+          <Section paddingInline="16" paddingBlock="24" gap="12" className={styles.about} aria-label={basket.name}>
+            <LogoStack logos={basket.stocks.map((s) => ({ key: s.symbol, src: s.logoUrl, initials: s.initials }))} max={5} />
+            <Stack gap="08">
+              <h3 className={styles.name}>{t('baskets.nameCount', { name: basket.name, count: basket.stocks.length })}</h3>
+              <p className={styles.desc}>{basket.description}</p>
+            </Stack>
+            <p className={styles.disclaimer}>{t('baskets.disclaimer')}</p>
+          </Section>
+          <Stack gap="00">
+            {basket.stocks.map((s) => (
+              <StockListCard key={s.symbol} symbol={s.symbol} name={s.name} logoUrl={s.logoUrl} initials={s.initials} price={formatInr(s.price)} changePct={s.changePct} look="list" onOpen={onStock ? () => onStock(s.symbol) : undefined} />
+            ))}
+          </Stack>
+        </Stack>
+        <IdeaBaskets title={t('baskets.more')} except={basket.id} onOpen={onIdea} />
+      </Stack>
+    </Screen>
+  )
+}
+```
+
 ### `src/flows/stocks/screens/StockPage.module.css`
 
 ```css
@@ -32655,25 +33528,50 @@ function horizontalRail(el: HTMLElement, root: HTMLElement): HTMLElement | null 
 .page { padding-block: var(--l3-spacing-08) var(--l3-spacing-32); }
 .grow { flex: 1; min-width: 0; }
 
-.name { margin: 0; font: var(--l3-text-heading-18); }
+.name { margin: 0; font: var(--l3-text-heading-14); }
 .price { font: var(--l3-text-heading-24); white-space: nowrap; }
-.change { display: inline-flex; align-items: center; gap: var(--l3-spacing-04); font: var(--l3-text-label-16); white-space: nowrap; }
+.change { display: inline-flex; align-items: center; gap: var(--l3-spacing-04); font: var(--l3-text-label-14); white-space: nowrap; }
 .up { color: var(--l3-content-accent-indicator-up-default); }
 .down { color: var(--l3-content-accent-indicator-down-default); }
+.period { color: var(--l3-content-secondary); }
 .compactPrice { display: inline-flex; align-items: center; gap: var(--l3-spacing-04); }
 .chart { height: var(--app-size-stock-chart); }
 
+/* Overview / Events / F&O share the width equally (FLAG L3 gap: Tabs' fill grows each tab from its label width,
+   so a longer label gets a wider tab). */
+.stockTabs.stockTabs > [role='tab'] { flex: 1 1 0; min-width: 0; }
 /* The in-page tabs keep their place while the Actionbar shows the stuck copy. */
 .tabsSlot[data-stuck] { visibility: hidden; }
 
-.sip.sip { flex: none; }
+/* SIP: the Figma "spi butotn" (4018:39843) as drawn — white, the intense grey border, radius 8, the green calendar
+   icon (20, Figma asset) over "SIP" in bold 12 / 16, padding 6 top, 8 sides. FLAG (L3 gap): Button has no stacked
+   icon-over-label layout or this border / radius, so they are set on the button's own variables here. Kept at the
+   dock's 48 height (Figma's 6 + 20 + 16 + 8 would be 50). */
+.sip.sip {
+  --btn-radius: var(--l3-radius-08);
+  --btn-icon-size: var(--l3-icon-size-20);
+  --btn-border: var(--l3-border-intense);
+  --btn-surface: var(--l3-surface-primary);
+  --btn-padding-inline: var(--l3-spacing-08);
+  --btn-label-padding: 0;
+  --btn-gap: 0;
+  --btn-font: var(--l3-text-heading-12);
+  flex: none;
+  width: var(--l3-size-control-lg);
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: var(--l3-spacing-06);
+  padding-bottom: var(--l3-spacing-06);
+  color: var(--l3-content-primary);
+}
 
 /* Overview (23 Nov, synced with the US stock page): white cards with a hairline border come from L3 Card (static);
    section headings at heading 16 (L3 gap: SectionHeader has no 16 size). */
 .heading h2 { font: var(--l3-text-heading-16); }
 /* Events keep a bordered white box per year, like the cards. */
 .panel { display: flex; flex-direction: column; border-radius: var(--l3-radius-12); background: var(--l3-surface-default); box-shadow: inset 0 0 0 1px var(--l3-border-light); }
-.boostIcon { display: inline-grid; place-items: center; width: var(--l3-size-40); height: var(--l3-size-40); border-radius: var(--l3-radius-full); background: var(--l3-surface-accent-success-light); color: var(--l3-content-accent-success-default); }
+/* The SIP card's icon: green, no circle behind it (30 Nov, user: "remove the green bg"). */
+.boostIcon { display: inline-grid; place-items: center; color: var(--l3-content-accent-success-default); }
 
 /* A stat: its name (description 12, secondary) over its value (heading 12). */
 .stat { display: flex; flex-direction: column; gap: var(--l3-spacing-04); min-width: 0; }
@@ -32714,7 +33612,7 @@ function horizontalRail(el: HTMLElement, root: HTMLElement): HTMLElement | null 
 .holders { display: flex; flex-direction: column; gap: var(--l3-spacing-16); margin: 0; padding: 0; list-style: none; }
 .holders li { display: flex; align-items: center; gap: var(--l3-spacing-12); }
 .holder { flex: 1; min-width: 0; font: var(--l3-text-label-14); color: var(--l3-content-primary); }
-.holders .holderBar { flex: none; width: var(--l3-size-64); }
+.holders .holderBar { display: block; flex: none; width: var(--l3-size-64); }
 .pct { flex: none; min-width: var(--l3-size-48); font: var(--l3-text-heading-14); text-align: right; }
 
 /* Company financials: one bar per period (its value above, the period under; the picked one bright), then the
@@ -32761,6 +33659,34 @@ function horizontalRail(el: HTMLElement, root: HTMLElement): HTMLElement | null 
 .eventRow:focus-visible { outline: 2px solid var(--l3-content-accent-discover-default); outline-offset: -2px; }
 .eventTitle { font: var(--l3-text-label-14); color: var(--l3-content-primary); }
 .eventLine { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+
+/* F&O tab: put | call open interest as one bar (L3 gap: ProgressBar has no two-colour split), the put : call ratio
+   under it, the top options as rows with a hairline between. */
+.oiSplit { display: flex; gap: 2px; height: var(--l3-size-08); }
+.oiPut, .oiCall { border-radius: var(--l3-radius-full); }
+.oiPut { flex: none; background: var(--l3-surface-accent-indicator-down-default); }
+.oiCall { flex: 1; background: var(--l3-surface-accent-indicator-up-default); }
+.pcr { display: flex; justify-content: space-between; align-items: center; margin: 0; padding-top: var(--l3-spacing-12); border-top: 1px solid var(--l3-border-light); }
+.pcr dt { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+.pcr dd { margin: 0; font: var(--l3-text-heading-12); color: var(--l3-content-primary); }
+.optionList { margin: 0; padding: 0; list-style: none; } /* the rows bring their own 16 inline padding */
+.optionList li + li { border-top: 1px solid var(--l3-border-light); }
+/* Other futures: a sideways row of cards running to the screen edges (the tab's 16 inset given back inside), the next
+   card peeking in; name + expiry, a hairline, price · change. */
+.futures { display: flex; gap: var(--l3-spacing-12); margin: 0 calc(-1 * var(--l3-spacing-16)); padding: 0 var(--l3-spacing-16); list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--l3-spacing-16); scrollbar-width: none; }
+.futures li { flex: 0 0 calc(50% - var(--l3-spacing-24)); scroll-snap-align: start; }
+.futureName { font: var(--l3-text-label-16); color: var(--l3-content-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.futureDate { font: var(--l3-text-description-14); color: var(--l3-content-secondary); }
+.futurePrice { border-top: 1px solid var(--l3-border-light); font: var(--l3-text-label-14); color: var(--l3-content-primary); }
+
+/* Your Holdings: the stats 12 from the card's edge; a hairline between the two rows; the TP/SL strip as on the F&O
+   positions card (grey until set). */
+.holdingStats { padding: var(--l3-spacing-12); }
+.hairline { margin: 0; border: 0; border-top: 1px solid var(--l3-border-light); }
+.tpslStrip { background: var(--l3-surface-secondary); cursor: pointer; }
+.tpslStrip[data-set] { background: var(--l3-surface-accent-success-light); }
+.tpslCheck { color: var(--l3-content-accent-success-default); }
+.tpslText { min-width: 0; font: var(--l3-text-label-12); color: var(--l3-content-primary); }
 ```
 
 ### `src/flows/stocks/screens/StockPage.tsx`
@@ -32779,19 +33705,24 @@ import { Select } from '@l3/components/Select'
 import { Stack } from '@l3/components/Stack'
 import { Tabs } from '@l3/components/Tabs'
 import { Tag } from '@l3/components/Tag'
-import { msCandlestickChart, msEventRepeat, msStar, msStarFill } from '@l3/icons/material'
+import { msEventRepeat, msStar, msStarFill } from '@l3/icons/material'
 import { useMarketSnapshot } from '../../../shared/data/companies'
 import { inr } from '../../../shared/data/format'
 import { useOpenStock } from '../../../shared/data/openStock'
+import { useFlowOption } from '../../../shared/prototype'
 import { Screen } from '../../../shared/ui/Screen'
 import { StockEvents } from '../components/StockEvents'
+import { StockFno } from '../components/StockFno'
 import { StockOverview } from '../components/StockOverview'
+import { useChartDraw, useScrollReveal } from '../../../shared/ui/scrollReveal'
 import { t } from '../copy'
-import { CHART_RANGES, EVENT_TYPES, priceSeries, stockPage, type ChartRange, type CorporateEvent, type EventType, type Exchange } from '../data'
+import { CHART_RANGES, EVENT_TYPES, priceSeries, stockFno, stockPage, type ChartRange, type CorporateEvent, type EventType, type Exchange } from '../data'
 import { EventFilterSheet, EventSheet } from '../sheets/EventSheets'
+import sipIcon from '../assets/sip-icon.svg'
+import tvTerminalIcon from '../assets/tv-terminal.svg' // TradingView terminal mark (27 Nov, user)
 import styles from './StockPage.module.css'
 
-export type StockTab = 'overview' | 'events'
+export type StockTab = 'overview' | 'events' | 'fno'
 /** Board frames: open the page scrolled to a part. */
 export type StockPart = 'top' | 'depth' | 'shareholding'
 
@@ -32810,17 +33741,24 @@ type Props = {
   onBuy?: () => void
   onSell?: () => void
   onGlossary: (kind: 'performance' | 'fundamentals') => void
+  /** Board: show this stock instead of the one tapped last. */
+  symbol?: string
+  /** F&O tab (stocks traded in F&O): Option Chain / a top option → the option chain; ScalpPro → the Scalper. */
+  onOptionChain?: () => void
+  onScalpPro?: () => void
 }
 
 /**
  * stocks-32 … 37 · The stock (asset) page — rebuilt from the live app over ADB (2026-11-02; no Figma yet), with the top
  * part shaped like the US stock page: name, price and the change over the chart range, logo; sector and cap tags, the
- * advanced-chart button and the NSE / BSE switch; the line chart and its ranges; Overview / Events tabs. Once the
+ * advanced-chart button and the NSE / BSE switch; the line chart and its ranges; Overview / Events tabs, plus F&O for
+ * stocks traded in F&O (26 Nov; its dock is Option Chain · ScalpPro). Once the
  * header scrolls away the Actionbar shows symbol + price, and the tabs stick under it. SIP · Buy · Sell docked.
  */
-export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', range: initialRange = '1D', exchange: initialExchange = 'NSE', aboutOpen, eventsExpanded, sheet: initialSheet, onBack, onBuy, onSell, onGlossary }: Props) {
+export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', range: initialRange = '1D', exchange: initialExchange = 'NSE', aboutOpen, eventsExpanded, sheet: initialSheet, onBack, onBuy, onSell, onGlossary, symbol, onOptionChain, onScalpPro }: Props) {
   useMarketSnapshot()
-  const page = stockPage(useOpenStock())
+  const opened = useOpenStock()
+  const page = stockPage(symbol ?? opened)
   const [tab, setTab] = useState<StockTab>(initialTab)
   const [range, setRange] = useState<ChartRange>(initialRange)
   const [exchange, setExchange] = useState<Exchange>(initialExchange)
@@ -32831,6 +33769,13 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
   )
 
   const price = page.price[exchange]
+  // "Holds this stock" (Stock page setting): the Overview starts with Your Holdings.
+  const holds = useFlowOption('stocks', 'stockHolding', 'on') === 'on'
+  const tpslSet = useFlowOption('stocks', 'stockTpsl', 'off') === 'on'
+  const hasSip = useFlowOption('stocks', 'stockSip', 'off') === 'on' // the SIP card: start one, or boost yours
+  const fno = stockFno(page.symbol, page.price.NSE)
+  // A stock opened on F&O that has none (another stock tapped since) falls back to Overview.
+  const shownTab: StockTab = tab === 'fno' && !fno ? 'overview' : tab
   const series = priceSeries(page, range, price)
   // 1D: the day's change from the previous close; other ranges: from the first point of the line.
   const from = range === '1D' ? page.prevClose : series[0]
@@ -32841,6 +33786,11 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
   const pageRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLHeadingElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
+  // Scroll reveal (30 Nov, user: as the US Stocks asset page): the open tab's sections come in as they scroll into view.
+  const [body, setBody] = useState<HTMLElement | null>(null)
+  useEffect(() => setBody(pageRef.current?.parentElement ?? null), [])
+  useScrollReveal(body, '[data-reveal-feed] > *', [shownTab])
+  useChartDraw(body, [shownTab, range]) // every chart draws in once on screen; the price chart again on a new range
   const [compact, setCompact] = useState(false)
   const [stuck, setStuck] = useState(false)
   useEffect(() => {
@@ -32870,8 +33820,8 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
     if (body && tabs && stuck) body.scrollTop += tabs.getBoundingClientRect().bottom - body.getBoundingClientRect().top
   }
   const tabs = (
-    <Tabs appearance="underline" width="fill" aria-label={t('stock.tabs')} value={tab} onChange={pickTab}
-      items={[{ value: 'overview', label: t('stock.overview') }, { value: 'events', label: t('stock.events') }]} />
+    <Tabs className={styles.stockTabs} appearance="underline" width="fill" aria-label={t('stock.tabs')} value={shownTab} onChange={pickTab}
+      items={[{ value: 'overview', label: t('stock.overview') }, { value: 'events', label: t('stock.events') }, ...(fno ? [{ value: 'fno', label: t('stock.fno') }] : [])]} />
   )
 
   const watch = t(saved ? 'stock.watchlistRemove' : 'stock.watchlistAdd', { symbol: page.symbol })
@@ -32890,10 +33840,17 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
   // Buy / Sell open the order pad (Indian version, 23 Nov). No SIP flow in the prototype yet: SIP goes nowhere.
   const dock = (
     <ButtonGroup aria-label={t('stock.trade', { symbol: page.symbol })} direction="horizontal">
-      {/* SIP is icon-only, square, so Buy and Sell get the width (19 Nov, the user's call). */}
-      <Button variant="secondary" aria-label={t('stock.sip')} iconLeft={<Icon icon={msEventRepeat} size={20} />} className={styles.sip} onClick={() => {}} />
+      {/* SIP: the Figma "spi butotn" (4018:39843, 26 Nov) — the green calendar icon over a bold SIP, square, so Buy and Sell get the width. */}
+      <Button variant="secondary" iconLeft={<img src={sipIcon} alt="" />} className={styles.sip} onClick={() => {}}>{t('stock.sip')}</Button>
       <Button variant="brand" onClick={onBuy}>{t('stock.buy')}</Button>
       <Button variant="secondary" onClick={onSell}>{t('stock.sell')}</Button>
+    </ButtonGroup>
+  )
+  // F&O tab: the option chain and ScalpPro (both in the F&O flow) take the dock's place.
+  const fnoDock = (
+    <ButtonGroup aria-label={t('stock.fno')} direction="horizontal">
+      <Button variant="secondary" onClick={onOptionChain}>{t('stock.optionChain')}</Button>
+      <Button onClick={onScalpPro}>{t('stock.scalpPro')}</Button>
     </ButtonGroup>
   )
   const sheetEl = sheet?.kind === 'filter'
@@ -32901,18 +33858,21 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
     : sheet?.kind === 'event' ? <EventSheet event={sheet.event} onClose={() => setSheet(null)} /> : undefined
 
   return (
-    <Screen top={top} bottom={dock} sheet={sheetEl}>
+    <Screen top={top} bottom={shownTab === 'fno' ? fnoDock : dock} sheet={sheetEl}>
       <Stack ref={pageRef} gap="24" className={styles.page}>
         <Inset paddingInline="16" paddingBlock="00">
           <Stack gap="16">
             <Stack direction="horizontal" gap="12" align="center" justify="between">
               <Stack gap="04" className={styles.grow}>
                 <h1 ref={nameRef} className={styles.name}>{page.name}</h1>
-                <Stack direction="horizontal" gap="08" align="center" wrap>
+                {/* 30 Nov, the user: the price on its own line, the change under it. */}
+                <Stack gap="04">
                   <p className={styles.price}>{inr(price)}</p>
                   <span className={styles.change}>
-                    <PriceChange value={changePct} size="lg" />
-                    <span className={change < 0 ? styles.down : styles.up}>({change < 0 ? '−' : '+'}{Math.abs(change).toFixed(2)}) {range}</span>
+                    <PriceChange value={changePct} size="md" />
+                    <span className={change < 0 ? styles.down : styles.up}>({change < 0 ? '−' : '+'}{Math.abs(change).toFixed(2)})</span>
+                    {/* 30 Nov, the user: the period in secondary. */}
+                    <span className={styles.period}>{range}</span>
                   </span>
                 </Stack>
               </Stack>
@@ -32922,7 +33882,7 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
               <Stack direction="horizontal" gap="08" wrap>{page.tags.map((tag) => <Tag key={tag} variant="tertiary" color="neutral" size="sm">{tag}</Tag>)}</Stack>
               <Stack direction="horizontal" gap="04" align="center">
                 {/* The advanced (TradingView) chart isn't in the prototype: the button doesn't go anywhere. */}
-                <Button variant="tertiary" size="sm" aria-label={t('stock.tradingView')} iconLeft={<Icon icon={msCandlestickChart} size={20} />} onClick={() => {}} />
+                <Button variant="tertiary" size="sm" aria-label={t('stock.tradingView')} iconLeft={<Icon icon={tvTerminalIcon} size={20} />} onClick={() => {}} />
                 <Select size="sm" subtle aria-label={t('stock.exchange', { exchange })} onClick={() => setExchange(exchange === 'NSE' ? 'BSE' : 'NSE')}>{exchange}</Select>
               </Stack>
             </Stack>
@@ -32930,8 +33890,8 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
         </Inset>
         <Stack gap="16">
           <Inset paddingInline="16" paddingBlock="00">
-            <Chart className={styles.chart} type="line" data={series.map((close) => ({ open: close, high: close, low: close, close }))} trend={change < 0 ? 'down' : 'up'}
-              showVolume={false} showGrid={false} showLastPrice={false} format={(v) => v.toLocaleString('en-IN')} label={t('stock.chart', { name: page.name, range })} />
+            <div data-draw="wipe"><Chart className={styles.chart} type="line" data={series.map((close) => ({ open: close, high: close, low: close, close }))} trend={change < 0 ? 'down' : 'up'}
+              showVolume={false} showGrid={false} showLastPrice={false} format={(v) => v.toLocaleString('en-IN')} label={t('stock.chart', { name: page.name, range })} /></div>
           </Inset>
           <Inset paddingInline="16" paddingBlock="00">
             <Tabs appearance="pill-group" size="sm" width="fill" aria-label={t('stock.ranges')} value={range} onChange={(v) => setRange(v as ChartRange)}
@@ -32940,9 +33900,11 @@ export function StockPage({ tab: initialTab = 'overview', scrollTo = 'top', rang
         </Stack>
         <Stack gap="24">
           <div ref={tabsRef} className={styles.tabsSlot} data-stuck={stuck || undefined}>{tabs}</div>
-          <Inset paddingInline="16" paddingBlock="00">
-            {tab === 'overview'
-              ? <StockOverview page={page} price={price} aboutOpen={aboutOpen} onGlossary={onGlossary} />
+          <Inset paddingInline="16" paddingBlock="00" data-reveal-feed="">
+            {shownTab === 'fno' && fno
+              ? <StockFno symbol={page.symbol} fno={fno} onOption={() => onOptionChain?.()} onFuture={() => onOptionChain?.()} />
+              : shownTab === 'overview'
+              ? <StockOverview page={page} price={price} aboutOpen={aboutOpen} onGlossary={onGlossary} holding={holds} tpslSet={tpslSet} hasSip={hasSip} onSetTpsl={onSell} />
               : <StockEvents events={page.events} shown={shown} expanded={eventsExpanded} onFilters={() => setSheet({ kind: 'filter' })} onEvent={(event) => setSheet({ kind: 'event', event })} />}
           </Inset>
         </Stack>
@@ -58825,6 +59787,8 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
   const key = optionKey(flow, option, fallback)
   try { localStorage.setItem(key, value) } catch { /* storage off: this visit only */ }
   memory.set(key, value)
+  // A link's `o=` value is only where the visit starts: once someone picks in the settings panel, their pick wins.
+  linkOptions.delete(`${flow}.${option}`)
   optionListeners.forEach((l) => l())
 }
 
@@ -58844,6 +59808,21 @@ export const linkParams = (() => {
   } catch { return new URLSearchParams() }
 })()
 export const SHOWCASE = linkParams.has('showcase')
+/**
+ * A presentation link: `?present=<flow>.<option>` (e.g. `?present=fno.expiringVersion`) shows the app with only that
+ * setting's switch — no panel, no settings button, no install prompt, no other floating settings. On a phone it's the
+ * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
+ * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
+ */
+export const PRESENT = (() => {
+  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+  return flow && option ? { flow, option } : null
+})()
+/** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
+export function presentIncludes(flow: string, option: { id: string }) {
+  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+}
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
   const focus = HTMLElement.prototype.focus
@@ -58853,10 +59832,18 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
   const [key, value = ''] = pair.split(':')
   return [key, value] as const
 }))
+/**
+ * A screen's state link (the preview's Link chip): `?exact&o=…#/<screen-id>`. `exact` = the settings not in `o=` are at
+ * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
+ */
+export const EXACT = linkParams.has('exact')
 const picked = (flow: string, option: string, fallback: string) => {
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? readOption(key)
+  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
 }
+
+/** An option's value right now, outside React (the preview's state link). */
+export const optionValue = (flow: string, option: string, fallback: string) => picked(flow, option, fallback) ?? fallback
 
 /** A flow's prototype option: the picked value, or `fallback` (the option's default) when none is picked. */
 export function useFlowOption(flow: string, option: string, fallback: string) {
@@ -59520,8 +60507,6 @@ export const Flag = ({ code }: { code: FlagCode }) => (
 ```tsx
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MaskIcon } from '@l3/components/MaskIcon'
-import { useFlowOption } from '../prototype'
-import { USER_STATUS } from '../userStatus'
 import stocksIcon from './assets/floating-nav/stocks.svg'
 import marketIcon from './assets/floating-nav/market.svg'
 import marketSelectedIcon from './assets/floating-nav/market-selected.svg'
@@ -59531,10 +60516,13 @@ import fnoIcon from './assets/floating-nav/fno.svg'
 import fnoSelectedIcon from './assets/floating-nav/fno-selected.svg'
 import styles from './FloatingNav.module.css'
 
-/** App setting "Bottom navbar" (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating, the default at launch (20 Nov) ·
- * V3 V2's floating nav with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov, user). */
-export const BOTTOM_NAV_OPTION = 'bottomNav'
-const useBottomNavVersion = () => useFlowOption(USER_STATUS, BOTTOM_NAV_OPTION, 'v2') // V2 by default (20 Nov, user)
+/** Bottom navbar, was an app setting (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating · V3 V2's floating nav
+ * with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov). 26 Nov, the user: "keep version 3
+ * default, archive other" — V3 is fixed and the setting is gone; V1 / V2 stay in code here: change this value to bring
+ * one back. */
+type BottomNavVersion = 'v1' | 'v2' | 'v3'
+const BOTTOM_NAV_VERSION = 'v3' as BottomNavVersion
+const useBottomNavVersion = (): BottomNavVersion => BOTTOM_NAV_VERSION
 /** V2 and V3: the floating nav (this frame and its own Figma icons). */
 export const useFloatingNav = () => useBottomNavVersion() !== 'v1'
 /** V3: the chosen tab shows L3's coloured (two-tone brand) icon instead of the black-and-white one. */
@@ -59998,6 +60986,8 @@ type SheetProps = {
   className?: string
   /** 'top' (L3 isBottom=False): drops from the top of the screen, for menus tied to the top (a market or sort picker). */
   placement?: 'bottom' | 'top'
+  /** Under the footer, inside the sheet: the app keypad (<KeypadSlide><Keyboard/></KeypadSlide>) for typed prices. */
+  utility?: ReactNode
 }
 
 type Publish = (id: string, sheet: SheetProps | null) => void
@@ -60063,6 +61053,7 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           aria-label={shown.sheet.label}
           className={shown.sheet.className}
           placement={shown.sheet.placement}
+          utility={shown.sheet.utility}
         >
           {shown.sheet.children}
         </BottomSheet>
@@ -60452,8 +61443,13 @@ export function StockListCard({ symbol, name, logoUrl, initials, logo, tag, pric
 import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
 import { Stack } from '@l3/components/Stack'
-import { msAccountBalanceWallet, msSearch } from '@l3/icons/material'
+import { msSearch } from '@l3/icons/material'
+import walletSvg from './assets/top-bar/wallet.svg'
 import styles from './TopBarAction.module.css'
+
+/** The top bar's wallet icon (30 Nov, the user's own SVG, in place of Material's account_balance_wallet). Masked, so it
+ * takes the button's colour. Every top-bar wallet button uses it. */
+export const walletIcon = walletSvg
 
 /**
  * The app's icon button in a top bar (Actionbar `actions`): the same round button as Home's top bar — a 38 circle with
@@ -60485,7 +61481,7 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
   return (
     <Stack direction="horizontal" align="center" gap="08">
       <TopBarAction icon={msSearch} label={searchLabel} onClick={onSearch} />
-      <TopBarAction icon={msAccountBalanceWallet} label={walletLabel} onClick={onWallet} />
+      <TopBarAction icon={walletIcon} label={walletLabel} onClick={onWallet} />
     </Stack>
   )
 }
@@ -60508,12 +61504,7 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
 
 ```tsx
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Options Botton Nav Icon 2">
-<g id="Vector">
-<path d="M19.9999 7.09802C19.9999 7.65031 19.5522 8.09802 18.9999 8.09802L15.7095 8.09802C15.3453 8.09802 15.0098 8.29607 14.8339 8.615L9.83879 17.6699C9.66285 17.9888 9.32742 18.1869 8.96318 18.1869H4.99989C4.44761 18.1869 3.9999 17.7392 3.9999 17.1869V17.1049C3.9999 16.5526 4.44761 16.1049 4.9999 16.1049H7.84407C8.20829 16.1049 8.54372 15.9068 8.71966 15.5879L13.7147 6.53392C13.8906 6.215 14.2261 6.01697 14.5903 6.01697H18.9999C19.5522 6.01697 19.9999 6.46469 19.9999 7.01697V7.09802ZM19.9286 16.9867C19.9286 17.539 19.4809 17.9867 18.9286 17.9867L14.9999 17.9867C14.4476 17.9867 13.9999 17.539 13.9999 16.9867V16.9047C13.9999 16.3524 14.4476 15.9047 14.9999 15.9047L18.9286 15.9047C19.4809 15.9047 19.9286 16.3524 19.9286 16.9047V16.9867Z" fill="#000" />
-<path d="M3.9999 7.09882C3.9999 7.65116 4.44771 8.0989 5.00005 8.09882L9.00005 8.09818C9.55228 8.0981 9.9999 7.65041 9.9999 7.09818V7.01697C9.9999 6.46468 9.55218 6.01697 8.99989 6.01697L4.99989 6.01697C4.44761 6.01697 3.9999 6.46469 3.9999 7.01697V7.09882Z" fill="#000" />
-</g>
-</g>
+<path d="M6.46154 20.1V18.6H5.11262C4.79733 18.6 4.53313 18.496 4.32 18.288C4.10667 18.0802 4 17.8226 4 17.5152V6.4893C4 6.1769 4.10667 5.9173 4.32 5.7105C4.53313 5.5035 4.79733 5.4 5.11262 5.4H6.46154V3.9C6.46154 3.645 6.55005 3.4313 6.72708 3.2589C6.9041 3.0863 7.12338 3 7.38492 3C7.64667 3 7.86585 3.0863 8.04246 3.2589C8.21928 3.4313 8.30769 3.645 8.30769 3.9V5.4H9.65692C9.972 5.4 10.2362 5.504 10.4495 5.712C10.6627 5.9198 10.7692 6.1774 10.7692 6.4848V17.5107C10.7692 17.8231 10.6627 18.0827 10.4495 18.2895C10.2362 18.4965 9.972 18.6 9.65692 18.6H8.30769V20.1C8.30769 20.355 8.21918 20.5687 8.04215 20.7411C7.86513 20.9137 7.64585 21 7.38431 21C7.12256 21 6.90338 20.9137 6.72677 20.7411C6.54995 20.5687 6.46154 20.355 6.46154 20.1ZM5.84615 16.8H8.92308V7.2H5.84615V16.8ZM15.6923 20.1V15.2307H14.3431C14.028 15.2307 13.7638 15.1268 13.5505 14.919C13.3373 14.711 13.2308 14.4534 13.2308 14.1462V8.7693C13.2308 8.4619 13.3373 8.2043 13.5505 7.9965C13.7638 7.7887 14.028 7.6848 14.3431 7.6848H15.6923V3.9C15.6923 3.645 15.7808 3.4313 15.9578 3.2589C16.1349 3.0863 16.3542 3 16.6157 3C16.8774 3 17.0966 3.0863 17.2732 3.2589C17.4501 3.4313 17.5385 3.645 17.5385 3.9V7.6848H18.8874C19.2027 7.6848 19.4669 7.7887 19.68 7.9965C19.8933 8.2043 20 8.4619 20 8.7693V14.1462C20 14.4534 19.8933 14.711 19.68 14.919C19.4669 15.1268 19.2027 15.2307 18.8874 15.2307H17.5385V20.1C17.5385 20.355 17.4499 20.5687 17.2729 20.7411C17.0959 20.9137 16.8766 21 16.6151 21C16.3533 21 16.1342 20.9137 15.9575 20.7411C15.7807 20.5687 15.6923 20.355 15.6923 20.1ZM15.0769 13.4307H18.1538V9.4845H15.0769V13.4307Z" fill="#000"/>
 </svg>
 ```
 
@@ -60576,11 +61567,152 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
 </svg>
 ```
 
+### `src/shared/ui/assets/top-bar/wallet.svg`
+
+```tsx
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M18.0006 13.5C18.0006 13.7967 17.9127 14.0867 17.7478 14.3334C17.583 14.58 17.3487 14.7723 17.0747 14.8858C16.8006 14.9994 16.499 15.0291 16.208 14.9712C15.917 14.9133 15.6497 14.7704 15.44 14.5607C15.2302 14.3509 15.0873 14.0836 15.0295 13.7926C14.9716 13.5017 15.0013 13.2001 15.1148 12.926C15.2283 12.6519 15.4206 12.4176 15.6673 12.2528C15.9139 12.088 16.204 12 16.5006 12C16.8985 12 17.28 12.158 17.5613 12.4393C17.8426 12.7206 18.0006 13.1022 18.0006 13.5ZM21.7506 10.125V17.625C21.7506 18.4206 21.4346 19.1837 20.872 19.7463C20.3093 20.3089 19.5463 20.625 18.7506 20.625H5.25063C4.45498 20.625 3.69192 20.3089 3.12931 19.7463C2.5667 19.1837 2.25063 18.4206 2.25063 17.625V6.46125C2.23909 6.06009 2.30816 5.66069 2.45375 5.2867C2.59934 4.9127 2.81849 4.57173 3.09822 4.28395C3.37796 3.99618 3.71259 3.76745 4.0823 3.61132C4.45202 3.45519 4.8493 3.37483 5.25063 3.375H17.6256C17.924 3.375 18.2101 3.49353 18.4211 3.70451C18.6321 3.91548 18.7506 4.20163 18.7506 4.5C18.7506 4.79837 18.6321 5.08452 18.4211 5.2955C18.2101 5.50647 17.924 5.625 17.6256 5.625H5.25063C5.15005 5.62495 5.05049 5.64512 4.95787 5.68433C4.86525 5.72354 4.78146 5.78097 4.71149 5.85322C4.64152 5.92546 4.58679 6.01104 4.55057 6.10487C4.51434 6.1987 4.49736 6.29885 4.50063 6.39938V6.40688C4.51638 6.60546 4.60752 6.79048 4.75534 6.92401C4.90316 7.05754 5.09648 7.12946 5.29563 7.125H18.7506C19.5463 7.125 20.3093 7.44107 20.872 8.00368C21.4346 8.56629 21.7506 9.32935 21.7506 10.125ZM19.5006 10.125C19.5006 9.92609 19.4216 9.73532 19.281 9.59467C19.1403 9.45402 18.9495 9.375 18.7506 9.375H5.29563C5.02741 9.37511 4.76026 9.34109 4.50063 9.27375V17.625C4.50063 17.8239 4.57965 18.0147 4.7203 18.1553C4.86095 18.296 5.05172 18.375 5.25063 18.375H18.7506C18.9495 18.375 19.1403 18.296 19.281 18.1553C19.4216 18.0147 19.5006 17.8239 19.5006 17.625V10.125Z" fill="black"/>
+</svg>
+```
+
 ### `src/shared/ui/copy.json`
 
 ```json
 {
   "splash.label": "Lemonn"
+}
+```
+
+### `src/shared/ui/scrollReveal.ts`
+
+```ts
+// Scroll reveal and chart draw-in, for any scrolling screen body (first used by the US Stocks asset pages, 27 Nov, user:
+// "the reveal on scroll animation similar to the Home screen … we have a lot of graphs in the asset page, animate them").
+//
+// useScrollReveal: below the fold, each part of the page fades in (and rises 16) on its own as it scrolls into view,
+// once — a section's header, its chips row, then each card or row (revealPieces). Parts that arrive together are
+// staggered 80 apart; a horizontal rail's cards come in one after another. What is on screen when the page opens shows
+// at once. The Stocks Home does the same in its own code (Home.tsx), tuned to its feed.
+//
+// useChartDraw: every element marked `data-draw="wipe" | "rise" | "sweep"` (a price line, a bar, a ring) starts
+// undrawn and draws in once it is on screen. `--draw-i` on the element staggers bars in a row. Re-run (deps) to draw
+// again, e.g. when the chart's period changes.
+//
+// Both are off with reduced motion and when `enabled` is false (a screen drawn still, as a board backdrop). The CSS is
+// scrollReveal.css (global, keyed by the data attributes these set).
+import { useEffect, type DependencyList } from 'react'
+import './scrollReveal.css'
+
+/** The gap between parts that come into view together (ms). */
+const REVEAL_STAGGER = 80
+/** How far below the screen a part starts coming in (px), so the bottom of the screen is never left empty. */
+const REVEAL_AHEAD = 48
+/** The most steps a batch waits (a fast scroll never queues more than 480 of delay). */
+const REVEAL_MAX_STEPS = 6
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Reveal the parts of `selector` (inside the scrolling `body`) as they scroll into view.
+ * `selector` picks the blocks to split, e.g. '[data-reveal-feed] > *' (each section of the open tab).
+ */
+export function useScrollReveal(body: HTMLElement | null, selector: string, deps: DependencyList, enabled = true) {
+  useEffect(() => {
+    if (!body || !enabled || reducedMotion()) return
+    const fold = body.getBoundingClientRect().bottom
+    const pieces = [...body.querySelectorAll<HTMLElement>(selector)]
+      .flatMap(revealPieces)
+      .filter((el) => el.getBoundingClientRect().top > fold)
+    const rails = new Map<HTMLElement, HTMLElement[]>()
+    for (const el of pieces) {
+      const rail = horizontalRail(el, body)
+      if (rail) rails.set(rail, [...(rails.get(rail) ?? []), el])
+    }
+    const show = (el: HTMLElement, delay: number) => {
+      if (el.dataset.scrollReveal !== 'hidden') return
+      el.style.transitionDelay = `${delay}ms`
+      el.dataset.scrollReveal = 'shown'
+      observer.unobserve(el)
+      // Once in, hand the element back its own transitions (a card's press state). Only its own transition counts:
+      // a chart drawing inside it ends later and bubbles up here.
+      const done = (event: TransitionEvent) => {
+        if (event.target !== el) return
+        el.removeEventListener('transitionend', done)
+        delete el.dataset.scrollReveal
+        el.style.transitionDelay = ''
+      }
+      el.addEventListener('transitionend', done)
+    }
+    const observer = new IntersectionObserver((entries) => {
+      let step = 0
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement
+        if (!entry.isIntersecting || el.dataset.scrollReveal !== 'hidden') continue
+        const rail = horizontalRail(el, body)
+        for (const piece of rail ? rails.get(rail) ?? [el] : [el]) show(piece, Math.min(step++, REVEAL_MAX_STEPS) * REVEAL_STAGGER)
+      }
+    }, { root: body, rootMargin: `0px 0px ${REVEAL_AHEAD}px 0px` })
+    for (const el of pieces) {
+      el.dataset.scrollReveal = 'hidden'
+      observer.observe(el)
+    }
+    return () => {
+      observer.disconnect()
+      for (const el of pieces) { delete el.dataset.scrollReveal; el.style.transitionDelay = '' }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, selector, enabled, ...deps])
+}
+
+/** Draw in every `[data-draw]` chart inside `body` once it is on screen (a fifth of the way up from the bottom). */
+export function useChartDraw(body: HTMLElement | null, deps: DependencyList, enabled = true) {
+  useEffect(() => {
+    if (!body || !enabled || reducedMotion()) return
+    const charts = [...body.querySelectorAll<HTMLElement>('[data-draw]')]
+    // Watch each chart's parent, not the chart: an undrawn chart is clipped to nothing, and the browser counts the clip.
+    const waiting = new Map<Element, HTMLElement[]>()
+    for (const el of charts) {
+      const box = el.parentElement ?? el
+      waiting.set(box, [...(waiting.get(box) ?? []), el])
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        for (const el of waiting.get(entry.target) ?? []) el.dataset.drawn = 'yes'
+        observer.unobserve(entry.target)
+      }
+    }, { root: body, rootMargin: '0px 0px -20% 0px' })
+    for (const el of charts) el.dataset.drawn = 'no'
+    for (const box of waiting.keys()) observer.observe(box)
+    return () => {
+      observer.disconnect()
+      for (const el of charts) delete el.dataset.drawn
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, enabled, ...deps])
+}
+
+/** Splits a block into the parts that appear one by one — its header (a heading with its one action), a chips row
+ *  (as one), and each card or row; a block with nothing to split shows whole. Reads the DOM, so any section's layout
+ *  works without marking it up. */
+function revealPieces(el: HTMLElement): HTMLElement[] {
+  const isCard = el.matches('button, a[href], [role="button"]')
+  // A card, a chips row or a chart (its bars and year buttons come in together; they draw in with useChartDraw).
+  if (isCard || el.matches('[role="tablist"], [role="img"], [role="meter"], [data-draw]')) return [el]
+  const buttons = [...el.querySelectorAll('button, a[href], [role="button"]')]
+  const outsideTabs = buttons.filter((b) => !b.closest('[role="tablist"]'))
+  if (outsideTabs.length === 0) return [el] // a chips row, or static content
+  if (el.querySelector('h2, h3') && outsideTabs.length <= 1 && !el.querySelector('[role="tablist"]')) return [el] // a header
+  return [...el.children].flatMap((child) => revealPieces(child as HTMLElement))
+}
+
+/** The horizontally scrolling rail a part sits in (peers, related funds…), if any — within the body. */
+function horizontalRail(el: HTMLElement, body: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node && node !== body; node = node.parentElement) {
+    const x = getComputedStyle(node).overflowX
+    if (x === 'auto' || x === 'scroll') return node
+  }
+  return null
 }
 ```
 
@@ -60708,7 +61840,7 @@ function useSwipe(onSwipe: (direction: 1 | -1) => void, onDrag: (dx: number | nu
  * `bind` goes on the scroll container; `area` is where a swipe may start (the cards); `slides()` returns what moves
  * sideways (the cards' track), `fades()` what dissolves (the feed under it).
  */
-export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: { canGo: (direction: 1 | -1) => boolean; onSwitch: (direction: 1 | -1) => void; page: string; area?: string; slides: () => HTMLElement[]; fades: () => HTMLElement[] }) {
+export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades, follows = () => [] }: { canGo: (direction: 1 | -1) => boolean; onSwitch: (direction: 1 | -1) => void; page: string; area?: string; slides: () => HTMLElement[]; fades: () => HTMLElement[]; /** Parts that move with the finger at their own rate: [element, ratio of the drag] (a tab underline: −tab width / page width). On the switch they are put back without a transition (their own CSS has brought them to the new place by then). */ follows?: () => [HTMLElement, number][] }) {
   const entering = useRef<number>(0)
   const settling = useRef(false)
   const leaving = useRef(false)
@@ -60716,7 +61848,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
   pageNow.current = page
 
   const springBack = () => {
-    for (const el of slides()) {
+    for (const el of [...slides(), ...follows().map(([el]) => el)]) {
       if (!el.style.translate) continue
       const from = { translate: el.style.translate }
       el.style.translate = ''
@@ -60730,6 +61862,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
     entering.current = direction
     const moving = slides()
     const dissolving = fades()
+    const width = moving[0]?.offsetWidth ?? 0
     if (reducedMotion() || (!moving.length && !dissolving.length)) return commit()
     leaving.current = true
     Promise.all([
@@ -60738,6 +61871,11 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
         el.style.translate = ''
         // The track moves one card's width: the other card is then where this one was.
         return el.animate([from, { translate: `${-direction * el.offsetWidth}px 0` }], { duration: SLIDE_MS, easing: EASING, fill: 'forwards' }).finished
+      }),
+      ...follows().map(([el, ratio]) => {
+        const from = { translate: el.style.translate || '0 0' }
+        el.style.translate = ''
+        return el.animate([from, { translate: `${-direction * width * ratio}px 0` }], { duration: SLIDE_MS, easing: EASING, fill: 'forwards' }).finished
       }),
       ...dissolving.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, easing: 'linear', fill: 'forwards' }).finished),
     ]).then(done, done)
@@ -60750,7 +61888,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
       setTimeout(() => {
         if (pageNow.current !== was || !entering.current) return
         entering.current = 0
-        for (const el of [...slides(), ...fades()]) el.getAnimations().forEach((a) => a.cancel())
+        for (const el of [...slides(), ...fades(), ...follows().map(([el]) => el)]) el.getAnimations().forEach((a) => a.cancel())
       }, 120)
     }
   }
@@ -60776,6 +61914,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
       // Towards a market: the card follows the finger. Past the last one: a short rubber band.
       const pull = canGo(dx < 0 ? 1 : -1) ? 1 : 0.18
       for (const el of slides()) el.style.translate = `${dx * pull}px 0`
+      for (const [el, ratio] of follows()) el.style.translate = `${dx * pull * ratio}px 0`
     },
     area,
   )
@@ -60789,6 +61928,15 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
     for (const el of slides()) {
       el.getAnimations().forEach((a) => a.cancel())
       el.style.translate = ''
+    }
+    // Followers are already at the new place (finger + slide); their own CSS has moved them there too, so they drop the
+    // offset with no transition, or they would jump back and slide again.
+    for (const [el] of follows()) {
+      el.getAnimations().forEach((a) => a.cancel())
+      el.style.transition = 'none'
+      el.style.translate = ''
+      void getComputedStyle(el).transform
+      el.style.transition = ''
     }
     for (const el of fades()) {
       el.getAnimations().forEach((a) => a.cancel())
@@ -60886,6 +62034,17 @@ export const userStatusOptions: FlowOption[] = [
     floatOn: [...STATUS_SCREENS, 'us-stocks-28'],
   },
   {
+    // Indian stocks in Portfolio (26 Nov, user: developers need every empty state). Empty = no Indian holdings, no open
+    // orders, no SIPs and no order history: Holdings shows its empty state and ₹0 on the IN P&L card, and each Orders
+    // list (Open, SIP, History) its own. Positions are always empty in the prototype.
+    id: 'inPortfolio',
+    group: 'User status',
+    label: 'Indian stocks',
+    values: [{ value: 'some', label: 'Holdings & orders' }, { value: 'none', label: 'Empty' }],
+    default: 'some',
+    floatOn: ['us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92'],
+  },
+  {
     // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
     id: 'banks',
     group: 'User status',
@@ -60900,6 +62059,9 @@ export const userStatusOptions: FlowOption[] = [
 
 const option = (id: string) => userStatusOptions.find((o) => o.id === id)!
 const useStatus = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
+
+/** True when the user has no Indian holdings or orders ("User status → Indian stocks: Empty"). */
+export const useInPortfolioEmpty = () => useStatus('inPortfolio') === 'none'
 
 export type UserStatus = { kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
 

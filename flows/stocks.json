@@ -4,7 +4,7 @@
   "description": "The Stocks tab — the home after login: indices, holdings, products, movers, watchlists, ideas.",
   "designSystem": {
     "name": "Lemonnade V3 (L3)",
-    "commit": "ed10506",
+    "commit": "c56598f",
     "docs": "https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt"
   },
   "prototype": {
@@ -292,8 +292,28 @@
       "figmaUrl": ""
     },
     {
+      "id": "stocks-50",
+      "name": "Stock · F&O",
+      "figma": "",
+      "note": "Only for stocks traded in F&O (most large caps; the API says per stock): a third tab after Overview and Events, redone in L3 from the live app. Open Interest (OI): total put and call OI, a put | call split bar (L3 gap: no split ProgressBar), the put : call ratio. Top options by trade volume (or price, via the Volume ⇅ select), All / Call / Put; a row opens the option chain. Other {symbol} Futures: the three monthly futures as cards that swipe sideways, near month first. On this tab the dock is Option Chain (fno-17) · ScalpPro (fno-05). Shown on Reliance.",
+      "goesTo": [
+        "stocks-01"
+      ],
+      "figmaUrl": ""
+    },
+    {
+      "id": "stocks-51",
+      "name": "Stock · no F&O",
+      "figma": "",
+      "note": "A stock not traded in F&O (South Indian Bank): Overview and Events only, the usual SIP · Buy · Sell dock.",
+      "goesTo": [
+        "stocks-01"
+      ],
+      "figmaUrl": ""
+    },
+    {
       "id": "stocks-38",
-      "name": "Performance (ⓘ)",
+      "name": "Stock · Performance (ⓘ)",
       "figma": "",
       "note": "Daily Performance ⓘ: what each number means.",
       "goesTo": [
@@ -303,7 +323,7 @@
     },
     {
       "id": "stocks-39",
-      "name": "Glossary · Fundamentals (ⓘ)",
+      "name": "Stock · Glossary · Fundamentals (ⓘ)",
       "figma": "",
       "note": "Fundamentals ⓘ: what each ratio means.",
       "goesTo": [
@@ -317,7 +337,8 @@
       "figma": "",
       "note": "The launch splash: the Lemonn logo centred for 2 s, then it fades into Home (a tap skips ahead). Hidden at launch for now (src/shared/ui/Splash: SPLASH_SCREENS is empty), so the app opens straight on the home; this page still plays it.",
       "goesTo": [
-        "stocks-01"
+        "stocks-01",
+        "stocks-32"
       ],
       "figmaUrl": ""
     }
@@ -356,6 +377,10 @@
     "src/flows/stocks/assets/shortcuts/referral.svg",
     "src/flows/stocks/assets/shortcuts/watchlist.svg",
     "src/flows/stocks/assets/shortcuts/zing.svg",
+    "src/flows/stocks/assets/sip-icon.svg",
+    "src/flows/stocks/assets/smart-invest-approved.svg",
+    "src/flows/stocks/assets/smart-invest-auto.svg",
+    "src/flows/stocks/assets/tv-terminal.svg",
     "src/flows/stocks/assets/us/benefit-bolt.svg",
     "src/flows/stocks/assets/us/card/etfs.svg",
     "src/flows/stocks/assets/us/card/picks.svg",
@@ -419,6 +444,7 @@
     "src/flows/stocks/components/ProductRowF1.tsx",
     "src/flows/stocks/components/ShortcutArt.tsx",
     "src/flows/stocks/components/StockEvents.tsx",
+    "src/flows/stocks/components/StockFno.tsx",
     "src/flows/stocks/components/StockOverview.tsx",
     "src/flows/stocks/components/TopBar.module.css",
     "src/flows/stocks/components/TopBar.tsx",
@@ -456,6 +482,8 @@
     "src/flows/stocks/screens/Glossary.tsx",
     "src/flows/stocks/screens/Home.module.css",
     "src/flows/stocks/screens/Home.tsx",
+    "src/flows/stocks/screens/IdeaPage.module.css",
+    "src/flows/stocks/screens/IdeaPage.tsx",
     "src/flows/stocks/screens/StockPage.module.css",
     "src/flows/stocks/screens/StockPage.tsx",
     "src/flows/stocks/screens/ThemePage.module.css",
@@ -524,7 +552,9 @@
     "src/shared/ui/assets/floating-nav/mutual-fund.svg",
     "src/shared/ui/assets/floating-nav/portfolio.svg",
     "src/shared/ui/assets/floating-nav/stocks.svg",
+    "src/shared/ui/assets/top-bar/wallet.svg",
     "src/shared/ui/copy.json",
+    "src/shared/ui/scrollReveal.ts",
     "src/shared/ui/useSwipeBetween.ts",
     "src/shared/userStatus.ts"
   ]

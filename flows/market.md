@@ -1,6 +1,6 @@
 # Flow: Market (`market`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `ed10506` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 The Market tab — Indian and US stock lists (all, gainers, losers, under 100 / 500) and Filters.
 
@@ -17,16 +17,16 @@ Prototype: https://lemonnade-design.github.io/lemonn-app-prototype/#/market · m
 | `market-05` | Filters | — | `search-24`, `us-stocks-13`, `stocks-32` | Side tabs on the left (grey rail, the open one connected to the pane); only the open group on the right. Opens on Sort by. |
 | `market-06` | Filters · indices | — | `search-24`, `us-stocks-13`, `stocks-32` | Indices open — Nifty 500 picked (one choice); its side tab shows 1. Each option says how many stocks it gives. |
 | `market-07` | Filters · sectors (several) | — | `search-24`, `us-stocks-13`, `stocks-32` | Sectors open — Banking and IT picked (any number); sort and index picked too. Sectors with no stocks in Nifty 500 are off. |
-| `market-08` | Market · filters applied | — | `search-24`, `us-stocks-13`, `stocks-32` | The title reads "Filtered stocks (n)"; the filter button gets a red dot. |
+| `market-08` | Filters · applied | — | `search-24`, `us-stocks-13`, `stocks-32` | The title reads "Filtered stocks (n)"; the filter button gets a red dot. |
 | `market-09` | Market · US stocks | — | `search-24`, `us-stocks-13`, `stocks-32` | The picker left of the tabs is on US: $ prices, US logos; tapping a stock opens its US stock page (us-stocks-13, which follows the user status). |
 | `market-10` | Market · US · S&P 500 filter | — | `search-24`, `us-stocks-13`, `stocks-32` | US list with the S&P 500 index applied (the US Stocks flow\ |
 | `market-11` | Watchlist | — | — | An L2 page built like Market: the IN / US picker at the left of pill tabs, one per watchlist (each market has its own). Opens on the market of the Home tab it was opened from (IND → Indian lists, US → US lists). "+ New" opens Create watchlist; a swipe or a tab moves between lists. Under the tabs, the list\ |
 | `market-12` | Watchlist · US | — | — | Opened from Home\ |
 | `market-13` | Watchlist · another list | — | — | The second tab (Banking Giants) picked. |
-| `market-14` | Create watchlist | — | — | From "+ New": the name field (typing, keyboard up) and Create, off until something is typed. Create adds the list as the last tab and opens it. |
-| `market-15` | Sort by | — | — | From the header\ |
-| `market-16` | Edit watchlist | — | `market-11` | From the header\ |
-| `market-17` | Edit · delete watchlist | — | `market-11` | Delete watchlist asks first: a sheet with the large header (a bin icon, "Delete Momentum Plays?" and what happens), then Cancel · Delete. |
+| `market-14` | Watchlist · create | — | — | From "+ New": the name field (typing, keyboard up) and Create, off until something is typed. Create adds the list as the last tab and opens it. |
+| `market-15` | Watchlist · sort by | — | — | From the header\ |
+| `market-16` | Watchlist · edit | — | `market-11` | From the header\ |
+| `market-17` | Watchlist · edit · delete watchlist | — | `market-11` | Delete watchlist asks first: a sheet with the large header (a bin icon, "Delete Momentum Plays?" and what happens), then Cancel · Delete. |
 
 ## Spec (README.md)
 
@@ -162,6 +162,7 @@ card is used by every stock list in the app.
 - **List divider** — ListCell has no divider option; the stock rows draw their own 1px hairline (`StockListCard` `look="list"`).
 
 ### Changelog
+- 2026-11-28 · Screens reached only inside another screen (a tab, filter, sheet or setting) are marked `stateOf` that screen, so `npm run where -- --unlinked` lists only screens no tap reaches.
 - Screen notes for Watchlist, Edit watchlist and Delete brought up to date (header, star, toast, large delete header).
 - Edit watchlist: the star is a Large ghost button, so it really draws at 24 (Small ghost forced its icon to 16).
 - Edit watchlist: an "All stocks" SectionHeader (heading 16, FLAG L3 gap) above the stocks; 24 between the name field and the stocks (was 16).
@@ -880,23 +881,23 @@ export const market: Flow = {
   options: [],
   screens: [
     { id: 'market-01', section: 'lists', name: 'Market · All', figma: '', note: 'The filter bar names the list and its count ("All (56)"); with filters applied, "Filtered stocks (n)". Opens on the market Home was last on (IN / US).', tab: true, render: (go) => <Market onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-02', section: 'lists', name: 'Market · Top gainers', figma: '', note: 'Same layout — only the list changes.', tab: true, render: (go) => <Market tab="gainers" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-03', section: 'lists', name: 'Market · Top losers', figma: '', tab: true, render: (go) => <Market tab="losers" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-04', section: 'lists', name: 'Market · Under ₹100', figma: '', tab: true, render: (go) => <Market tab="under-100" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-05', section: 'filters', name: 'Filters', figma: '', note: 'Side tabs on the left (grey rail, the open one connected to the pane); only the open group on the right. Opens on Sort by.', tab: true, render: (go) => <Market sheet onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-06', section: 'filters', name: 'Filters · indices', figma: '', note: 'Indices open — Nifty 500 picked (one choice); its side tab shows 1. Each option says how many stocks it gives.', tab: true, render: (go) => <Market sheet sheetSection="index" filters={{ index: 'nifty-500' }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-07', section: 'filters', name: 'Filters · sectors (several)', figma: '', note: 'Sectors open — Banking and IT picked (any number); sort and index picked too. Sectors with no stocks in Nifty 500 are off.', tab: true, render: (go) => <Market sheet sheetSection="sector" filters={{ sort: 'price-desc', index: 'nifty-500', sector: ['banking', 'it'] }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
-    { id: 'market-08', section: 'filters', name: 'Market · filters applied', figma: '', note: 'The title reads "Filtered stocks (n)"; the filter button gets a red dot.', tab: true, render: (go) => <Market filters={{ sort: 'price-desc', index: 'nifty-500', sector: ['banking', 'it'] }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-02', stateOf: 'market-01', section: 'lists', name: 'Market · Top gainers', figma: '', note: 'Same layout — only the list changes.', tab: true, render: (go) => <Market tab="gainers" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-03', stateOf: 'market-01', section: 'lists', name: 'Market · Top losers', figma: '', tab: true, render: (go) => <Market tab="losers" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-04', stateOf: 'market-01', section: 'lists', name: 'Market · Under ₹100', figma: '', tab: true, render: (go) => <Market tab="under-100" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-05', stateOf: 'market-01', section: 'filters', name: 'Filters', figma: '', note: 'Side tabs on the left (grey rail, the open one connected to the pane); only the open group on the right. Opens on Sort by.', tab: true, render: (go) => <Market sheet onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-06', stateOf: 'market-01', section: 'filters', name: 'Filters · indices', figma: '', note: 'Indices open — Nifty 500 picked (one choice); its side tab shows 1. Each option says how many stocks it gives.', tab: true, render: (go) => <Market sheet sheetSection="index" filters={{ index: 'nifty-500' }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-07', stateOf: 'market-01', section: 'filters', name: 'Filters · sectors (several)', figma: '', note: 'Sectors open — Banking and IT picked (any number); sort and index picked too. Sectors with no stocks in Nifty 500 are off.', tab: true, render: (go) => <Market sheet sheetSection="sector" filters={{ sort: 'price-desc', index: 'nifty-500', sector: ['banking', 'it'] }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
+    { id: 'market-08', stateOf: 'market-01', section: 'filters', name: 'Filters · applied', figma: '', note: 'The title reads "Filtered stocks (n)"; the filter button gets a red dot.', tab: true, render: (go) => <Market filters={{ sort: 'price-desc', index: 'nifty-500', sector: ['banking', 'it'] }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
     { id: 'market-09', section: 'lists', name: 'Market · US stocks', figma: '', note: 'The picker left of the tabs is on US: $ prices, US logos; tapping a stock opens its US stock page (us-stocks-13, which follows the user status).', tab: true, render: (go) => <Market market="us" tab="all" onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
     { id: 'market-10', section: 'lists', name: 'Market · US · S&P 500 filter', figma: '', note: 'US list with the S&P 500 index applied (the US Stocks flow\'s E3 entry point). Filter options are the US ones.', tab: true, render: (go) => <Market market="us" filters={{ index: 'sp-500' }} onTab={(t) => goToTab(go, t)} onSearch={() => go('search-24')} onOpenUs={(sym) => { viewUsStock(sym); go('us-stocks-13') }} onOpenStock={(s) => { openStock(s); go('stocks-32') }} /> },
     // ---- Watchlist (24 Nov, the user's brief; no Figma yet): Home's Watchlist shortcut opens it.
     { id: 'market-11', section: 'watchlist', name: 'Watchlist', badge: 'new', figma: '', note: 'An L2 page built like Market: the IN / US picker at the left of pill tabs, one per watchlist (each market has its own). Opens on the market of the Home tab it was opened from (IND → Indian lists, US → US lists). "+ New" opens Create watchlist; a swipe or a tab moves between lists. Under the tabs, the list\'s header as on Market: its name and count ("Momentum Plays (6)"), then Edit (not on All) and Sort. Back from Save: a "Watchlist updated" toast (3 s).', render: (go) => <WatchlistPage go={go} /> },
-    { id: 'market-12', section: 'watchlist', name: 'Watchlist · US', badge: 'new', figma: '', note: 'Opened from Home\'s US tab: the US watchlists, $ prices, US logos.', render: (go) => <WatchlistPage go={go} market="us" /> },
-    { id: 'market-13', section: 'watchlist', name: 'Watchlist · another list', badge: 'new', figma: '', note: 'The second tab (Banking Giants) picked.', render: (go) => <WatchlistPage go={go} market="in" list="in-banks" /> },
-    { id: 'market-14', section: 'watchlist', name: 'Create watchlist', badge: 'new', figma: '', note: 'From "+ New": the name field (typing, keyboard up) and Create, off until something is typed. Create adds the list as the last tab and opens it.', render: (go) => <WatchlistPage go={go} market="in" creating="Dividend stocks" /> },
-    { id: 'market-15', section: 'watchlist', name: 'Sort by', badge: 'new', figma: '', note: 'From the header\'s Sort: one choice as L3 Radio rows — As added (default), Market price, Day change % (highest first), Stock name (A → Z). Apply sorts every list on the page; a dot on Sort while it isn\'t As added.', render: (go) => <WatchlistPage go={go} market="in" list="in-momentum" sorting /> },
-    { id: 'market-16', section: 'watchlist', name: 'Edit watchlist', badge: 'new', figma: '', note: 'From the header\'s Edit (not on All): the name in an L3 TextField, an "All stocks" heading, then the stocks as flat cards, each with a filled star (24). A tap unfills the star but the stock stays; a second tap fills it again. Only Save takes the unstarred stocks off. Dock: Delete watchlist (asks first) · Save (off until something changed). Back to the list after Save (with a "Watchlist updated" toast), to All after Delete.', render: (go) => <EditWatchlist onBack={() => go('market-11')} /> },
-    { id: 'market-17', section: 'watchlist', name: 'Edit · delete watchlist', badge: 'new', figma: '', note: 'Delete watchlist asks first: a sheet with the large header (a bin icon, "Delete Momentum Plays?" and what happens), then Cancel · Delete.', render: (go) => <EditWatchlist confirmingDelete onBack={() => go('market-11')} /> },
+    { id: 'market-12', stateOf: 'market-11', section: 'watchlist', name: 'Watchlist · US', badge: 'new', figma: '', note: 'Opened from Home\'s US tab: the US watchlists, $ prices, US logos.', render: (go) => <WatchlistPage go={go} market="us" /> },
+    { id: 'market-13', stateOf: 'market-11', section: 'watchlist', name: 'Watchlist · another list', badge: 'new', figma: '', note: 'The second tab (Banking Giants) picked.', render: (go) => <WatchlistPage go={go} market="in" list="in-banks" /> },
+    { id: 'market-14', stateOf: 'market-11', section: 'watchlist', name: 'Watchlist · create', badge: 'new', figma: '', note: 'From "+ New": the name field (typing, keyboard up) and Create, off until something is typed. Create adds the list as the last tab and opens it.', render: (go) => <WatchlistPage go={go} market="in" creating="Dividend stocks" /> },
+    { id: 'market-15', stateOf: 'market-11', section: 'watchlist', name: 'Watchlist · sort by', badge: 'new', figma: '', note: 'From the header\'s Sort: one choice as L3 Radio rows — As added (default), Market price, Day change % (highest first), Stock name (A → Z). Apply sorts every list on the page; a dot on Sort while it isn\'t As added.', render: (go) => <WatchlistPage go={go} market="in" list="in-momentum" sorting /> },
+    { id: 'market-16', section: 'watchlist', name: 'Watchlist · edit', badge: 'new', figma: '', note: 'From the header\'s Edit (not on All): the name in an L3 TextField, an "All stocks" heading, then the stocks as flat cards, each with a filled star (24). A tap unfills the star but the stock stays; a second tap fills it again. Only Save takes the unstarred stocks off. Dock: Delete watchlist (asks first) · Save (off until something changed). Back to the list after Save (with a "Watchlist updated" toast), to All after Delete.', render: (go) => <EditWatchlist onBack={() => go('market-11')} /> },
+    { id: 'market-17', stateOf: 'market-16', section: 'watchlist', name: 'Watchlist · edit · delete watchlist', badge: 'new', figma: '', note: 'Delete watchlist asks first: a sheet with the large header (a bin icon, "Delete Momentum Plays?" and what happens), then Cancel · Delete.', render: (go) => <EditWatchlist confirmingDelete onBack={() => go('market-11')} /> },
   ],
 }
 ```
@@ -26879,61 +26880,6 @@ export const viewUsStock = (symbol: string) => { viewed = symbol }
 export const viewedUsStock = () => viewed
 ```
 
-### `src/shared/data/user.ts`
-
-```ts
-// The sample user every flow uses. FICTIONAL — the live screenshots contain a real customer's details; never copy them.
-export type User = {
-  name: string
-  fatherName: string
-  mobile: string
-  email: string
-  pan: string
-  dob: string
-  occupation: string
-  maritalStatus: string
-}
-
-export const user: User = {
-  name: 'Rohan Mehta',
-  fatherName: 'Suresh Mehta',
-  mobile: '9876543210',
-  email: 'rohan.mehta@gmail.com',
-  pan: 'ABCPM1234K',
-  dob: '14 Aug 1996',
-  occupation: 'Private sector',
-  maritalStatus: 'Single',
-}
-
-export type BankAccount = { bank: string; accountNumber: string; ifsc: string; type: 'Savings' | 'Current'; branch: string }
-
-export const bankAccount: BankAccount = {
-  bank: 'HDFC Bank',
-  accountNumber: '50100234567821',
-  ifsc: 'HDFC0001234',
-  type: 'Savings',
-  branch: 'Andheri West, Mumbai',
-}
-
-/** A linked bank account as the money screens show it: the bank's logo symbol (companies.ts) and the last 4 digits. */
-export type LinkedBank = BankAccount & { id: string; logoSymbol: string; last4: string; primary?: boolean }
-
-/** The user's linked bank accounts, primary first. "User status → Bank accounts" picks how many the prototype shows. */
-export const linkedBanks: LinkedBank[] = [
-  { ...bankAccount, id: 'hdfc', logoSymbol: 'HDFCBANK', last4: '7821', primary: true },
-  { id: 'icici', bank: 'ICICI Bank', accountNumber: '002101554410', ifsc: 'ICIC0000021', type: 'Savings', branch: 'Powai, Mumbai', logoSymbol: 'ICICIBANK', last4: '4410' },
-]
-
-/**
- * A linked account at a bank that can't send money abroad for US Stocks (not an LRS partner) — "User status → Bank
- * accounts: Three" and "SBI only" add it, to show the US Stocks bank step with an account it can't use.
- */
-export const otherBank: LinkedBank = { id: 'sbi', bank: 'State Bank of India', accountNumber: '38201945520', ifsc: 'SBIN0000300', type: 'Savings', branch: 'Fort, Mumbai', logoSymbol: 'SBIN', last4: '5520' }
-
-/** The instant-balance offer (₹, for intraday, MTF and F&O): Profile's row and the Indian wallet's card show it. */
-export const INSTANT_BALANCE = 149
-```
-
 ### `src/shared/money.module.css`
 
 ```css
@@ -27257,6 +27203,8 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
   const key = optionKey(flow, option, fallback)
   try { localStorage.setItem(key, value) } catch { /* storage off: this visit only */ }
   memory.set(key, value)
+  // A link's `o=` value is only where the visit starts: once someone picks in the settings panel, their pick wins.
+  linkOptions.delete(`${flow}.${option}`)
   optionListeners.forEach((l) => l())
 }
 
@@ -27276,6 +27224,21 @@ export const linkParams = (() => {
   } catch { return new URLSearchParams() }
 })()
 export const SHOWCASE = linkParams.has('showcase')
+/**
+ * A presentation link: `?present=<flow>.<option>` (e.g. `?present=fno.expiringVersion`) shows the app with only that
+ * setting's switch — no panel, no settings button, no install prompt, no other floating settings. On a phone it's the
+ * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
+ * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
+ */
+export const PRESENT = (() => {
+  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+  return flow && option ? { flow, option } : null
+})()
+/** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
+export function presentIncludes(flow: string, option: { id: string }) {
+  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+}
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
   const focus = HTMLElement.prototype.focus
@@ -27285,10 +27248,18 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
   const [key, value = ''] = pair.split(':')
   return [key, value] as const
 }))
+/**
+ * A screen's state link (the preview's Link chip): `?exact&o=…#/<screen-id>`. `exact` = the settings not in `o=` are at
+ * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
+ */
+export const EXACT = linkParams.has('exact')
 const picked = (flow: string, option: string, fallback: string) => {
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? readOption(key)
+  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
 }
+
+/** An option's value right now, outside React (the preview's state link). */
+export const optionValue = (flow: string, option: string, fallback: string) => picked(flow, option, fallback) ?? fallback
 
 /** A flow's prototype option: the picked value, or `fallback` (the option's default) when none is picked. */
 export function useFlowOption(flow: string, option: string, fallback: string) {
@@ -27638,8 +27609,6 @@ export const Flag = ({ code }: { code: FlagCode }) => (
 ```tsx
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MaskIcon } from '@l3/components/MaskIcon'
-import { useFlowOption } from '../prototype'
-import { USER_STATUS } from '../userStatus'
 import stocksIcon from './assets/floating-nav/stocks.svg'
 import marketIcon from './assets/floating-nav/market.svg'
 import marketSelectedIcon from './assets/floating-nav/market-selected.svg'
@@ -27649,10 +27618,13 @@ import fnoIcon from './assets/floating-nav/fno.svg'
 import fnoSelectedIcon from './assets/floating-nav/fno-selected.svg'
 import styles from './FloatingNav.module.css'
 
-/** App setting "Bottom navbar" (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating, the default at launch (20 Nov) ·
- * V3 V2's floating nav with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov, user). */
-export const BOTTOM_NAV_OPTION = 'bottomNav'
-const useBottomNavVersion = () => useFlowOption(USER_STATUS, BOTTOM_NAV_OPTION, 'v2') // V2 by default (20 Nov, user)
+/** Bottom navbar, was an app setting (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating · V3 V2's floating nav
+ * with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov). 26 Nov, the user: "keep version 3
+ * default, archive other" — V3 is fixed and the setting is gone; V1 / V2 stay in code here: change this value to bring
+ * one back. */
+type BottomNavVersion = 'v1' | 'v2' | 'v3'
+const BOTTOM_NAV_VERSION = 'v3' as BottomNavVersion
+const useBottomNavVersion = (): BottomNavVersion => BOTTOM_NAV_VERSION
 /** V2 and V3: the floating nav (this frame and its own Figma icons). */
 export const useFloatingNav = () => useBottomNavVersion() !== 'v1'
 /** V3: the chosen tab shows L3's coloured (two-tone brand) icon instead of the black-and-white one. */
@@ -28032,6 +28004,8 @@ type SheetProps = {
   className?: string
   /** 'top' (L3 isBottom=False): drops from the top of the screen, for menus tied to the top (a market or sort picker). */
   placement?: 'bottom' | 'top'
+  /** Under the footer, inside the sheet: the app keypad (<KeypadSlide><Keyboard/></KeypadSlide>) for typed prices. */
+  utility?: ReactNode
 }
 
 type Publish = (id: string, sheet: SheetProps | null) => void
@@ -28097,6 +28071,7 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           aria-label={shown.sheet.label}
           className={shown.sheet.className}
           placement={shown.sheet.placement}
+          utility={shown.sheet.utility}
         >
           {shown.sheet.children}
         </BottomSheet>
@@ -28554,8 +28529,13 @@ export const typeText = (value: string, key: string) => {
 import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
 import { Stack } from '@l3/components/Stack'
-import { msAccountBalanceWallet, msSearch } from '@l3/icons/material'
+import { msSearch } from '@l3/icons/material'
+import walletSvg from './assets/top-bar/wallet.svg'
 import styles from './TopBarAction.module.css'
+
+/** The top bar's wallet icon (30 Nov, the user's own SVG, in place of Material's account_balance_wallet). Masked, so it
+ * takes the button's colour. Every top-bar wallet button uses it. */
+export const walletIcon = walletSvg
 
 /**
  * The app's icon button in a top bar (Actionbar `actions`): the same round button as Home's top bar — a 38 circle with
@@ -28587,7 +28567,7 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
   return (
     <Stack direction="horizontal" align="center" gap="08">
       <TopBarAction icon={msSearch} label={searchLabel} onClick={onSearch} />
-      <TopBarAction icon={msAccountBalanceWallet} label={walletLabel} onClick={onWallet} />
+      <TopBarAction icon={walletIcon} label={walletLabel} onClick={onWallet} />
     </Stack>
   )
 }
@@ -28610,12 +28590,7 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
 
 ```tsx
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Options Botton Nav Icon 2">
-<g id="Vector">
-<path d="M19.9999 7.09802C19.9999 7.65031 19.5522 8.09802 18.9999 8.09802L15.7095 8.09802C15.3453 8.09802 15.0098 8.29607 14.8339 8.615L9.83879 17.6699C9.66285 17.9888 9.32742 18.1869 8.96318 18.1869H4.99989C4.44761 18.1869 3.9999 17.7392 3.9999 17.1869V17.1049C3.9999 16.5526 4.44761 16.1049 4.9999 16.1049H7.84407C8.20829 16.1049 8.54372 15.9068 8.71966 15.5879L13.7147 6.53392C13.8906 6.215 14.2261 6.01697 14.5903 6.01697H18.9999C19.5522 6.01697 19.9999 6.46469 19.9999 7.01697V7.09802ZM19.9286 16.9867C19.9286 17.539 19.4809 17.9867 18.9286 17.9867L14.9999 17.9867C14.4476 17.9867 13.9999 17.539 13.9999 16.9867V16.9047C13.9999 16.3524 14.4476 15.9047 14.9999 15.9047L18.9286 15.9047C19.4809 15.9047 19.9286 16.3524 19.9286 16.9047V16.9867Z" fill="#000" />
-<path d="M3.9999 7.09882C3.9999 7.65116 4.44771 8.0989 5.00005 8.09882L9.00005 8.09818C9.55228 8.0981 9.9999 7.65041 9.9999 7.09818V7.01697C9.9999 6.46468 9.55218 6.01697 8.99989 6.01697L4.99989 6.01697C4.44761 6.01697 3.9999 6.46469 3.9999 7.01697V7.09882Z" fill="#000" />
-</g>
-</g>
+<path d="M6.46154 20.1V18.6H5.11262C4.79733 18.6 4.53313 18.496 4.32 18.288C4.10667 18.0802 4 17.8226 4 17.5152V6.4893C4 6.1769 4.10667 5.9173 4.32 5.7105C4.53313 5.5035 4.79733 5.4 5.11262 5.4H6.46154V3.9C6.46154 3.645 6.55005 3.4313 6.72708 3.2589C6.9041 3.0863 7.12338 3 7.38492 3C7.64667 3 7.86585 3.0863 8.04246 3.2589C8.21928 3.4313 8.30769 3.645 8.30769 3.9V5.4H9.65692C9.972 5.4 10.2362 5.504 10.4495 5.712C10.6627 5.9198 10.7692 6.1774 10.7692 6.4848V17.5107C10.7692 17.8231 10.6627 18.0827 10.4495 18.2895C10.2362 18.4965 9.972 18.6 9.65692 18.6H8.30769V20.1C8.30769 20.355 8.21918 20.5687 8.04215 20.7411C7.86513 20.9137 7.64585 21 7.38431 21C7.12256 21 6.90338 20.9137 6.72677 20.7411C6.54995 20.5687 6.46154 20.355 6.46154 20.1ZM5.84615 16.8H8.92308V7.2H5.84615V16.8ZM15.6923 20.1V15.2307H14.3431C14.028 15.2307 13.7638 15.1268 13.5505 14.919C13.3373 14.711 13.2308 14.4534 13.2308 14.1462V8.7693C13.2308 8.4619 13.3373 8.2043 13.5505 7.9965C13.7638 7.7887 14.028 7.6848 14.3431 7.6848H15.6923V3.9C15.6923 3.645 15.7808 3.4313 15.9578 3.2589C16.1349 3.0863 16.3542 3 16.6157 3C16.8774 3 17.0966 3.0863 17.2732 3.2589C17.4501 3.4313 17.5385 3.645 17.5385 3.9V7.6848H18.8874C19.2027 7.6848 19.4669 7.7887 19.68 7.9965C19.8933 8.2043 20 8.4619 20 8.7693V14.1462C20 14.4534 19.8933 14.711 19.68 14.919C19.4669 15.1268 19.2027 15.2307 18.8874 15.2307H17.5385V20.1C17.5385 20.355 17.4499 20.5687 17.2729 20.7411C17.0959 20.9137 16.8766 21 16.6151 21C16.3533 21 16.1342 20.9137 15.9575 20.7411C15.7807 20.5687 15.6923 20.355 15.6923 20.1ZM15.0769 13.4307H18.1538V9.4845H15.0769V13.4307Z" fill="#000"/>
 </svg>
 ```
 
@@ -28675,6 +28650,14 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
 <g id="Frame">
 <path id="Vector" d="M10.45 12.62L11.82 13.99C11.9867 14.1633 12.1967 14.25 12.45 14.25C12.7033 14.25 12.9167 14.1633 13.09 13.99L16.26 10.83V12.03C16.26 12.2367 16.3333 12.41 16.48 12.55C16.6267 12.69 16.8 12.7567 17 12.75C17.2067 12.75 17.3833 12.6767 17.53 12.53C17.6767 12.3833 17.75 12.2067 17.75 12V9.15C17.75 8.89667 17.6633 8.68333 17.49 8.51C17.3167 8.33667 17.1033 8.25 16.85 8.25H13.98C13.7733 8.25 13.6 8.32333 13.46 8.47C13.32 8.61667 13.25 8.79333 13.25 9C13.25 9.21333 13.3233 9.39 13.47 9.53C13.6167 9.67 13.7933 9.74333 14 9.75H15.17L12.45 12.51L11.08 11.14C10.9067 10.96 10.6933 10.87 10.44 10.87C10.1867 10.87 9.98 10.96 9.82 11.14L6.87 14.07C6.72333 14.2167 6.65 14.3933 6.65 14.6C6.65 14.8067 6.72333 14.98 6.87 15.12C7.01667 15.2733 7.19333 15.35 7.4 15.35C7.60667 15.35 7.78 15.2733 7.92 15.12L10.44 12.61L10.45 12.62ZM5.31 20.5C4.80333 20.5 4.37667 20.3267 4.03 19.98C3.68333 19.6333 3.50667 19.2033 3.5 18.69V5.31C3.5 4.80333 3.67333 4.37667 4.02 4.03C4.36667 3.68333 4.79667 3.50667 5.31 3.5H18.69C19.1967 3.5 19.6233 3.67333 19.97 4.02C20.3167 4.36667 20.4933 4.79667 20.5 5.31V18.69C20.5 19.1967 20.3267 19.6233 19.98 19.97C19.6333 20.3167 19.2033 20.4933 18.69 20.5H5.31Z" fill="#000"/>
 </g>
+</svg>
+```
+
+### `src/shared/ui/assets/top-bar/wallet.svg`
+
+```tsx
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M18.0006 13.5C18.0006 13.7967 17.9127 14.0867 17.7478 14.3334C17.583 14.58 17.3487 14.7723 17.0747 14.8858C16.8006 14.9994 16.499 15.0291 16.208 14.9712C15.917 14.9133 15.6497 14.7704 15.44 14.5607C15.2302 14.3509 15.0873 14.0836 15.0295 13.7926C14.9716 13.5017 15.0013 13.2001 15.1148 12.926C15.2283 12.6519 15.4206 12.4176 15.6673 12.2528C15.9139 12.088 16.204 12 16.5006 12C16.8985 12 17.28 12.158 17.5613 12.4393C17.8426 12.7206 18.0006 13.1022 18.0006 13.5ZM21.7506 10.125V17.625C21.7506 18.4206 21.4346 19.1837 20.872 19.7463C20.3093 20.3089 19.5463 20.625 18.7506 20.625H5.25063C4.45498 20.625 3.69192 20.3089 3.12931 19.7463C2.5667 19.1837 2.25063 18.4206 2.25063 17.625V6.46125C2.23909 6.06009 2.30816 5.66069 2.45375 5.2867C2.59934 4.9127 2.81849 4.57173 3.09822 4.28395C3.37796 3.99618 3.71259 3.76745 4.0823 3.61132C4.45202 3.45519 4.8493 3.37483 5.25063 3.375H17.6256C17.924 3.375 18.2101 3.49353 18.4211 3.70451C18.6321 3.91548 18.7506 4.20163 18.7506 4.5C18.7506 4.79837 18.6321 5.08452 18.4211 5.2955C18.2101 5.50647 17.924 5.625 17.6256 5.625H5.25063C5.15005 5.62495 5.05049 5.64512 4.95787 5.68433C4.86525 5.72354 4.78146 5.78097 4.71149 5.85322C4.64152 5.92546 4.58679 6.01104 4.55057 6.10487C4.51434 6.1987 4.49736 6.29885 4.50063 6.39938V6.40688C4.51638 6.60546 4.60752 6.79048 4.75534 6.92401C4.90316 7.05754 5.09648 7.12946 5.29563 7.125H18.7506C19.5463 7.125 20.3093 7.44107 20.872 8.00368C21.4346 8.56629 21.7506 9.32935 21.7506 10.125ZM19.5006 10.125C19.5006 9.92609 19.4216 9.73532 19.281 9.59467C19.1403 9.45402 18.9495 9.375 18.7506 9.375H5.29563C5.02741 9.37511 4.76026 9.34109 4.50063 9.27375V17.625C4.50063 17.8239 4.57965 18.0147 4.7203 18.1553C4.86095 18.296 5.05172 18.375 5.25063 18.375H18.7506C18.9495 18.375 19.1403 18.296 19.281 18.1553C19.4216 18.0147 19.5006 17.8239 19.5006 17.625V10.125Z" fill="black"/>
 </svg>
 ```
 
@@ -28802,7 +28785,7 @@ function useSwipe(onSwipe: (direction: 1 | -1) => void, onDrag: (dx: number | nu
  * `bind` goes on the scroll container; `area` is where a swipe may start (the cards); `slides()` returns what moves
  * sideways (the cards' track), `fades()` what dissolves (the feed under it).
  */
-export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: { canGo: (direction: 1 | -1) => boolean; onSwitch: (direction: 1 | -1) => void; page: string; area?: string; slides: () => HTMLElement[]; fades: () => HTMLElement[] }) {
+export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades, follows = () => [] }: { canGo: (direction: 1 | -1) => boolean; onSwitch: (direction: 1 | -1) => void; page: string; area?: string; slides: () => HTMLElement[]; fades: () => HTMLElement[]; /** Parts that move with the finger at their own rate: [element, ratio of the drag] (a tab underline: −tab width / page width). On the switch they are put back without a transition (their own CSS has brought them to the new place by then). */ follows?: () => [HTMLElement, number][] }) {
   const entering = useRef<number>(0)
   const settling = useRef(false)
   const leaving = useRef(false)
@@ -28810,7 +28793,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
   pageNow.current = page
 
   const springBack = () => {
-    for (const el of slides()) {
+    for (const el of [...slides(), ...follows().map(([el]) => el)]) {
       if (!el.style.translate) continue
       const from = { translate: el.style.translate }
       el.style.translate = ''
@@ -28824,6 +28807,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
     entering.current = direction
     const moving = slides()
     const dissolving = fades()
+    const width = moving[0]?.offsetWidth ?? 0
     if (reducedMotion() || (!moving.length && !dissolving.length)) return commit()
     leaving.current = true
     Promise.all([
@@ -28832,6 +28816,11 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
         el.style.translate = ''
         // The track moves one card's width: the other card is then where this one was.
         return el.animate([from, { translate: `${-direction * el.offsetWidth}px 0` }], { duration: SLIDE_MS, easing: EASING, fill: 'forwards' }).finished
+      }),
+      ...follows().map(([el, ratio]) => {
+        const from = { translate: el.style.translate || '0 0' }
+        el.style.translate = ''
+        return el.animate([from, { translate: `${-direction * width * ratio}px 0` }], { duration: SLIDE_MS, easing: EASING, fill: 'forwards' }).finished
       }),
       ...dissolving.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, easing: 'linear', fill: 'forwards' }).finished),
     ]).then(done, done)
@@ -28844,7 +28833,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
       setTimeout(() => {
         if (pageNow.current !== was || !entering.current) return
         entering.current = 0
-        for (const el of [...slides(), ...fades()]) el.getAnimations().forEach((a) => a.cancel())
+        for (const el of [...slides(), ...fades(), ...follows().map(([el]) => el)]) el.getAnimations().forEach((a) => a.cancel())
       }, 120)
     }
   }
@@ -28870,6 +28859,7 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
       // Towards a market: the card follows the finger. Past the last one: a short rubber band.
       const pull = canGo(dx < 0 ? 1 : -1) ? 1 : 0.18
       for (const el of slides()) el.style.translate = `${dx * pull}px 0`
+      for (const [el, ratio] of follows()) el.style.translate = `${dx * pull * ratio}px 0`
     },
     area,
   )
@@ -28884,6 +28874,15 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
       el.getAnimations().forEach((a) => a.cancel())
       el.style.translate = ''
     }
+    // Followers are already at the new place (finger + slide); their own CSS has moved them there too, so they drop the
+    // offset with no transition, or they would jump back and slide again.
+    for (const [el] of follows()) {
+      el.getAnimations().forEach((a) => a.cancel())
+      el.style.transition = 'none'
+      el.style.translate = ''
+      void getComputedStyle(el).transform
+      el.style.transition = ''
+    }
     for (const el of fades()) {
       el.getAnimations().forEach((a) => a.cancel())
       if (motion) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: 'linear' })
@@ -28895,177 +28894,5 @@ export function useSwipeBetween({ canGo, onSwitch, page, area, slides, fades }: 
     /** Switch by tap (tabs, market button): the same switch as a swipe, towards `direction`. */
     go: (direction: 1 | -1, commit: () => void) => leave(direction, commit),
   }
-}
-```
-
-### `src/shared/userStatus.ts`
-
-```ts
-// Where the user is in the app — the prototype's app-level settings ("User status" in the preview panel, the phone's
-// settings sheet and a floating card beside the phone). Every screen that depends on it reads it here, so they all stay
-// in sync: pick "User account state: Active · money on the way" once and the Home's US tab, a US stock page and the wallet all
-// show that state. Picking never moves on by itself; taps in the prototype don't change it.
-// In a real app these come from the user's account (KYC status, US Stocks activation, wallet, holdings).
-import type { FlowOption } from '../flows/types'
-import { setFlowOption, useFlowOption } from './prototype'
-import { linkedBanks, otherBank, type LinkedBank } from './data/user'
-
-/** The settings' owner in the preview (as a flow id: where the picks are remembered). */
-export const USER_STATUS = 'app'
-
-export type KycStatus = 'done' | 'pending'
-export type UsActivation = 'kyc' | 'off' | 'review' | 'support' | 'failed' | 'active'
-export type UsWallet = 'empty' | 'onTheWay' | 'funded'
-export type UsHoldings = 'none' | 'some'
-export type BankLinks = 'none' | 'one' | 'two' | 'three' | 'sbi'
-
-/**
- * Screens that change with the user status: the settings float beside the phone on these (desktop preview). The Home,
- * its US tab screens (each one sets the status to its own state on arrival, then follows a pick), a US stock page and
- * the wallet's US tab.
- */
-/** The add-money screens and the wallet: the bank row and its sheet change with the user's linked banks. */
-const BANK_SCREENS = ['deposit-01', 'deposit-06', 'deposit-07', 'deposit-08', 'deposit-09', 'us-stocks-21', 'us-stocks-22', 'us-stocks-23', 'us-stocks-24', 'us-stocks-53', 'us-stocks-54', 'us-stocks-95']
-
-const STATUS_SCREENS = ['stocks-01', 'stocks-09', 'stocks-10', 'stocks-13', 'stocks-14', 'stocks-15', 'stocks-16', 'stocks-17', 'stocks-19', 'stocks-20', 'stocks-21', 'us-stocks-13', 'us-stocks-54']
-
-/** The app-level user status settings. */
-export const userStatusOptions: FlowOption[] = [
-  {
-    // One list for the whole way in, in order — one row of states (18 Nov, the user's call; was three settings: US
-    // Stocks activation, then USD wallet and US holdings under "Active"): not active while the Lemonn KYC is pending
-    // (US Stocks can't be activated until it's done), not active, the activation steps, then active with $0, money on
-    // the way, money in the wallet, US holdings. The values are the UsJourney steps.
-    id: 'account',
-    group: 'User status',
-    label: 'User account state',
-    picker: 'dropdown',
-    values: [
-      { value: 'kyc', label: 'Not active · KYC pending' },
-      { value: 'activate', label: 'Not active' },
-      { value: 'review', label: 'Under review' },
-      { value: 'support', label: 'Under review · contact support' },
-      { value: 'failed', label: 'Activation failed' },
-      { value: 'activated', label: 'Active · $0' },
-      { value: 'onTheWay', label: 'Active · money on the way' },
-      { value: 'ready', label: 'Active · has money' },
-      { value: 'holding', label: 'Active · US holdings' },
-    ],
-    // The prototype opens on a user who's all set: activated, money in the wallet, holding US stocks.
-    default: 'holding',
-    floatOn: STATUS_SCREENS,
-  },
-  {
-    // Money on the way, more than once: a US deposit takes 1–2 working days, so adding money again before the first one
-    // lands means two or three on the way (20 Nov). The wallet's bar and Home's card add them up; their sheet shows each one.
-    id: 'deposits',
-    group: 'User status',
-    label: 'Deposits on the way',
-    showIf: { account: ['onTheWay'] },
-    values: [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three' }],
-    default: 'one',
-    floatOn: [...STATUS_SCREENS, 'us-stocks-28', 'us-stocks-93'],
-  },
-  {
-    // How the oldest deposit on the way is doing (20 Nov). Taking longer: past its day, still with the US bank — the
-    // sheet says it's taking longer than usual, the money is safe, and a failed one is refunded to the bank it came from.
-    // Failed: the US bank sent it back — where it stopped, the refund, Try again and Contact support. Home's card and the
-    // wallet's bar say so.
-    id: 'depositStatus',
-    group: 'User status',
-    label: 'Deposit status',
-    showIf: { account: ['onTheWay'] },
-    values: [{ value: 'onTime', label: 'On time' }, { value: 'delayed', label: 'Taking longer' }, { value: 'failed', label: 'Failed' }],
-    default: 'onTime',
-    floatOn: [...STATUS_SCREENS, 'us-stocks-28'],
-  },
-  {
-    // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
-    id: 'banks',
-    group: 'User status',
-    label: 'Bank accounts',
-    picker: 'dropdown', // a dropdown like User account state (18 Nov: five choices didn't fit a segmented row)
-    // Three / SBI only: with an account at a bank US Stocks money can't go from (State Bank of India).
-    values: [{ value: 'none', label: 'None' }, { value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three (+ SBI)' }, { value: 'sbi', label: 'SBI only' }],
-    default: 'three',
-    floatOn: BANK_SCREENS,
-  },
-]
-
-const option = (id: string) => userStatusOptions.find((o) => o.id === id)!
-const useStatus = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
-
-export type UserStatus = { kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
-
-/** The user status as picked (settings under one that's off keep their last pick). KYC comes from the activation list. */
-export function useUserStatus(): UserStatus {
-  return { ...statusOf(useStatus('account') as UsJourney), banks: useStatus('banks') as BankLinks }
-}
-
-/** One account state as the activation, wallet and holdings it means. */
-function statusOf(step: UsJourney): Omit<UserStatus, 'banks'> {
-  const us: UsActivation = step === 'activate' ? 'off' : ['kyc', 'review', 'support', 'failed'].includes(step) ? (step as UsActivation) : 'active'
-  return {
-    kyc: us === 'kyc' ? 'pending' : 'done',
-    us,
-    usWallet: step === 'activated' ? 'empty' : step === 'onTheWay' ? 'onTheWay' : 'funded',
-    usHoldings: step === 'holding' ? 'some' : 'none',
-  }
-}
-
-/**
- * The bank accounts the user has linked, as picked in "User status → Bank accounts" (primary first). Money in the USD
- * wallet (on the way or landed) came from a bank, so then "None" counts as one — as in the real app, a user with money
- * moving always has a bank.
- */
-export function useLinkedBanks(): LinkedBank[] {
-  const picked = useStatus('banks') as BankLinks
-  const { us, usWallet } = statusOf(useStatus('account') as UsJourney)
-  const moneyMoved = us === 'active' && usWallet !== 'empty'
-  const banks = picked === 'none' && moneyMoved ? 'one' : picked
-  const linked = { none: [], one: linkedBanks.slice(0, 1), two: linkedBanks, three: [...linkedBanks, otherBank], sbi: [{ ...otherBank, primary: true }] }[banks]
-  return addedBank ? [...linked, addedBank] : linked
-}
-
-// A bank account added in the prototype ("Add bank account" → verified). Kept in memory, so a reload starts without it.
-let addedBank: LinkedBank | undefined
-let addBankOpener: string | undefined
-let addBankForUsStocks = false
-
-/**
- * An add-money screen (₹ or US) or the US Stocks activation opens "Add bank account": remember which, so the verified
- * account comes back to it. `usStocks`: the account is for US Stocks, so it must be at a bank that can send money abroad.
- */
-export const startAddBank = (fromScreen?: string, { usStocks = false }: { usStocks?: boolean } = {}) => { addBankOpener = fromScreen; addBankForUsStocks = usStocks }
-/** "Add bank account" was opened from US Stocks: only the supported banks can be added. */
-export const addBankForUs = () => addBankForUsStocks
-/** The add-money screen that opened "Add bank account" (undefined when it was opened straight from the screen list). */
-export const addBankReturnScreen = () => addBankOpener
-/** The ₹1 check passed: the account joins the linked banks, and the add-money screens pick it. */
-export const linkBank = (bank: LinkedBank) => { addedBank = bank }
-/** The account added in this session, if any. */
-export const newlyLinkedBank = () => addedBank
-
-/**
- * Where the user is with US Stocks, as one step: KYC pending → 'kyc'; not activated → 'activate'; under review /
- * contact support / failed; activated → $0 'activated', 'onTheWay', or with money 'ready' / 'holding'.
- * (The Stocks flow's UsState uses the same names.)
- */
-export type UsJourney = 'kyc' | 'activate' | 'review' | 'support' | 'failed' | 'activated' | 'onTheWay' | 'ready' | 'holding'
-
-export function usJourney({ kyc, us, usWallet, usHoldings }: UserStatus): UsJourney {
-  if (kyc === 'pending' || us === 'kyc') return 'kyc'
-  if (us === 'off') return 'activate'
-  if (us !== 'active') return us
-  if (usWallet === 'empty') return 'activated'
-  if (usWallet === 'onTheWay') return 'onTheWay'
-  return usHoldings === 'some' ? 'holding' : 'ready'
-}
-
-export const useUsJourney = () => usJourney(useUserStatus())
-
-/** Sets the user status to one US Stocks step (a US tab screen showing its own state sets it on arrival). */
-export function setUsJourney(step: UsJourney) {
-  setFlowOption(USER_STATUS, 'account', option('account').default, step)
 }
 ```

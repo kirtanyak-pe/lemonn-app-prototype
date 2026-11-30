@@ -1,6 +1,6 @@
 # Flow: US Stocks (`us-stocks`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `ed10506` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 Activate US Stocks, add money to the USD wallet, buy and sell, withdraw (teammate import, under review).
 
@@ -108,6 +108,89 @@ meaning (below minimum / above LRS) with $ limits; the ₹ limits in the Figma h
 **L3 gaps:** no big amount input and no in-app number keypad (both drawn in `AmountEntry`, on L3 tokens, flagged there);
 quick-add chips are L3 Tabs (pill, action) used as buttons.
 
+### Withdraw (`us-stocks-62`, `63`, `screens/money/WithdrawScreen.tsx`)
+
+Laid out as Add money (26 Nov, user: "match the deposit"): the same shared `AmountEntry` + `AmountDock`, so the two money
+screens read as one pair. The user types the **US dollars** to take out; the ₹ that lands in the bank is the line under it.
+
+- Top: L3 Actionbar "Withdraw", back → wallet; description "$417.03 withdrawable" (`WITHDRAWABLE_USD`); a ghost ⓘ action
+  opens "Withdrawable balance" (`WithdrawableSheet`: USD wallet balance $520.40 − settling $103.37 = withdrawable; sold
+  shares settle in 1 working day). The live screen has its ⓘ on a balance card; L3 Actionbar actions are where it fits here.
+- Body: big centred `$` amount; under it "You get ≈ ₹X in your bank", a Tertiary Small button that opens the Withdrawal
+  breakdown sheet (`WithdrawBreakdownSheet`: you withdraw, indicative rate, the bank, total "Lands in your bank"); under
+  that the chips **Min $1** / 25% / 50% / 75% / **Max $417.03**: the limits are on the chips (26 Nov, user), no limits
+  line. Each sets the amount. At 360 wide they just fit (≈ 322 of 328); a Max over ~$9,999.99 would need a shorter label.
+- Dock: the bank row "Withdraw to · HDFC Bank ••7821 · in 1–2 working days" (chevron → "Send to", the linked banks US
+  Stocks can use — the same sheet as Add money's "Pay from"; no bank → "Add bank account"), the keypad with "." (2
+  decimals), and a Large **brand** "Withdraw $X (≈ ₹Y)" button, disabled while empty or invalid → request placed (`64`).
+- Limits: minimum $1 (`MIN_WITHDRAW_USD`), maximum the withdrawable balance, both on the chips; red "Minimum $1" / "Only
+  $417.03 is withdrawable" under the amount when typed past them. Empty: nothing under the amount.
+- ₹ maths: `usd × withdrawRate(live)` (live + ₹0.93, `money/amounts.ts`), rounded to whole rupees.
+- States: H08 `5852:100550` $100 · H09 `5852:100492` $500, more than withdrawable.
+- Copy: `copy.json` (`withdraw.*`; the add-bank words reuse `addMoney.*`).
+
+**Differences from Figma:** H08 / H09 had a "Withdrawable Balance" card, a "Enter Amount" TextField on the phone keyboard
+with Min | Max helper text, an "≈ ₹" link beside it, % chips and a hand-made bank strip + "Requests before 1 PM IST are
+reviewed the same day" note in the dock. Here it is Add money's layout: balance in the Actionbar, the in-app keypad, the
+bank as a ListCell row, the timing in the bank row ("in 1–2 working days").
+
+**L3 gaps:** as Add money (no big amount input, no in-app keypad; % chips are L3 Tabs used as buttons).
+
+#### INR wallet (`us-stocks-112`, `113`; not in Figma, 26 Nov)
+
+The INR wallet's Withdraw went nowhere (user). It is the same screen with `wallet="inr"`: "₹10.00 withdrawable" (the INR
+wallet's numbers, `WALLET_BALANCE_INR` / `WITHDRAWABLE_INR`; the ⓘ: ₹1,100.00 − ₹1,090.00 settling), ₹ amount and chips
+Min ₹1 / 25% / 50% / 75% / Max ₹10.00, no "You get ≈ ₹" line or breakdown (it is ₹ already), any linked bank with
+"same day if before 1 PM", brand "Withdraw ₹X", back → the INR tab. Withdraw → request placed in ₹ (`113`: credited today
+by 6 PM; Continue → the INR tab).
+
+#### Withdrawal failed: the money went into trades (`us-stocks-109`, `110`, `111`; not in Figma, 26 Nov)
+
+A withdrawal is processed by 11 AM the next working day; until then the wallet money can still buy shares. If the user
+places a $100 withdrawal and then buys $480 of shares, the wallet ($520.40) is down to $40.40 when it is processed: less
+than asked, so the withdrawal fails and nothing leaves the wallet (`FAILED_WITHDRAWAL_USD`, `AFTER_TRADES_USD` in
+`money/amounts.ts`).
+
+- Wallet (`109`, `WalletWithdrawalFailedScreen`): $40.40 total and withdrawable; the bottom bar turns danger: "$100
+  withdrawal didn't go through · You used it for trades · nothing left your wallet". Tap → the sheet. Withdraw is on.
+- Sheet (`110`, `wallet/sheets/WithdrawFailedSheet.tsx`): L3 BottomSheet lg with an error spot, "$100.00 withdrawal
+  didn't go through", why, a card "You asked to withdraw $100.00 · Withdrawable now $40.40", brand "Withdraw $40.40" and
+  secondary "Not now". Under the $1 minimum there is nothing to retry: one "Got it".
+- Retry (`111`): the Withdraw screen with `withdrawable` / `balance` = $40.40, prefilled with it; the Max chip reads "Max $40.40" and the ⓘ
+  sheet drops its settling row. Withdraw → request placed (`64`).
+- Copy: `withdrawFailed.*`.
+
+#### Withdrawal sent back by the bank (`us-stocks-114`–`117`; not in Figma, 27 Nov)
+
+The money left the wallet, but the bank didn't accept it (account closed, name mismatch…) and it came back. Both
+wallets have it; one sheet (`wallet/sheets/WithdrawReturnedSheet.tsx`) serves both.
+
+- USD (`114`, `WalletWithdrawalReturnedScreen`): the funded wallet; the bottom bar turns danger: "$100 withdrawal didn't
+  go through · Your bank sent it back · it's in your wallet". Tap → the sheet (`115`).
+- INR (`116`, `WalletInrWithdrawalFailedScreen`): the wallet on its INR tab with the same bar for ₹10.00 (the INR tab
+  takes its own bar and sheet through WalletScreen's `inrPending` / `inrSheet`). Tap → the sheet (`117`).
+- Sheet: L3 BottomSheet lg with an error spot, "<amount> withdrawal didn't go through", why and what to check, a card
+  "Amount · Sent to (the first linked bank) · Status Back in your <USD / INR> wallet", brand "Withdraw again" (USD →
+  Withdraw, INR → the INR Withdraw `112`) and secondary "Contact support" (`emailSupport()`).
+- A failed US deposit already exists: User status → Deposit status "Failed".
+- Copy: `withdrawReturned.*`.
+
+#### INR wallet: pending and failed money (`us-stocks-118`–`121`, `deposit-18`; not in Figma, 27 Nov)
+
+Every money state the INR tab can be in, beside the sent-back withdrawal above (`116`, `117`). The INR tab takes its own
+bar and sheet through WalletScreen's `inrPending` / `inrSheet`.
+
+- Payment pending (`deposit-18` in the deposit flow, `Pending` in `deposit/screens/Payment.tsx`): approved in the UPI app,
+  the bank hasn't confirmed. Warning spot, "Waiting for your bank", up to 30 minutes, the payment card (Paid with,
+  Reference, Status Waiting for bank) and the refund line (3–5 working days). Done → the wallet (`118`,
+  `WalletInrPaymentPendingScreen`) with the bar "₹1,000.00 payment pending · Waiting for your bank · usually up to 30 min";
+  a first deposit goes to the Stocks home.
+- Withdrawal cut short by trades (`119`, `120`, `WalletInrWithdrawalUsedScreen`): the INR version of `109`, ₹500 asked
+  for, ₹10 left. WithdrawFailedSheet with `inr` (₹ amounts, "INR wallet"); Withdraw ₹10.00 → the INR Withdraw (`112`).
+- Withdrawal in progress (`121`, `WalletInrWithdrawalPendingScreen`): the INR request placed (`113`) → Continue lands
+  here. Bar "₹10.00 withdrawal pending · Reaches your bank today by 6 PM" with Cancel → CancelWithdrawalSheet with `inr`.
+- Copy: `inrWallet.*` (us-stocks), `pending.*` (deposit).
+
 ### Portfolio (`us-stocks-05`, `06`, `77`, `screens/entry/PortfolioScreen.tsx`)
 
 - `PortfolioScreen` is the frame only: Actionbar (search, wallet) with the Positions · Holdings · Orders tabs in its
@@ -170,11 +253,14 @@ sit over the stock page. Every Activate US Stocks / Retry (Home card, FTUX sheet
 **L3 gap:** IDFC FIRST Bank has no logo in `@l3/assets/company-logos`; its mark (cropped from the Wikimedia Commons
 logo, 128 px) is kept in `screens/activate/assets/idfcfirstb.png` until L3 adds it.
 
-- **94 · Declarations** — header "Agree to invest abroad", then two checkbox rows, the declaration written beside each
-  box: LRS (resident, own money, $250,000 a year, allowed purposes) and US tax (Form W-8BEN: not a US person, 25% on
-  dividends, report in your ITR). The scheme / form name is an inline link to the full text; the rest of the row is a
-  label, so tapping anywhere on it ticks the box. "I agree and continue" (Large, full width) turns on once both are
-  ticked → 95.
+- **94 · Declarations** — header "Agree to invest abroad", then the four statements as a plain list, no checkboxes: each
+  one plain ListCell row (the statement, a chevron on the right) that opens the document behind it — "I'm not a US
+  citizen or US tax resident" (Form W-8BEN), "India is my only country of tax residence" (FATCA declaration), "I've read
+  the risks of investing in US stocks" (Risk Disclosure), "I accept ViewTrade's account terms" (Terms and conditions).
+  As the live app's "Declarations for investment" page. The user agrees once, with the "I agree to all of the above"
+  checkbox above the button. "Agree and continue" (Large, full width) looks disabled
+  until it's ticked, but a tap on it then shakes the agree row so the eye goes to it; ticked → 95. Under the button,
+  "Opened by ViewTrade IFSC · IFSCA regulated" with a lock.
 - **95 · Bank** — only ICICI, HDFC, Kotak, IDFC FIRST and Axis can send money abroad for us (`screens/activate/data.ts`).
   Their logos show only where the user has to add a bank (none supported, or "Add bank"), not over a list that already
   has an eligible bank.
@@ -199,6 +285,58 @@ Every tap he wired is kept. The main path: FTUX sheet → Activate → Declarati
 → Pay on bank → Money ready → Stock → Buy → Executed → Wallet → Withdraw.
 
 ### Changelog
+- 30 Nov: Indian order details, Trade history sheet: no trade times and no avg. price (prod's trade has price, shares and total only); Total row = total price + shares.
+- 30 Nov: Indian order details: a failed TP/SL leg's reason moves from the red "Failure reason" row to the header Aerobar (danger), as other statuses; Order status steps lose their times (prod's stepper gets labels only).
+- 30 Nov: Indian order details: the last Order status step follows the status: check (executed, partly executed), red cross (rejected), grey cross (cancelled, expired; FLAG L3 gap: no neutral ended step). App-wide: grey Aerobars on surface/secondary, not tertiary (src/local-tokens.css; FLAG L3 gap).
+- 30 Nov: Indian order details (us-stocks-105): TP/SL section in a Card, Edit as Tertiary Small (FLAG L3 gap: SectionHeader action is Ghost only); "Couldn't load this order" centred.
+
+- 30 Nov 2026 · Indian Order Details: every case from the developer's prod code — Help (Contact support), live Last price on open orders, Executed / Cancelled at, Exchange order ID, MTF / Boosted MTF, Placed via (SIP, Boosted SIP, strategy, chart), intraday GTT validity, trade history sheet, Cancel / Modify disabled with the reason, loading Cancel order and "Order cancellation failed", a TP/SL section (Edit → the pad's TP/SL sheet; placed / modified / cancelled / failed toasts), TP / SL legs as orders (TP executed, SL cancelled, SL failed + Failure reason), page loading and couldn't load. New prototype setting Orders → "Order details state" opens us-stocks-105 on any of them (new samples in `inStateOrders`).
+
+- 28 Nov 2026 · Created (T13) and Rejected (T15) are one page with Processing (group order-status): the loader turns into them, no slide.
+- 28 Nov 2026 · Order result setting (Trade: Executed / Rejected): on Rejected, processing ends on the alert badge and goes to Buy order not placed (T15).
+- 27 Nov 2026 · Indian sell pad: Advance options (and the applied Disclosed quantity card) moved to the far bottom of the pad, under the prices, 12 below the card above.
+- 27 Nov 2026 · Indian order pad: the Intraday tab gets the Day ⇄ Instant switch too; Buy / Sell read "Sell 25 QTY" (same size), the short-balance row reads "Buy 22 QTY" and animates from one full button into Buy + Add money (columns 1fr 0fr → 1fr 1fr, colour cross-fade). Sell pad: "Advance options" pill under Boost opens the Disclosed quantity sheet (one stepper row typed from the keypad, at least 10% of the order, error animated in with Reveal); once applied a one-row card "3 of 25 QTY" with neutral icon-only Edit / Remove (a button row: 40 × 40, tap areas don't overlap). Shared Reveal (src/shared/ui/Reveal) animates things appearing and leaving. TP/SL order card radius 14 (local token, L3 gap).
+- 27 Nov 2026 · Market setting (prototype, app-level, src/shared/marketStatus.ts): Indian market (NSE) Open · Pre-open · Closed (after market) · Holiday and US market Live · Closed · Holiday · Coming soon, floating beside the phone on the pads and stock pages. The order pads' notes follow it (trade/marketNotes.ts): a Market buy says when the order goes in, Limit / SL / sell notes get "Pre-open order · " / "After-market order · "; placing an order while the market isn't open ends on Order created (T13) with that market's note, otherwise Order executed (T14). Indian Order Details for a failed order: us-stocks-122 (LT, Cancelled limit sell) and us-stocks-123 (ETERNAL, Rejected intraday buy). Reason bars and the Add money mismatch warning are the rounded, shadowless Aerobar (floating, inline).
+- 27 Nov 2026 · Asset pages (stock and ETF): scroll reveal as on the Stocks Home (each section's header, chips and cards fade and rise 16 in as they scroll into view, 80 apart; what's on screen at open shows at once), and every chart draws in once on screen: price line wipes left to right (again per period), day range wipes, analyst ring and donuts sweep clockwise, rating / holding bars grow from the left, Financials columns rise (60 apart). 900 over 120 wait, L3 decelerate; off with reduced motion. Shared hook src/shared/ui/scrollReveal (useScrollReveal, useChartDraw); timings are local tokens (--app-scroll-reveal, --app-chart-draw*, L3 gap: longest L3 duration is 400).
+- 27 Nov 2026 · Screen list: the INR wallet screens have their own section, "Indian wallet (INR)" (the other is now "US wallet (USD)"); every withdrawal state folds under Wallet → US tab / Indian tab → Withdrawal; search results show the section beside the flow and search matches it. Across the app, 37 screens renamed so they fold with their page (deposit's bank check and payment steps, Stock ⓘ sheets, Market filters and watchlist, F&O Equity / Commodities home, DASH Ready, Bank app, ETF Top holdings).
+- 27 Nov 2026 · INR wallet: pending and failed money (`us-stocks-116`–`121`, `deposit-18`): withdrawal sent back by the bank (bar + sheet), withdrawal cut short by trades (bar + sheet), withdrawal in progress with Cancel, add money payment pending (bar, and the deposit flow's Payment · pending). The US wallet gets the sent-back withdrawal too (`us-stocks-114`, `115`).
+- 27 Nov 2026 · Order details: the reason bar is the flat rounded card (Aerobar floating inline), no shadow.
+- 27 Nov 2026 · Order pad V2: short of money splits the dock into "Buy N qty" and "Add money".
+- 27 Nov 2026 · Portfolio → MTF card: View details opens the Boost (MTF) breakup sheet (current, invested, borrowed, P&L, interest, net gain).
+
+- 27 Nov 2026 · Portfolio → Holdings card: with MTF, the whole top row (label, holdings and Invested Value, full width) is the IN Holdings / Stocks / MTF switch, not the label alone; the values switch instantly (a digit roll was tried and dropped); the three card labels are Label/10, all caps.
+- 26 Nov 2026 · INR wallet: Withdraw now opens Withdraw in ₹ (us-stocks-112) and its request placed (113); it went nowhere before.
+- 26 Nov 2026 · Withdraw: the "Min $1 · Max $417.03" line is gone; the limits are on the chips, Min $1 · 25% · 50% · 75% · Max $417.03.
+- 26 Nov 2026 · Withdrawal failed because the money went into trades (us-stocks-109, 110, 111, not in Figma): a red bar on the wallet, a sheet saying why with "Withdrawable now $40.40" and a brand "Withdraw $40.40", and Withdraw prefilled with what is left. Withdraw takes its withdrawable balance as a prop.
+- 26 Nov 2026 · Withdraw (us-stocks-62, 63), checked against the live Withdraw INR screen: an ⓘ in the Actionbar opens "Withdrawable balance" (wallet − settling = withdrawable); "Min $1 · Max $417.03" stays right under the amount while typing, above "You get ≈ ₹"; the bank row says "Withdraw to".
+- 26 Nov 2026 · Withdraw (us-stocks-62, 63) rebuilt on Add money's layout: balance in the Actionbar, big $ amount with "You get ≈ ₹" under it, 25% / 50% / 75% / Max chips, the keypad dock with the bank row and a brand "Withdraw $X" button. The TextField, balance card and hand-made bank strip (MoneyDock) are gone.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): 4 more space between the agree row and Agree and continue.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): Agree and continue looks disabled again until the agree box is ticked; a tap on it before then shakes the agree row.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): Agree and continue is always on; tapped before "I agree to all of the above" is ticked, the agree row shakes.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): each statement is one row with a chevron that opens its document (no separate link), as the live app.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): the four statements are a plain list (statement + document link, no checkbox); the user agrees once with "I agree to all of the above" above the button, which turns Agree and continue on.
+- 26 Nov 2026 · Declarations sheet (us-stocks-94): an "I agree to all of the above" checkbox above Agree and continue ticks or clears all four rows (ticked only when all four are; part-ticked stays clear, no dash); "Opened by ViewTrade IFSC · IFSCA regulated" moved under the button; the terms link reads just "Terms and conditions".
+- 2026-11-26 · Order pad V7 top bar: a Share icon (L3 ghost ActionbarAction) left of the TP/SL switch, a 1px hairline between them, as some live-app accounts show it. EDGE CASE: not shown to a normal user in the live app, only on some internal staff accounts; the condition and what it shares are unknown (maybe internal testing). Developers confirm with product and show it only then; the prototype hides it by default — Settings → Trade → "Share icon (edge case)" shows it (Web Share of the page link). L3 gap: no divider between Actionbar actions.
+- 2026-11-26 · Fee breakdown sheet audit: the whole breakdown sits in an L3 static Card; Charges and Taxes start collapsed, a chevron right after the label opens their sub-fees (as Balance details); Brokerage, Charges and Taxes labels primary, sub-fees and the note secondary; Estimated fee in Heading/16; amounts never wrap (they broke one character per line beside the long note). US Brokerage label is "Brokerage (0.25%)". L3 gaps: KeyValueRow's label is always secondary, its value cell can shrink, the total row has no heading size.
+- 2026-11-26 · Order pad → Fee breakdown sheet: every line of the live app's full-page Fee Breakdown, in the sheet. Brokerage with the live app's note under it on both pads ("We will block 2.5% of the order value as brokerage margin… greater than ₹20 per order will be refunded at the end of the day"; US adds its 0.25% rate, refund cap $0.25 is a FLAG placeholder), Charges and Taxes each with a subtotal and their sub-fees indented under them (US: IFSCA turnover fee · GST; Indian: Exchange, SEBI turnover, IPFT charges · GST, STT / CTT, State stamp duty), a hairline between groups, Estimated fee as the L3 total at the foot (live: on top), the approximate note in the header. The total still equals the 0.3% in Req. L3 gap: KeyValueList has no grouped rows.
+- 2026-11-26 · Help: the top bar shows its line from the start (not only once scrolled) and the page starts 24 under it (was 8).
+- 2026-11-26 · Help: a search icon in the top bar (Tertiary Small) opens Help · Search (us-stocks-108, not in Figma), drawn like the app's global search — the top bar is the search field (back · field · ✕), the phone keyboard up, the field focused. Content as the live app's help search: "Search articles" in the field and a "Search articles" empty state before typing (live: binoculars; L3 EmptyState art here; live Cancel = back + ✕). Typing filters the help topics by title and description (articles aren't built): "Topics (n)", "No help topics found" + Clear search when nothing matches.
+- 2026-11-26 · Portfolio → Holdings: "Holdings market switch" archived. V2 · the IN / US pill group by Sort is the only look; V1 · underline tabs over the heading archived (its code stays in HoldingsTab, unused).
+- 2026-11-26 · Portfolio → Orders → Filters: the sheet is 4½ side-nav tiles tall (416), so the half tile says more groups scroll below; the side nav and the panel scroll on their own. (Opening already slides up with the scrim fading in — L3 BottomSheet.)
+- 2026-11-26 · Portfolio → Orders: opening / closing a day animates — its cards' block grows from 0 to its height (400 ms, L3 standard easing) as they fade in, the row's border fades and its padding eases to the plain row's, the chevron turns. A closed day's cards stay in the page, inert. Off with reduced motion.
+- 2026-11-26 · Portfolio → Orders: a closed day is an L3 card cell (flat, border all round, 44 tall), 8 from the next; an open day turns back into a plain row with no border, its cards under it (was plain rows with a hairline between days).
+- 2026-11-26 · Portfolio → Orders: the header copies Market's top bar. Row 1: the IN Stocks / US Stocks primary pill (one tap flips it) | a divider | Open · SIP · History secondary pills at L3's default size (12 above, 8 below). Row 2: the list's name in Heading/14 with ⇅ (All orders → Stocks → ETFs on US, → Delivery → Intraday on Indian; a ghost button with the tertiary Small box so its grey has room) and the round filter button on the right, its dot on while filters apply (was the Filters pill with a count). L3 gaps: no heading with a switch; no round Button.
+- 2026-11-26 · Portfolio → Holdings: Sort is a ghost button with the tertiary Small box (32 high, 6 / 8 padding, no border) so its hover / press grey has room; negative margins keep the label where it was. Orders: the All orders picker hugs its label again (the 12px ⇅ override no longer squashes the text). L3 gap: a ghost button hugs its content outside a button row.
+- 2026-11-26 · Portfolio → Orders: every empty state has a way out — Open / History "Find stocks", SIP "Create stock SIP" — to Market on the side the user is on (Indian → Indian stocks, US → US stocks). A list empty only because of what's picked (filters or the All orders picker) shows one generic state, "Nothing found with these filters" + Clear filters (resets both). The list has no top padding; the All orders picker's ⇅ is 12. Filters: selected option cards are grey with a black edge (not discover).
+- 2026-11-26 · Portfolio → Orders: the IN / US picker is Market's primary pill (flag, IN / US, ↕; one tap flips it) and Open · SIP · History are secondary pills, as on Market's top bar. Filters: option cards' right padding 12 (the checkbox's touch area pads the rest), the sheet hugs its side nav (no fixed 576). P&L card V2 archived (V1 · Total ⇄ 1D switch kept). L3 gap: ListCell has no selected tone.
+- 2026-11-26 · Portfolio → Orders → Filters redesigned with the F&O chart tools sheet layout: the sheet's L3 header "Filters · Clear all" over both columns, an L3 SideNav on the left (Segment (Indian only), Company, Date, Buy/Sell, Order type, Status on History) and the group's panel on the right; Cancel / Apply dock. Selected tile = grey fill + black edge, not blue; tile labels Label/12. Options are plain L3 ListCell cards (flat, `raised={false}`, L3's own selected look), the checkbox on the right (`trailing`). Company is a search (3+ letters, one company; the hint is the field's helper text). Date is From / To fields that open the phone's own date picker (no future days; To not before From). One sheet and one filter model (`OrderFilterSheet.tsx`) for both the Indian and the US lists; the Filters badge counts picks. L3 gaps: SideNav has no count badge (the corner flag carries it) and no outline on the selected tile; no L3 date field opens the OS picker (an L3 TextField fronts a hidden native date input).
+- 2026-11-26 · Portfolio → Holdings (V2): the IN / US pill tabs show each market's holdings count in the label, "IN Stocks (2)" (none when the market is empty); a hairline separates the P&L cards from the switch, as on Positions (24 above it, 24 below), and the sheet is one level (the padded sheet holds the switch row and the list; no SheetContent wrapper).
+- 2026-11-26 · Portfolio → Orders: the two control rows (IND / US switch + Open · SIP · History, and All orders + Filters) are in the Actionbar's bottom slot under the section tabs, so they stay put while the orders scroll (12 above, between and below; the list starts 16 under the bar). OrdersTab is now `useOrdersTab()` → `{ controls, list }`.
+- 2026-11-26 · Portfolio → Holdings: new option "Holdings market switch". V2 (default) · an L3 pill group (IN Stocks / US Stocks, flags) where the "Your holdings" heading was, Sort (Ghost Small) on its right, no underline tabs above, 24 below the cards; V1 · the underline tabs over the heading, as before. The page dots under the P&L cards are gone (both versions).
+- 2026-11-26 · Portfolio → Positions: one level less (the indices are one Section 24 / 12; the positions sheet is the content block itself, 16 sides, 24 top and bottom). A hairline separates the two; "Your positions" has a settings button (Tertiary Small, icon only) right of Refresh. Orders by date: 16 between an open day's last card and the next day's line.
+- 2026-11-26 · Portfolio empty states: new app setting "User status → Indian stocks" (Holdings & orders · Empty). Empty: Holdings IN shows "Build Wealth with Stocks" (Explore Stocks → Stocks home) and ₹0.00 on the IN P&L card (no MTF switch); Orders IND Open / SIP / History show their empty states with (0) counts. US empties follow User account state as before; Positions is always empty.
+- 2026-11-26 · Portfolio → Orders: the cards are grouped by the day they were placed (OrderDateGroups), IND and US, Open and History. Each day is a plain L3 List cell (date + chevron, no side inset, 44 tall) with a hairline between days; the newest day starts open. L3 gap: no disclosure row (aria-expanded).
+- 2026-11-26 · Portfolio → Orders, Indian cards: no shadow (border only). L3 gap: a clickable Card can't drop its elevation.
 - 2026-11-24 · Portfolio holdings, IN card for a user with MTF (option "MTF holdings", default Has MTF): "IN Holdings ⇅" is a switch like Total Returns — IN Holdings (total) → Stocks → MTF — and the card's current, invested and returns follow it (one card in place of the live app's three). Data: `inHoldingsSplit` (portfolioData.ts), stocks + MTF = the total. V1 card only.
 - 2026-11-24 · Portfolio holdings cards: the market glow is back in the bottom-right corner (IN green, US blue), over surface/default; still no shadow.
 - 2026-11-24 · Portfolio holdings cards: the Total Returns switch icon is 14 (was 16).
@@ -396,6 +534,10 @@ Every tap he wired is kept. The main path: FTUX sheet → Activate → Declarati
 - 2026-11-04 — **Bank sheet, eligible case cleaned up:** no logos over the list; Add bank moved to the sheet header,
   opening the supported-banks view. Sheets over Home now sit above its sticky search bar, action bar and marquee.
 - 2026-11-04 — **Bank sheet, two cases:** supported banks shown up front as logos; linked banks tagged Eligible (pre-picked) or Not supported (greyed out); ₹1 consent checkbox removed. New User status bank values Three (+ SBI) / SBI only.
+- 2026-11-26 — **Boost sheet** (Indian pad): "Activate Boost" / "How Boost works" (was "leverage", to match the card), the example's second row is the card's 4x (was 3x), a line that Boost is a simplified MTF under its terms, and "By proceeding you agree to the Terms & Conditions" under the button.
+- 2026-11-26 — **Sell: Limit and SL** (not in Figma): the sell pad's Market / Limit / SL tabs went nowhere. New H12 · Sell · Limit (us-stocks-106) and H13 · Sell · SL (us-stocks-107), same holding as H03; every sell pad switches between H03, H12 and H13.
+- 2026-11-26 — **Indian pad: Net Positions** (developer feedback): on the Intraday tab, with an open intraday position in the stock, "Net Positions: +1" sits under the quantity (label 14, secondary). Selling into a long intraday position hides the "no shares to sell" error. Preview: Settings → Trade → "Open intraday position" (+1 · −1 · None).
+- 2026-11-26 — **Declarations: four rows** (from the user's "US Stocks Declarations" HTML): W-8BEN, FATCA, Risk Disclosure, ViewTrade terms, each a short statement with its document as a link; ViewTrade IFSC line above "Agree and continue"; LRS row dropped.
 - 2026-11-04 — **Activation as bottom sheets:** the declarations and bank pages are now two sheets over the stock page (T&C-sheet style): two checkbox rows with the text beside them (whole row ticks), CTA on once both are ticked; the bank step and ₹1 check swap in on the same sheet. Stage bar removed.
 - 2026-11-04 — **Declarations simplified:** one card per declaration with its "I agree" row and checkbox at the foot of the card (no section headers), three short points each (TCS line dropped), Continue always on with a tooltip + red edges when something is unticked.
 - 2026-11-04 — **Activation is two pages now** (`us-stocks-94`…`97`): declarations (LRS, US tax), then the bank — a supported bank (ICICI, HDFC, Kotak, IDFC FIRST, Axis) + the ₹1 check, or add one. The risk disclosure sheet (`us-stocks-14`, and the Stocks flow's `stocks-12`) is gone; Confirm details (`us-stocks-15`) is hidden. Every Activate / Retry goes to 94.
@@ -22445,6 +22587,56 @@ export function UsMainNav({ value }: { value: Section }) {
   "addMoney.notSupported": "Not supported",
   "addMoney.addBankCta": "Add bank account",
   "addMoney.ctaInr": "({inr})",
+  "withdraw.title": "Withdraw",
+  "withdraw.available": "{amount} withdrawable",
+  "withdraw.errorMin": "Minimum {min}",
+  "withdraw.errorMax": "Only {max} is withdrawable",
+  "withdraw.get": "You get ≈ {inr} in your bank",
+  "withdraw.getLabel": "You get about {inr} in your bank. See the breakdown",
+  "withdraw.chipLabel": "{percent}% of the withdrawable balance",
+  "withdraw.chipMin": "Min {min}",
+  "withdraw.chipMinLabel": "Withdraw the minimum, {min}",
+  "withdraw.chipMax": "Max {max}",
+  "withdraw.chipMaxLabel": "Withdraw the most you can, {max}",
+  "withdraw.methodLabel": "Withdraw to",
+  "withdraw.sheetTitle": "Send to",
+  "withdraw.landsBy": "in 1–2 working days",
+  "withdraw.landsByInr": "same day if before 1 PM",
+  "withdraw.cta": "Withdraw {amount}",
+  "withdraw.ctaEmpty": "Withdraw",
+  "withdraw.ctaInr": "(≈ {inr})",
+  "withdraw.infoLabel": "About the withdrawable balance",
+  "withdraw.withdrawableTitle": "Withdrawable balance",
+  "withdraw.withdrawableBody": "Money from shares you sell settles in 1 working day. You can withdraw it once it has settled.",
+  "withdraw.walletBalance": "USD wallet balance",
+  "withdraw.settling": "Settling (shares sold)",
+  "withdraw.withdrawableTotal": "Withdrawable",
+  "withdraw.gotIt": "Got it",
+  "withdrawFailed.bar": "You used it for trades · nothing left your wallet",
+  "withdrawFailed.title": "{amount} withdrawal didn't go through",
+  "withdrawFailed.body": "You bought shares with this money before we could send it to your bank. Nothing left your {wallet}.",
+  "withdrawFailed.requested": "You asked to withdraw",
+  "withdrawFailed.now": "Withdrawable now",
+  "withdrawFailed.retry": "Withdraw {amount}",
+  "withdrawFailed.notNow": "Not now",
+  "withdrawFailed.gotIt": "Got it",
+  "withdrawReturned.bar": "Your bank sent it back · it's in your wallet",
+  "withdrawReturned.title": "{amount} withdrawal didn't go through",
+  "withdrawReturned.body": "Your bank couldn't accept the transfer, so the money came back to your {wallet}. Check the bank account is open and in your name, then try again.",
+  "withdrawReturned.amount": "Amount",
+  "withdrawReturned.to": "Sent to",
+  "withdrawReturned.status": "Status",
+  "withdrawReturned.back": "Back in your {wallet}",
+  "withdrawReturned.retry": "Withdraw again",
+  "withdrawReturned.support": "Contact support",
+  "withdrawReturned.supportSubject": "{amount} withdrawal sent back by my bank",
+  "withdrawReturned.usdWallet": "USD wallet",
+  "withdrawReturned.inrWallet": "INR wallet",
+  "inrWallet.paymentPending": "{amount} payment pending",
+  "inrWallet.paymentPendingSub": "Waiting for your bank · usually up to 30 min",
+  "inrWallet.withdrawPending": "{amount} withdrawal pending",
+  "inrWallet.withdrawPendingSub": "Reaches your bank today by 6 PM",
+  "inrWallet.cancel": "Cancel",
   "portfolio.title": "Portfolio",
   "portfolio.search": "Search",
   "portfolio.wallet": "Wallet",
@@ -22455,6 +22647,8 @@ export function UsMainNav({ value }: { value: Section }) {
   "portfolio.tab.orders": "Orders",
   "portfolio.indices": "Market Indices",
   "portfolio.expiresToday": "Expires today",
+  "portfolio.marketWithCount": "{market} ({count})",
+  "portfolio.positionSettings": "Positions settings",
   "portfolio.positions": "Your positions",
   "portfolio.refresh": "Refresh",
   "portfolio.positionsEmpty.title": "Build Wealth Daily",
@@ -22486,16 +22680,23 @@ export function UsMainNav({ value }: { value: Section }) {
   "portfolio.usEmpty.none.title": "Build Wealth in Dollars",
   "portfolio.usEmpty.none.text": "Seems like you don’t have any US holdings right now",
   "portfolio.usEmpty.none.button": "Explore US Market",
+  "portfolio.inEmpty.title": "Build Wealth with Stocks",
+  "portfolio.inEmpty.text": "Seems like you don’t have any Indian holdings right now",
+  "portfolio.inEmpty.button": "Explore Stocks",
   "declarations.title": "Agree to invest abroad",
   "declarations.description": "Needed by RBI and US tax rules before you buy US Stocks",
-  "declarations.lrs.before": "I declare under RBI's ",
-  "declarations.lrs.link": "Liberalised Remittance Scheme",
-  "declarations.lrs.after": " that I'm a resident Indian sending my own money, within $250,000 a year across all my banks and apps, and not for margin trading or other barred uses.",
-  "declarations.tax.before": "I sign ",
-  "declarations.tax.link": "Form W-8BEN",
-  "declarations.tax.after": ": I'm not a US citizen, green card holder or US tax resident. 25% US tax is withheld on dividends, and I'll report my US holdings in my ITR.",
+  "declarations.w8ben.say": "I'm not a US citizen or US tax resident",
+  "declarations.w8ben.doc": "Form W-8BEN",
+  "declarations.fatca.say": "India is my only country of tax residence",
+  "declarations.fatca.doc": "FATCA declaration",
+  "declarations.risk.say": "I've read the risks of investing in US stocks",
+  "declarations.risk.doc": "Risk Disclosure",
+  "declarations.terms.say": "I accept ViewTrade's account terms",
+  "declarations.terms.doc": "Terms and conditions",
+  "declarations.acceptAll": "I agree to all of the above",
+  "declarations.trust": "Opened by ViewTrade IFSC · IFSCA regulated",
   "declarations.actionsLabel": "Declarations",
-  "declarations.cta": "I agree and continue",
+  "declarations.cta": "Agree and continue",
   "bankCheck.title": "Pick the bank you'll invest from",
   "bankCheck.description": "US Stocks need an eligible bank account",
   "bankCheck.supportedLabel": "Supported banks for US Stocks",
@@ -22550,6 +22751,14 @@ export function UsMainNav({ value }: { value: Section }) {
   "help.contactBody": "Need more help? Our support team members are ready to help you.",
   "help.contact": "Contact Support",
   "help.contactHours": "Available 24x7",
+  "help.search.open": "Search help",
+  "help.search.title": "Search help",
+  "help.search.placeholder": "Search articles",
+  "help.search.clear": "Clear search",
+  "help.search.results": "Topics ({count})",
+  "help.search.emptyTitle": "No help topics found",
+  "help.search.emptyBody": "Try another word, or contact support.",
+  "help.search.emptyClear": "Clear search",
   "help.topic.usStocks.label": "US Stocks",
   "help.topic.usStocks.description": "Help with US stocks, your USD wallet and sending money abroad",
   "help.topic.kyc.label": "KYC & Account related",
@@ -22645,7 +22854,47 @@ export function UsMainNav({ value }: { value: Section }) {
   "transactions.note.depositRefunded": "The deposit didn't go through. The money is back in your bank account.",
   "transactions.note.withdrawalInProgress": "On its way to your bank, {eta}.",
   "transactions.note.withdrawalDelayed": "Taking longer than usual. It should reach your bank {eta}.",
-  "transactions.note.withdrawalFailed": "Your bank didn't accept it. The money is back in your {wallet}."
+  "transactions.note.withdrawalFailed": "Your bank didn't accept it. The money is back in your {wallet}.",
+  "orders.findStocks": "Find stocks",
+  "orders.createSip": "Create stock SIP",
+  "orders.noMatch": "Nothing found with these filters",
+  "orders.clearFilters": "Clear filters",
+  "filters.title": "Filters",
+  "filters.clearAll": "Clear all",
+  "filters.cancel": "Cancel",
+  "filters.apply": "Apply",
+  "filters.segment": "Segment",
+  "filters.cash": "Cash",
+  "filters.fno": "F&O",
+  "filters.commodity": "Commodity",
+  "filters.company": "Company",
+  "filters.companySearch": "Search for a company",
+  "filters.companyOne": "You can pick one company",
+  "filters.companyHint": "Type at least 3 letters to search",
+  "filters.companyNone": "No company matches “{query}”",
+  "filters.companyResults": "Companies",
+  "filters.clearSearch": "Clear search",
+  "filters.date": "Date",
+  "filters.from": "From",
+  "filters.to": "To",
+  "filters.selectDate": "Select date",
+  "filters.dateLabel": "Order dates",
+  "filters.side": "Buy/Sell",
+  "filters.buy": "Buy",
+  "filters.sell": "Sell",
+  "filters.type": "Order type",
+  "filters.status": "Status",
+  "portfolio.mtf.details": "View details",
+  "portfolio.mtf.breakup.title": "Boost (MTF) breakup",
+  "portfolio.mtf.breakup.current": "Current value",
+  "portfolio.mtf.breakup.totalInvested": "Total invested",
+  "portfolio.mtf.breakup.invested": "Invested",
+  "portfolio.mtf.breakup.leverage": "Leverage · {x}",
+  "portfolio.mtf.breakup.pnl": "P&L",
+  "portfolio.mtf.breakup.interest": "Interest ({rate})",
+  "portfolio.mtf.breakup.netGain": "Net gain",
+  "portfolio.mtf.breakup.netGainCaption": "P&L − interest",
+  "portfolio.mtf.breakup.netGainValue": "{amount} ({pct})"
 }
 ```
 
@@ -22766,6 +23015,7 @@ import { UsNavProvider } from './nav'
 import { registry } from './registry'
 import { allScreens } from './screens'
 import { orderPads } from './screens/trade/orderPads'
+import { IN_DETAILS_STATES } from './screens/orders/indianOrders'
 
 /** The preview screens that are order pads (Buy / Sell, every type and state): where the pad switch floats. */
 const ORDER_PAD_SCREEN_IDS = registry.filter((s) => s.figma in orderPads).map((s) => s.id)
@@ -22784,23 +23034,14 @@ export const usStocks: Flow = {
     { id: 'entry', title: 'Entry points' },
     { id: 'ftux', title: 'FTUX' },
     { id: 'activated', title: 'Activated user' },
-    { id: 'wallet', title: 'USD wallet' },
+    { id: 'wallet', title: 'US wallet (USD)' },
+    { id: 'inr-wallet', title: 'Indian wallet (INR)' },
   ],
   options: [
-    // Portfolio → Holdings' P&L card (24 Nov, the user's call: "a V2 for better UX"): V2 · the market named with its flag,
-    // current value as the one big number, Total and today's returns side by side (no hidden switch), L3 PriceChange;
-    // V1 · the card as it was (IND / Invested side by side, a Total ⇄ 1D switch, the returns pill).
-    {
-      id: 'pnlCard',
-      group: 'Portfolio',
-      label: 'P&L card',
-      values: [
-        { value: 'v1', label: 'V1 · Total ⇄ 1D switch' },
-        { value: 'v2', label: 'V2 · both returns shown' },
-      ],
-      default: 'v1', // V1 by default (24 Nov, user)
-      floatOn: ['us-stocks-05'],
-    },
+    // "P&L card" archived 26 Nov (the user's call): V1 · Total ⇄ 1D switch kept; V2 · both returns shown archived.
+    // HoldingsCards reads no option now; the V2 code stays in HoldingsCards.tsx.
+    // "Holdings market switch" archived 26 Nov (the user's call): V2 · an IN / US pill group by Sort kept; V1 · underline
+    // tabs over the "Your holdings" heading archived. HoldingsTab reads no option now; the V1 code stays in HoldingsTab.
     // Portfolio → Holdings, a user with MTF holdings (24 Nov, the user's call): the IN card's "IN Holdings" label becomes a
     // switch — IN Holdings (total) ⇄ Stocks ⇄ MTF — one card in place of the three cards the live app shows.
     {
@@ -22812,6 +23053,19 @@ export const usStocks: Flow = {
         { value: 'no', label: 'No MTF' },
       ],
       default: 'yes',
+      floatOn: ['us-stocks-05'],
+    },
+    // Orders by day (30 Nov, the user): A · a plain row between hairlines per date, its order cards under it; B · one card
+    // per date (bordered as before), that grows open with its orders inside, edge to edge, a hairline between them.
+    {
+      id: 'orderDays',
+      group: 'Portfolio',
+      label: 'Orders by day',
+      values: [
+        { value: 'a', label: 'A · Rows with separators' },
+        { value: 'b', label: 'B · One card per day' },
+      ],
+      default: 'a',
       floatOn: ['us-stocks-05'],
     },
     // "Order pad" archived 19 Nov (the user's call): V2 · Minted layout kept; V1 · Commodity pad layout archived.
@@ -22846,6 +23100,34 @@ export const usStocks: Flow = {
         ],
       },
     },
+    // An open intraday position in the stock (26 Nov, developer feedback): the Indian pad's Intraday tab shows
+    // "Net Positions: +1" (or −1) under the quantity, as the current pad does; None hides it.
+    {
+      id: 'intradayPos',
+      group: 'Trade',
+      label: 'Open intraday position',
+      picker: 'dropdown',
+      values: [
+        { value: '1', label: '+1 (bought today)' },
+        { value: '-1', label: '−1 (sold today)' },
+        { value: '0', label: 'None' },
+      ],
+      default: '1',
+      floatOn: ORDER_PAD_SCREEN_IDS,
+    },
+    // The order pad's Share icon left of TP/SL (26 Nov, the user): an edge case (some internal staff accounts in the live
+    // app, condition unknown), so hidden by default.
+    {
+      id: 'shareIcon',
+      group: 'Trade',
+      label: 'Share icon (edge case)',
+      values: [
+        { value: 'off', label: 'Hidden' },
+        { value: 'on', label: 'Shown' },
+      ],
+      default: 'off',
+      floatOn: ORDER_PAD_SCREEN_IDS,
+    },
     // "TP/SL sheet" archived 24 Nov (the user's call): B · one price card per leg kept (TpslSheetB); A · box inside each
     // leg card archived. useTpslSheet() returns 'b'; A's code stays in TpslSheet.
     // The TP/SL card while nothing is set (23 Nov, the user's call): V1 · the leverage card's look, a tile, the name and a
@@ -22855,6 +23137,32 @@ export const usStocks: Flow = {
     // the stock name). All open the same sheet; once set, all show the saved card.
     // "Orderpad version" archived 24 Nov (the user's call): V7 · stop loss switch in the top bar kept; V1, V2, V4, V5,
     // V6, V8, V9 archived. useTpslCard() returns 'v7' (screens/trade/version.ts); the other versions' code stays unused.
+    // What the exchange does with the order (28 Nov, the user: "the process fails afterwards"): Executed (or Created while the
+    // market is closed) as before, or Rejected · processing ends on the alert badge and Buy order not placed (T15).
+    {
+      id: 'orderOutcome',
+      group: 'Trade',
+      label: 'Order result',
+      values: [
+        { value: 'ok', label: 'Executed' },
+        { value: 'rejected', label: 'Rejected' },
+      ],
+      default: 'ok',
+      floatOn: ['us-stocks-43', ...ORDER_PAD_SCREEN_IDS],
+    },
+    // Indian Order Details in any state (30 Nov, the user's call: "add a prototype setting to view all different states
+    // that we have"): the order the user tapped (default), the page loading / couldn't load, or any sample order — every
+    // status, locked Cancel / Modify, MTF, SIP, TP/SL and its legs, a cancel or TP/SL save that fails.
+    {
+      id: 'inOrderState',
+      group: 'Orders',
+      label: 'Order details state',
+      picker: 'dropdown',
+      values: IN_DETAILS_STATES,
+      default: 'tapped',
+      floatOn: ['us-stocks-105'],
+      floatPicker: 'dropdown',
+    },
     // The processing screen's loader (19 Nov, from Minted): glass ring (default) or Minted's other processing animations.
     {
       id: 'procAnim',
@@ -23067,7 +23375,7 @@ export type UsScreenEntry = {
   figma: string
   /** Main-navbar tab the screen belongs to (it shows the bottom navbar): moving between tabs is a tab switch. */
   tab?: 'stocks' | 'market' | 'portfolio' | 'mutualFund'
-  id: string; section: 'entry' | 'ftux' | 'activated' | 'wallet'; name: string; note: string; badge?: 'new' | 'changed'; badgeNote?: string
+  id: string; section: 'entry' | 'ftux' | 'activated' | 'wallet' | 'inr-wallet'; name: string; note: string; badge?: 'new' | 'changed'; badgeNote?: string
   /** A state the user-status settings already show on another screen (the stock page, the wallet's US tab): not listed in the preview, still a screen taps go to. */
   hidden?: boolean
   /** Screens of one group are one page in different states: moving between them doesn't push (the wallet's INR / USD tabs). */
@@ -23085,7 +23393,7 @@ export const registry: UsScreenEntry[] = [
   { figma: '5796:88163', tab: 'mutualFund', id: 'us-stocks-07', section: 'entry', name: "E5 · Mutual Fund home · US banner", note: "Mutual Fund home with a US Stocks on Lemonn banner." },
   { figma: '5826:93627', id: 'us-stocks-13', badge: 'changed', badgeNote: "Follows the user status in the prototype settings", section: 'ftux', name: "S03 · Stock page", note: "The US stock page in the user status picked in the prototype settings (User status): KYC pending → Complete KYC (as us-stocks-74); not activated, under review or failed → Activate US Stocks in place of Buy / Sell; activated → Buy / Sell (us-stocks-31), with Your Holdings when the user holds NVDA (us-stocks-32). Home, Search and Market open this page." },
   { figma: '9001:10', id: 'us-stocks-74', hidden: true, badge: 'new', badgeNote: "Not in Jojo's Figma: a user whose Lemonn KYC isn't done", section: 'ftux', name: "Stock page · KYC not done", note: "Stock page for a user whose Lemonn (Indian) KYC isn't complete: US Stocks can't be activated yet, so the button is Complete KYC (→ the KYC flow, kyc-01) in place of Activate. Back → the US tab with the KYC card (stocks-21)." },
-  { figma: '9001:60', id: 'us-stocks-94', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: replaces the risk disclosure sheet", section: 'ftux', name: "Activate · Declarations", note: "Activate US Stocks, step 1 of 2, as a bottom sheet over the screen the user tapped Activate on (Home, a stock page, the wallet …): two checkbox rows — the LRS declaration and the US tax (W-8BEN) declaration, each written beside its checkbox with the scheme / form as a link; tapping anywhere on a row ticks it. I agree and continue turns on once both are ticked → the bank sheet (us-stocks-95). Closing it goes back to the stock page. Every Activate US Stocks / Retry in the app comes here." },
+  { figma: '9001:60', id: 'us-stocks-94', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: replaces the risk disclosure sheet", section: 'ftux', name: "Activate · Declarations", note: "Activate US Stocks, step 1 of 2, as a bottom sheet over the screen the user tapped Activate on (Home, a stock page, the wallet …): four statements as a plain list, each one row with a chevron that opens its document (Form W-8BEN, FATCA declaration, Risk Disclosure, ViewTrade terms); no checkbox per row. One \"I agree to all of the above\" checkbox above the button; Agree and continue looks disabled until it's ticked, and a tap on it before then shakes the agree row. \"Opened by ViewTrade IFSC · IFSCA regulated\" under the button → the bank sheet (us-stocks-95). Closing it goes back to the stock page. Every Activate US Stocks / Retry in the app comes here." },
   { figma: '9001:61', id: 'us-stocks-95', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: follows User status → Bank accounts", section: 'ftux', name: "Activate · Bank", note: "Step 2 of 2, swapped in on the same sheet. The user's linked banks: supported ones as radio cards tagged Eligible (the first picked already), others greyed out and tagged Not supported. Add bank (Tertiary Small, header) shows the five supported banks' logos + Add bank account. Verify and activate → the automatic bank check (us-stocks-97). With no supported bank linked it shows us-stocks-96. User status → Bank accounts: Three (+ SBI) / SBI only show both cases." },
   { figma: '9001:62', id: 'us-stocks-96', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: no supported bank linked", section: 'ftux', name: "Activate · Bank · no supported bank", note: "No supported bank linked (the user always has one — KYC adds it): a card on top says their bank can't send money abroad and shows the five supported banks' logos; then the user's own banks greyed out and tagged Not supported. Add bank account → Add bank account (deposit-12), which comes back to us-stocks-95 once verified; no Not now — closing the sheet (back, scrim) returns to the stock page." },
   { figma: '9001:63', id: 'us-stocks-97', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: the bank check", section: 'ftux', name: "Activate · Bank · verifying", note: "The bank check (run by us on the bank details we already have, no money sent, nothing for the user to do) as a loader sheet over the stock page, as in account setup; can't be closed. Moves on by itself to activation submitted (stocks-18)." },
@@ -23098,7 +23406,7 @@ export const registry: UsScreenEntry[] = [
   { figma: '5796:86009', id: 'us-stocks-25', badge: 'changed', badgeNote: "Timing is now in the bank row: “lands by Thu 8 PM”", section: 'ftux', name: "M05 · Add money · bank name mismatch", note: "Edge case: bank account name doesn't match KYC. Prompts a bank update." },
   { figma: '9001:20', id: 'us-stocks-75', badge: 'new', badgeNote: "Not in Figma: no bank account linked", section: 'ftux', name: "Add money · no bank account", note: "No bank linked (User status → Bank accounts: None): the bank row reads “Add a bank account” and the button is “Add bank account” → Add bank account (deposit-12), which comes back here." },
   { figma: '9001:21', id: 'us-stocks-76', badge: 'new', badgeNote: "Not in Figma: change the bank", section: 'ftux', name: "Add money · change bank", note: "The bank row (chevron) opens “Pay from”: linked banks as radio rows, picking one closes it; “Add another bank account” → Add bank account (deposit-12)." },
-  { figma: '5796:86336', id: 'us-stocks-27', section: 'ftux', name: "Bank app (placeholder)", note: "Placeholder for the bank's payment page. After 1 s (or a tap) it hands back to Lemonn: us-stocks-93." },
+  { figma: '5796:86336', id: 'us-stocks-27', section: 'ftux', name: 'Add money · bank app (placeholder)', note: "Placeholder for the bank's payment page. After 1 s (or a tap) it hands back to Lemonn: us-stocks-93." },
   { figma: '9001:22', id: 'us-stocks-93', badge: 'new', badgeNote: "Back from the bank: “$50.00 is on its way” sheet", section: 'ftux', name: "Wallet · back from the bank · money sent", note: "Not in Figma. The bank's page (us-stocks-27) hands back after 1 s: the USD wallet opens with a sheet saying the payment went through, the money is on its way and lands in 1–2 working days (Paid → Sent to US → Ready to trade). Got it leaves the wallet with its pending banner (us-stocks-28)." },
   { figma: '5776:84195', id: 'us-stocks-28', badge: 'changed', badgeNote: "Pending card: “Arrives in your wallet by Thu 8 PM”", section: 'ftux', name: "Wallet · US tab · Add money transfer in progress", note: "Back from the bank. USD Wallet shows the transfer status." },
   { figma: '5826:94125', id: 'us-stocks-31', hidden: true, badge: 'changed', badgeNote: "Overview / News & Events tabs; Related ETFs and Key Holders sections", section: 'activated', name: "S03b · Stock page · activated · no holdings", note: "Stock page, activated with no holdings. Buy only." },
@@ -23114,42 +23422,58 @@ export const registry: UsScreenEntry[] = [
   { figma: '5837:95888', id: 'us-stocks-41', section: 'activated', name: "T08 · Buy · SL", note: "Stop-loss order: a trigger price places a limit order." },
   { figma: '5852:98171', id: 'us-stocks-42', over: 'us-stocks-41', section: 'activated', name: "T11 · Buy · Fee breakdown", note: "Fee breakdown for the required amount." },
   { figma: '5837:95677', id: 'us-stocks-43', group: 'order-status', section: 'activated', name: "T12 · Order result · Processing", note: "Minted's processing screen (19 Nov): its loader (flow option Processing animation; glass ring by default) (its running ring in discover blue) over Buy NVDA and Order in progress, no progress bar. The glass ring turns into the tick and the result lines, then T14 takes over on the same page (no slide) and rises into place." },
-  { figma: '5837:95657', id: 'us-stocks-44', section: 'activated', name: "T13 · Order result · Created (US market closed)", note: "Order created while the US market is closed. Sent when it opens." },
+  { figma: '5837:95657', id: 'us-stocks-44', group: 'order-status', section: 'activated', name: "T13 · Order result · Created (US market closed)", note: "Order created while the US market is closed. Sent when it opens." },
   { figma: '5837:95638', id: 'us-stocks-45', group: 'order-status', section: 'activated', name: "T14 · Order result · Executed", note: "Buy order executed." },
-  { figma: '5837:95619', id: 'us-stocks-46', section: 'activated', name: "T15 · Order result · Rejected", note: "Buy order rejected." },
+  { figma: '5837:95619', id: 'us-stocks-46', group: 'order-status', section: 'activated', name: "T15 · Order result · Rejected", note: "Buy order rejected. Processing turns into it on the same page (Order result setting: Rejected): the ring becomes the alert badge, then the summary rises into place." },
   { figma: '5837:95560', id: 'us-stocks-47', section: 'activated', name: "H03 · Sell · Holding", note: "Sell sheet for a user who holds the stock." },
   { figma: '5837:95507', id: 'us-stocks-48', section: 'activated', name: "H04 · Sell · no shares", note: "Account has no shares of this stock to sell." },
   { figma: '5837:95447', id: 'us-stocks-49', section: 'activated', name: "H05 · Sell · more than you hold", note: "Sell quantity is more than the shares held." },
   { figma: '5837:95391', id: 'us-stocks-50', section: 'activated', name: "H11 · Sell · Open buy order", note: "An open buy order exists, so some shares are on hold." },
+  { figma: '9001:70', id: 'us-stocks-106', badge: 'new', badgeNote: "Not in Figma: the sell pad's Limit tab", section: 'activated', name: "H12 · Sell · Limit", note: "Sell pad, Limit tab: a limit price card (1% over the last price); sells only at that price or higher today. Market / Limit / SL on every sell pad switch between H03, H12 and H13." },
+  { figma: '9001:71', id: 'us-stocks-107', badge: 'new', badgeNote: "Not in Figma: the sell pad's SL tab", section: 'activated', name: "H13 · Sell · SL", note: "Sell pad, SL tab: trigger price and limit under the last price; places a sell limit once the price falls to the trigger." },
   { figma: '5837:95371', id: 'us-stocks-51', section: 'activated', name: "H06 · Sell result · executed", note: "Sell order executed. Proceeds withdrawable after 1 working day." },
   { figma: '5837:95352', id: 'us-stocks-52', section: 'activated', name: "H07 · Sell result · rejected", note: "Sell order rejected." },
-  { figma: '5852:99084', id: 'us-stocks-53', group: 'wallet', section: 'wallet', name: "W0 · Wallet · Indian tab", note: "Wallet opens on the INR tab; tapping USD Wallet flips the body in place (same page) to the US state the user status picks. USD Wallet is tagged NEW." },
   { figma: '5852:99057', id: 'us-stocks-54', group: 'wallet', badge: 'changed', badgeNote: "Follows the user status in the prototype settings", section: 'wallet', name: "W0 · Wallet · US tab", note: "The USD wallet in the user status picked in the prototype settings (User status): not activated → Activate US Stocks card; under review, contact support, failed (us-stocks-55–57); activated → $0 (us-stocks-58), money on the way (us-stocks-28) or funded (us-stocks-59). The Indian tab's USD tab opens it." },
   { figma: '5852:99028', id: 'us-stocks-55', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation under review", note: "Activation under review, up to 1 working day." },
   { figma: '5852:98999', id: 'us-stocks-56', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation failed", note: "Activation failed: PAN couldn't be verified. Retry Activation." },
   { figma: '5852:98970', id: 'us-stocks-57', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Under review · Contact Support", note: "Review taking longer than 1 day. Contact Support." },
   { figma: '5852:98939', id: 'us-stocks-58', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W1 · Wallet · US tab · $0 balance", note: "Activation approved. USD wallet at $0." },
   { figma: '5852:98908', id: 'us-stocks-59', hidden: true, section: 'wallet', name: "W2 · Wallet · US tab · Funded", note: "Wallet after adding money: total and withdrawable balance." },
-  { figma: '5852:98888', id: 'us-stocks-60', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: "W2d · Balance Details · USD wallet", note: "The USD wallet's View details. Two cards: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending). Credits, Debits and Settlement pending each open in place to their rows. Help emails support." },
-  { figma: '5852:98862', id: 'us-stocks-61', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: "W2d-x · Balance Details · USD · expanded", note: "The same page with every group open: deposits, stock sells, dividends; withdrawals, stocks, charges; the deposit and the sale still settling." },
-  { figma: '9001:66', id: 'us-stocks-102', badge: 'new', badgeNote: "From the live app's Balance details", section: 'wallet', name: "Balance Details · INR wallet", note: "The INR wallet's View details: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending), as in the live app. Groups open in place." },
-  { figma: '9001:67', id: 'us-stocks-103', badge: 'new', badgeNote: "From the live app's Balance details", section: 'wallet', name: "Balance Details · INR · expanded", note: "Every group open: Deposits, Stocks Sell, Stocks Pledge, Equity / Commodity Options Cfs; Withdrawals, Stocks, F&O, MTF, Stocks & MTF PnL, MTM PnL; Deposit and Net Credit." },
+  { figma: '5852:98888', id: 'us-stocks-60', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: 'W2d · Balance Details · US wallet (USD)', note: "The USD wallet's View details. Two cards: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending). Credits, Debits and Settlement pending each open in place to their rows. Help emails support." },
+  { figma: '5852:98862', id: 'us-stocks-61', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: 'W2d-x · Balance Details · US wallet (USD) · expanded', note: "The same page with every group open: deposits, stock sells, dividends; withdrawals, stocks, charges; the deposit and the sale still settling." },
   { figma: '9001:68', id: 'us-stocks-104', badge: 'new', badgeNote: "From the live app's help page", section: 'wallet', name: "Help", note: "Balance Details' Help. Help topics (icon, title, description) then Contact Lemonn Support, whose Contact Support card emails support. Title Help (live: Lemonn); US Stocks topic added; Logout left out. Topic article pages aren't built." },
-  { figma: '5852:100550', id: 'us-stocks-62', section: 'wallet', name: "H08 · Withdraw · enter amount", note: "Withdraw: enter $ amount, see ₹ estimate." },
-  { figma: '5852:100492', id: 'us-stocks-63', section: 'wallet', name: "H09 · Withdraw · more than withdrawable", note: "Error: amount is more than the withdrawable balance." },
+  { figma: '9001:72', id: 'us-stocks-108', badge: 'new', badgeNote: "Not in Figma: the global search's look over the help topics", section: 'wallet', name: "Help · Search", note: "Help's search icon. The top bar is the search field (back · field · ✕ once typed), keyboard up. Live app's content: \"Search articles\" field and empty state before typing; typing filters the help topics by title and description; no match: No help topics found + Clear search." },
+  { figma: '5852:100550', id: 'us-stocks-62', section: 'wallet', name: "H08 · Withdraw · enter amount", note: "Withdraw, laid out as Add money (26 Nov, user): withdrawable balance in the Actionbar with an ⓘ (→ Withdrawable balance sheet), big $ amount ($100) with \"You get ≈ ₹\" (tap → breakdown) under it, Min $1 / 25% / 50% / 75% / Max $417.03 chips (the limits are on the chips), keypad dock with the \"Withdraw to\" bank row and a brand Withdraw button. Figma's TextField, balance card and bank strip are replaced." },
+  { figma: '5852:100492', id: 'us-stocks-63', section: 'wallet', name: "H09 · Withdraw · more than withdrawable", note: "$500, more than the withdrawable $417.03: red \"Only $417.03 is withdrawable\" under the amount, the button off." },
   { figma: '5852:100472', id: 'us-stocks-64', section: 'wallet', name: "H10 · Withdraw · request placed", note: "Withdraw request placed. Usually 1–2 working days." },
-  { figma: '5852:98799', id: 'us-stocks-65', section: 'wallet', name: "W3 · Withdrawing · in progress", note: "Withdrawal in progress, tracked on the wallet." },
-  { figma: '5852:98736', id: 'us-stocks-66', section: 'wallet', name: "W3 · Withdrawing · sent to bank", note: "Withdrawal sent to the bank." },
-  { figma: '5852:98677', id: 'us-stocks-67', section: 'wallet', name: "W3 · Withdrawal credited", note: "Withdrawal credited to the bank." },
-  { figma: '5852:98614', id: 'us-stocks-68', section: 'wallet', name: "W3b · 2 withdrawals pending", note: "Two or more withdrawals pending, grouped in one tracker." },
-  { figma: '5852:98522', id: 'us-stocks-69', section: 'wallet', name: "W3c · Withdrawal requests sheet", note: "Sheet listing each pending withdrawal request." },
-  { figma: '5852:98459', id: 'us-stocks-70', section: 'wallet', name: "W3d · Withdrawal taking longer", note: "Transfer delayed: taking longer than usual." },
-  { figma: '9001:64', id: 'us-stocks-100', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'wallet', name: "All transactions · INR wallet", note: "The wallet's All Transactions link, from the INR tab. Deposits and withdrawals newest first under month headings, in every state (completed, in progress, failed, refunded); rows drawn as the Market page's stock rows. A row opens its details sheet (amount, bank, date, transaction ID, a note for anything not done, Got it + Contact support). The INR / USD switch stays under the top bar." },
-  { figma: '9001:65', id: 'us-stocks-101', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'wallet', name: "All transactions · USD wallet", note: "From the USD tab. Follows the user status: empty before US Stocks is active, empty with Add money once active, the deposits on the way (in progress, taking longer, failed: a row opens the deposit progress sheet), the first deposit once it landed, the full history once trading (withdrawals in progress, completed, failed; deposits completed, refunded). Amounts in $ through the app's ₹ setting; details show the ₹ paid or received." },
+  { figma: '9001:75', id: 'us-stocks-111', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: "H08 · Withdraw · retry after a failed withdrawal", note: "Withdraw with what is left after the trades: $40.40 withdrawable in the Actionbar, $40.40 prefilled, Max chip \"Max $40.40\"; the ⓘ sheet shows no settling row. Withdraw → request placed (us-stocks-64)." },
+  { figma: '5852:98799', id: 'us-stocks-65', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · in progress', note: "Withdrawal in progress, tracked on the wallet." },
+  { figma: '5852:98736', id: 'us-stocks-66', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · sent to bank', note: "Withdrawal sent to the bank." },
+  { figma: '5852:98677', id: 'us-stocks-67', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · credited', note: "Withdrawal credited to the bank." },
+  { figma: '5852:98614', id: 'us-stocks-68', section: 'wallet', name: 'W3b · Wallet · US tab · Withdrawal · 2 pending', note: "Two or more withdrawals pending, grouped in one tracker." },
+  { figma: '5852:98522', id: 'us-stocks-69', section: 'wallet', name: 'W3c · Wallet · US tab · Withdrawal · requests sheet', note: "Sheet listing each pending withdrawal request." },
+  { figma: '5852:98459', id: 'us-stocks-70', section: 'wallet', name: 'W3d · Wallet · US tab · Withdrawal · taking longer', note: "Transfer delayed: taking longer than usual." },
+  { figma: '9001:73', id: 'us-stocks-109', badge: 'new', badgeNote: "Not in Figma: a withdrawal that failed because the money went into trades", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades', note: "$100 withdrawal placed, then $480 of shares bought before it was processed: the wallet is down to $40.40 and the withdrawal didn't go through. Red bar \"$100 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-110). Withdraw opens the retry (us-stocks-111)." },
+  { figma: '9001:74', id: 'us-stocks-110', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades · sheet', note: "Why it failed (shares bought with the money before it was sent; nothing left the wallet), You asked to withdraw $100.00 · Withdrawable now $40.40, brand \"Withdraw $40.40\" (→ us-stocks-111) and Not now. Under $1 withdrawable: Got it only." },
+  { figma: '9001:78', id: 'us-stocks-114', badge: 'new', badgeNote: "Not in Figma: a withdrawal the bank sent back", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank', note: "The $100 left the wallet but the bank didn't accept it and it came back. Red bar \"$100 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-115). Withdraw → Withdraw." },
+  { figma: '9001:79', id: 'us-stocks-115', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank · sheet', note: "Why (the bank couldn't accept it; the money is back in the USD wallet; check the account is open and in your name), Amount · Sent to · Status Back in your USD wallet, brand Withdraw again (→ Withdraw) and Contact support (email)." },
+  { figma: '9001:65', id: 'us-stocks-101', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'wallet', name: "All transactions · US wallet (USD)", note: "From the USD tab. Follows the user status: empty before US Stocks is active, empty with Add money once active, the deposits on the way (in progress, taking longer, failed: a row opens the deposit progress sheet), the first deposit once it landed, the full history once trading (withdrawals in progress, completed, failed; deposits completed, refunded). Amounts in $ through the app's ₹ setting; details show the ₹ paid or received." },
+  { figma: '5852:99084', id: 'us-stocks-53', group: 'wallet', section: 'inr-wallet', name: "W0 · Wallet · Indian tab (INR)", note: "Wallet opens on the INR tab; tapping USD Wallet flips the body in place (same page) to the US state the user status picks. USD Wallet is tagged NEW." },
+  { figma: '9001:82', id: 'us-stocks-118', badge: 'new', badgeNote: "Not in Figma: an INR add money the bank hasn't confirmed", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Add money · payment pending", note: "The wallet on its INR tab after deposit-18 (approved in the UPI app, bank not confirmed yet): warning bar \"₹1,000.00 payment pending · Waiting for your bank · usually up to 30 min\"." },
+  { figma: '9001:85', id: 'us-stocks-121', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal on its way", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · in progress', note: "After the INR request (us-stocks-113 → Continue): warning bar \"₹10.00 withdrawal pending · Reaches your bank today by 6 PM\" with Cancel → the confirm sheet in ₹; Yes, Cancel removes the bar." },
+  { figma: '9001:80', id: 'us-stocks-116', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal that failed", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank', note: "The wallet on its INR tab: the ₹10 withdrawal came back from the bank. Red bar \"₹10.00 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-117). The USD tab is the plain funded wallet." },
+  { figma: '9001:81', id: 'us-stocks-117', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank · sheet', note: "The same sheet in ₹: Amount ₹10.00 · Sent to · Back in your INR wallet, brand Withdraw again (→ the INR Withdraw, us-stocks-112) and Contact support (email)." },
+  { figma: '9001:83', id: 'us-stocks-119', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal the trades cut short", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades', note: "The INR version of us-stocks-109: ₹500 asked for, shares bought before it was processed, ₹10 left. Red bar \"₹500.00 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-120)." },
+  { figma: '9001:84', id: 'us-stocks-120', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades · sheet', note: "The same sheet as us-stocks-110 in ₹: You asked to withdraw ₹500.00 · Withdrawable now ₹10.00, brand \"Withdraw ₹10.00\" (→ the INR Withdraw, us-stocks-112) and Not now." },
+  { figma: '9001:76', id: 'us-stocks-112', badge: 'new', badgeNote: "Not in Figma: the INR wallet's Withdraw", section: 'inr-wallet', name: 'Withdraw · Indian wallet (INR) · enter amount', note: "The INR wallet's Withdraw: the US Withdraw in ₹. \"₹10.00 withdrawable\" with the ⓘ (₹1,100.00 − ₹1,090.00 settling), ₹10 typed, Min ₹1 / 25% / 50% / 75% / Max ₹10.00 chips, no ≈ ₹ line, any linked bank (\"same day if before 1 PM\"), brand Withdraw ₹10 → us-stocks-113." },
+  { figma: '9001:77', id: 'us-stocks-113', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: "Withdraw · Indian wallet (INR) · request placed", note: "₹10 on its way to the bank: Amount, To, Credited today by 6 PM. Continue → the wallet's INR tab." },
+  { figma: '9001:66', id: 'us-stocks-102', badge: 'new', badgeNote: "From the live app's Balance details", section: 'inr-wallet', name: "Balance Details · Indian wallet (INR)", note: "The INR wallet's View details: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending), as in the live app. Groups open in place." },
+  { figma: '9001:67', id: 'us-stocks-103', badge: 'new', badgeNote: "From the live app's Balance details", section: 'inr-wallet', name: "Balance Details · Indian wallet (INR) · expanded", note: "Every group open: Deposits, Stocks Sell, Stocks Pledge, Equity / Commodity Options Cfs; Withdrawals, Stocks, F&O, MTF, Stocks & MTF PnL, MTM PnL; Deposit and Net Credit." },
+  { figma: '9001:64', id: 'us-stocks-100', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'inr-wallet', name: "All transactions · Indian wallet (INR)", note: "The wallet's All Transactions link, from the INR tab. Deposits and withdrawals newest first under month headings, in every state (completed, in progress, failed, refunded); rows drawn as the Market page's stock rows. A row opens its details sheet (amount, bank, date, transaction ID, a note for anything not done, Got it + Contact support). The INR / USD switch stays under the top bar." },
   { figma: '9001:1', id: 'us-stocks-71', badge: 'new', badgeNote: "ETF list: Regular / Boosted tabs", section: 'activated', name: "ETFs · Regular & Boosted", note: "The ETF list from the ETFs quick action. Regular: the Country / Sector filter under the tabs and fund cards named in plain words. Boosted (leveraged): a line on what 3x means that opens How Boosted ETFs work, then the long and short funds with their leverage (eight looks in the prototype settings)." },
   { figma: '9001:2', id: 'us-stocks-72', badge: 'new', badgeNote: "ETF page: price, chart, Overview / Events, Buy / Sell", section: 'activated', name: "ETF page", note: "An ETF in the stock page layout: price and chart, Overview (1D and 52W range, fund details) and Events. Leveraged ETFs trade long or short." },
   { figma: '9001:6', id: 'us-stocks-73', badge: 'new', badgeNote: "Jojo's first ETF page, kept to compare", section: 'activated', name: "ETF page · previous", note: "The first ETF page (31 Oct): price line, about, opposite side and holdings, kept to compare." },
-  { figma: '9001:12', id: 'us-stocks-78', badge: 'new', badgeNote: "Top holdings: the full list behind the ETF page's Others row", section: 'activated', name: "ETF · Top holdings", note: "Tap Others in the ETF page's Top holdings: a full page of the fund's top 50 holdings (as many as the sample has), biggest first — logo, name, ticker, a weight bar and the share. A row opens its stock page; back returns to the ETF page." },
+  { figma: '9001:12', id: 'us-stocks-78', badge: 'new', badgeNote: "Top holdings: the full list behind the ETF page's Others row", section: 'activated', name: 'ETF page · Top holdings', note: "Tap Others in the ETF page's Top holdings: a full page of the fund's top 50 holdings (as many as the sample has), biggest first — logo, name, ticker, a weight bar and the share. A row opens its stock page; back returns to the ETF page." },
   { figma: '9001:13', id: 'us-stocks-98', badge: 'new', badgeNote: "ETFs with the stock: the full list behind the stock page's Others row", section: 'activated', name: "Stock · ETFs with the stock", note: "The stock page lists the first 5 ETFs that hold the stock, then an Others row (the next funds' logos, +N). Tapping it opens this page: every fund that holds it, in the same table (Weight / Today / Expense, or Returns). A row opens that ETF's page; back returns to the stock page." },
   { figma: '9001:14', id: 'us-stocks-99', badge: 'new', badgeNote: "Not in Figma: the page behind Home's Fractional product card", section: 'activated', name: "Fractional shares", note: "Behind the Stocks home's Fractional card (US tab, “$1 to start”). Intro (buy any US stock or ETF from $1), a worked example from today's price ($10 in NVDA = 0.05 shares), the high-priced stocks you can buy a slice of (a row opens its stock page) and a short FAQ. Back returns to the Stocks home." },
   { figma: '9001:40', id: 'us-stocks-79', badge: 'new', badgeNote: "Order Details, from the F&O Positions & orders design", section: 'activated', name: "Order Details", note: "Tap an order in Portfolio → Orders (US): the order's page in its status — open, queued, partly filled, executed, partly executed, failed, cancelled or expired — with its details, the Order Status timeline and the actions that status allows." },
@@ -23164,6 +23488,8 @@ export const registry: UsScreenEntry[] = [
   { figma: '9001:49', id: 'us-stocks-88', badge: 'new', section: 'activated', name: "Order Details · Failed", note: "META: rejected — not enough USD balance. Retry." },
   { figma: '9001:50', id: 'us-stocks-89', badge: 'new', section: 'activated', name: "Order Details · Cancelled · Limit sell", note: "NVDA: a sell the user cancelled. Place again." },
   { figma: '9001:69', id: 'us-stocks-105', badge: 'new', badgeNote: "Not in Figma: the US Order Details for Indian orders", section: 'activated', name: "Order Details · Indian", note: "An Indian order card in Portfolio → Orders (IND) opens this: the US Order Details layout in ₹ — the stock row (NSE), status line, the reason, the facts (order type, product, trigger / limit, avg, validity incl. GTT, placed on, NSE, order ID), the Order status timeline, and the dock by status (Cancel order + Modify, Repeat order, Retry, Place again). Back lands on the IND side, same list." },
+  { figma: '9001:86', id: 'us-stocks-122', badge: 'new', badgeNote: "Not in Figma", section: 'activated', name: "Order Details · Indian · Cancelled · Limit sell", note: "LT: a Day limit sell (3 shares at ₹3,720.00) the user cancelled. Grey Cancelled status, 0/3 shares, the reason bar, Avg. price –, the timeline ends at Cancelled by you. Place again." },
+  { figma: '9001:87', id: 'us-stocks-123', badge: 'new', badgeNote: "Not in Figma", section: 'activated', name: "Order Details · Indian · Rejected · Intraday market buy", note: "ETERNAL: an intraday buy placed after 3:20 PM, rejected. Red Rejected status, the reason (Intraday orders close at 3:20 PM), the timeline ends at Rejected. Retry." },
   { figma: '9001:51', id: 'us-stocks-90', badge: 'new', section: 'activated', name: "Order Details · Expired", note: "GOOGL: a Day limit order that never reached its price. Place again." },
 ]
 
@@ -23185,31 +23511,70 @@ export const idForFigma = new Map(registry.map((s) => [s.figma, s.id]))
   text-align: center;
 }
 
-/* A declaration in a sheet: its checkbox, and the text beside it (the scheme / form name is a link). */
-.declaration {
-  display: block;
-  cursor: pointer;
-}
-
-.declaration > * > :first-child {
-  flex: none;
-}
-
 .declarationText {
   display: block;
   font: var(--l3-text-description-14);
   color: var(--l3-content-secondary);
 }
 
-/* FLAG: inline text link — L3 Button has no inline link variant. */
-.inlineLink {
+.declarations {
+  margin: 0 calc(-1 * var(--l3-spacing-16)); /* plain ListCell rows bring their own 16 side padding */
   padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--l3-content-accent-discover-default);
-  text-decoration: underline;
+  list-style: none;
+}
+
+.declarationSay {
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-primary);
+}
+
+/* "I agree to all of the above" above the button: the one checkbox on the sheet (26 Nov, user). */
+.acceptAll {
+  display: block;
+  align-self: stretch;
+  margin-block-end: var(--l3-spacing-04); /* 4 more to the button than the dock's own gap (user, 26 Nov) */
   cursor: pointer;
+}
+
+/* Agree and continue, disabled-looking, with a see-through tap catcher over it while the box isn't ticked. */
+.ctaWrap {
+  position: relative;
+  align-self: stretch;
+}
+
+.ctaCatch {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+/* Agree and continue tapped before the box is ticked: the agree row shakes (side to side, 4 each way, settling; L3's long
+   duration), as the TP/SL blocked line (trade/Tpsl.module.css). L3 gap: no shake / error-attention motion. */
+.shake {
+  animation: shake var(--l3-motion-duration-long) var(--l3-motion-easing-standard);
+}
+
+@keyframes shake {
+  15% { transform: translateX(calc(-1 * var(--l3-spacing-04))); }
+  35% { transform: translateX(var(--l3-spacing-04)); }
+  55% { transform: translateX(calc(-1 * var(--l3-spacing-04))); }
+  75% { transform: translateX(calc(var(--l3-spacing-04) / 2)); }
+  90% { transform: translateX(calc(-1 * var(--l3-spacing-04) / 2)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shake { animation: none; }
+}
+
+/* "Opened by ViewTrade IFSC · IFSCA regulated" under the button, with a lock. */
+.trust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--l3-spacing-04);
+  margin: 0;
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
 }
 
 /* A supported bank's short name under its logo (no-supported-bank sheet). */
@@ -23470,30 +23835,38 @@ function VerifyingSheet({ bank, backdrop }: { bank: string; backdrop?: boolean }
 ### `src/flows/us-stocks/screens/activate/DeclarationsScreen.tsx`
 
 ```tsx
-// us-stocks-94 · Activate US Stocks, step 1: the two declarations as a bottom sheet over the stock page, like the app's
-// "agree to our Terms & Conditions" sheet — one checkbox each with the declaration written beside it: LRS (RBI's scheme
-// for sending money abroad) and US tax (Form W-8BEN), the scheme / form as links to the full text. Not in Jojo's Figma:
-// built on 4 Nov from the brief. "I agree and continue" turns on once both are ticked → the bank sheet (us-stocks-95).
+// us-stocks-94 · Activate US Stocks, step 1: the declarations as a bottom sheet over the stock page, like the app's
+// "agree to our Terms & Conditions" sheet. Four statements (26 Nov, the user's "US Stocks Declarations" HTML), each with
+// the document behind it (Form W-8BEN, FATCA declaration, Risk Disclosure, ViewTrade's terms), as a plain list: no
+// checkbox per row; each is one plain ListCell row with a chevron that opens its document (26 Nov, user, after the live
+// app's "Declarations for investment" page). The user agrees once, with the "I agree to all of the above" checkbox above
+// the button. "Agree and continue" looks disabled until it's ticked, but a tap on it then shakes the agree row to draw
+// the eye; ticked → the bank sheet (us-stocks-95). Under
+// the button "Opened by ViewTrade IFSC · IFSCA regulated" with a lock.
 import { useId, useState } from 'react'
 import { BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
 import { Checkbox } from '@l3/components/Checkbox'
+import { Icon } from '@l3/components/Icon'
+import { ListCell } from '@l3/components/ListCell'
 import { Stack } from '@l3/components/Stack'
+import { msChevronRight, msLock } from '@l3/icons/material'
 import { useUsNav } from '../../nav'
 import { ActivateSheet } from './ActivateSheet'
 import { t } from './copy'
 import { ACTIVATE_BANK } from './ids'
 import styles from './Activate.module.css'
 
-const DECLARATIONS = ['lrs', 'tax'] as const
-type DeclarationId = (typeof DECLARATIONS)[number]
+const DECLARATIONS = ['w8ben', 'fatca', 'risk', 'terms'] as const
 
 export function DeclarationsScreen({ backdrop }: { backdrop?: boolean }) {
   const { go } = useUsNav()
   const headingId = useId()
-  const [agreed, setAgreed] = useState<Record<DeclarationId, boolean>>({ lrs: false, tax: false })
-  const allAgreed = DECLARATIONS.every((id) => agreed[id])
+  const [agreed, setAgreed] = useState(false)
+  // A tap on the button before the box is ticked shakes the agree row (26 Nov, user). The count is the row's key, so
+  // every tap replays the shake.
+  const [shakes, setShakes] = useState(0)
   return (
     <ActivateSheet
       backdrop={backdrop}
@@ -23501,26 +23874,41 @@ export function DeclarationsScreen({ backdrop }: { backdrop?: boolean }) {
       header={<BottomSheetHeader size="sm" heading={t('declarations.title')} headingId={headingId} description={t('declarations.description')} />}
       footer={
         <ButtonGroup aria-label={t('declarations.actionsLabel')}>
-          <Button size="lg" fullWidth disabled={!allAgreed} onClick={() => go(ACTIVATE_BANK)}>{t('declarations.cta')}</Button>
+          {/* The one agreement for all four statements (26 Nov, user). */}
+          <label key={shakes} className={shakes > 0 ? `${styles.acceptAll} ${styles.shake}` : styles.acceptAll}>
+            <Stack direction="horizontal" align="center" gap="12">
+              <Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span className={styles.declarationSay}>{t('declarations.acceptAll')}</span>
+            </Stack>
+          </label>
+          {/* Looks disabled until the box is ticked (L3 disabled Button), but a tap still lands: a disabled button gets no
+              clicks, so a see-through catcher lies over it and shakes the agree row. */}
+          <div className={styles.ctaWrap}>
+            <Button size="lg" fullWidth disabled={!agreed} onClick={() => go(ACTIVATE_BANK)}>{t('declarations.cta')}</Button>
+            {!agreed && <span className={styles.ctaCatch} aria-hidden="true" onClick={() => setShakes((n) => n + 1)} />}
+          </div>
+          <p className={styles.trust}>
+            <Icon icon={msLock} size={12} />
+            {t('declarations.trust')}
+          </p>
         </ButtonGroup>
       }
     >
-      <Stack gap="24">
+      {/* Each statement is one row, the whole row opens its document (the live app's declarations page). */}
+      <ul className={styles.declarations}>
         {DECLARATIONS.map((id) => (
-          // The whole row ticks the box (a label); the link opens the full text without ticking it.
-          <label key={id} className={styles.declaration}>
-            <Stack direction="horizontal" align="start" gap="12">
-            <Checkbox checked={agreed[id]} onChange={(e) => setAgreed({ ...agreed, [id]: e.target.checked })} />
-            <span className={styles.declarationText}>
-              {t(`declarations.${id}.before`)}
-              {/* The full scheme / form text (not in the prototype). */}
-              <button type="button" className={styles.inlineLink} onClick={(e) => e.preventDefault()}>{t(`declarations.${id}.link`)}</button>
-              {t(`declarations.${id}.after`)}
-            </span>
-            </Stack>
-          </label>
+          <li key={id}>
+            {/* The document itself (not in the prototype). */}
+            <ListCell
+              as="button"
+              label={t(`declarations.${id}.say`)}
+              labelSize="14" /* the label never wraps; 16 cut the risks row at 392 */
+              iconRight={<Icon icon={msChevronRight} size={20} />}
+              onClick={() => {}}
+            />
+          </li>
         ))}
-      </Stack>
+      </ul>
     </ActivateSheet>
   )
 }
@@ -23614,14 +24002,16 @@ export const screens: UsScreenMap = {
 }
 
 .name {
-  font: var(--l3-text-heading-18);
+  font: var(--l3-text-heading-14);
   color: var(--l3-content-primary);
   margin: 0;
 }
 
+/* 30 Nov, the user: the price on its own line, the change under it. */
 .priceRow {
-  align-items: center;
-  gap: var(--l3-spacing-08);
+  align-items: flex-start;
+  gap: var(--l3-spacing-04);
+  flex-direction: column;
   display: flex;
 }
 
@@ -23637,8 +24027,14 @@ export const screens: UsScreenMap = {
 }
 
 .changeAbs {
-  font: var(--l3-text-label-16);
+  font: var(--l3-text-label-14);
   color: var(--l3-content-accent-indicator-up-default);
+}
+
+/* 30 Nov, the user: the period (1D, 1W…) in secondary. */
+.period {
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-secondary);
 }
 
 .tagsRow {
@@ -24802,6 +25198,7 @@ export const screens: UsScreenMap = {
 // FLAG: price block, chart and period picker are hand-made (module CSS) instead of L3 Chart; see StockPage.module.css.
 import { emailSupport } from '../../../../shared/support'
 import { useEffect, useState, type CSSProperties } from 'react'
+import { useChartDraw, useScrollReveal } from '../../../../shared/ui/scrollReveal'
 import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
 import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
@@ -24915,6 +25312,10 @@ export function StockPage({ state, backdrop, emptyWallet }: { state: StockState;
     body.addEventListener('scroll', onScroll, { passive: true })
     return () => body.removeEventListener('scroll', onScroll)
   }, [body])
+  // Scroll reveal (27 Nov, user: as the Home): the open tab's sections come in as they scroll into view, and every
+  // chart (price line, day range, ratings, financials, holdings) draws in once on screen; the line again per period.
+  useScrollReveal(body, '[data-reveal-feed] > *', [tab, feed], !backdrop)
+  useChartDraw(body, [tab, feed, period], !backdrop)
 
   const header = (
     <Actionbar
@@ -25003,14 +25404,16 @@ export function StockPage({ state, backdrop, emptyWallet }: { state: StockState;
                     <div className={styles.priceRow}>
                       <span className={styles.price}><Usd value={stock.price} layout="inline" /></span>
                       <span className={styles.change}>
-                        <PriceChange value={periodPct} size="lg" />
+                        <PriceChange value={periodPct} size="md" />
                         <span
                           className={styles.changeAbs}
                           data-down={periodChangeAbs < 0 || undefined}
                           aria-label={`${periodChangeAbs < 0 ? 'down' : 'up'} ${usd(Math.abs(periodChangeAbs))} over ${period}`}
                         >
-                          (<Usd value={periodChangeAbs} sign layout="inline" />) {period}
+                          (<Usd value={periodChangeAbs} sign layout="inline" />)
                         </span>
+                        {/* 30 Nov, the user: the period in secondary. */}
+                        <span className={styles.period}>{period}</span>
                       </span>
                     </div>
                     {/* The price in rupees at the live rate, small under the $ — hidden for now (SHOW_PRICE_INR). */}
@@ -25045,7 +25448,7 @@ export function StockPage({ state, backdrop, emptyWallet }: { state: StockState;
               <Stack gap="16">
                 <div className={styles.chart} role="img" aria-label={`${shortName} price over ${period}, ${usd(chartLow)} to ${usd(chartHigh)}`}>
                   <div className={styles.plot} data-down={periodPct < 0 || undefined}>
-                    <span className={styles.line} style={{ '--y': `${yOf(stock.price)}%` } as CSSProperties}>
+                    <span className={styles.line} data-draw="wipe" style={{ '--y': `${yOf(stock.price)}%` } as CSSProperties}>
                       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                         <polyline points={linePoints} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                       </svg>
@@ -25085,7 +25488,7 @@ export function StockPage({ state, backdrop, emptyWallet }: { state: StockState;
             />
             <Inset paddingInline="16" paddingBlock="00">
               {tab === 'news' ? (
-                <div className={styles.feed}>
+                <div className={styles.feed} data-reveal-feed="">
                   <Tabs
                     appearance="pill"
                     size="sm"
@@ -25100,7 +25503,7 @@ export function StockPage({ state, backdrop, emptyWallet }: { state: StockState;
                   {feed === 'events' ? <Events /> : <News items={news} stock={shortName} />}
                 </div>
               ) : (
-                <div className={styles.overview}>
+                <div className={styles.overview} data-reveal-feed="">
                   {state === 'holding' && <HoldingsSection stock={stock} dayChange={dayChangeAbs} />}
                   <DailyPerformance price={stock.price} low={low} high={high} stats={stockDayStats(stock)} />
                   <AnalystRatings />
@@ -25570,7 +25973,7 @@ function RatingRingClassic() {
     return arc
   })
   return (
-    <svg className={styles.ring} viewBox="0 0 72 72" aria-hidden="true">
+    <svg className={styles.ring} viewBox="0 0 72 72" aria-hidden="true" data-draw="sweep">
       <defs>
         <linearGradient id="rating-disc" x1="35" y1="18.5" x2="36" y2="72" gradientUnits="userSpaceOnUse">
           <stop className={styles.discTop} />
@@ -26788,6 +27191,7 @@ export function DailyPerformance({ price, low, high, stats }: { price: number; l
         </div>
         <div
           className={styles.dayRange}
+          data-draw="wipe"
           role="meter"
           aria-label="Last traded price within today's range"
           aria-valuemin={low}
@@ -26831,11 +27235,11 @@ export function AnalystRatings() {
             <span>Buy</span>
           </div>
           <div className={styles.ratings}>
-            {RATINGS.map((r) => (
+            {RATINGS.map((r, i) => (
               <div className={styles.ratingRow} key={r.label}>
                 <span className={styles.ratingLabel}>{r.label}</span>
                 <span className={styles.track} data-size="6">
-                  <span className={styles.fill} data-tone={r.tone} style={{ width: `${r.value}%` }} />
+                  <span className={styles.fill} data-tone={r.tone} data-draw="wipe" style={{ width: `${r.value}%`, '--draw-i': i } as CSSProperties} />
                 </span>
                 <span className={styles.ratingValue}>{r.value.toFixed(r.value >= 10 ? 2 : 1)}%</span>
               </div>
@@ -27037,8 +27441,8 @@ export function Financials() {
                   onClick={() => setPicked(i)}
                   key={label}
                 >
-                  <span className={styles.bar} data-tone="up" style={{ top: barTop(a[i]), height: 136 - barTop(a[i]) }} />
-                  <span className={styles.bar} style={{ top: barTop(b[i]), height: 136 - barTop(b[i]), left: 11 }} />
+                  <span className={styles.bar} data-tone="up" data-draw="rise" style={{ top: barTop(a[i]), height: 136 - barTop(a[i]), '--draw-i': k } as CSSProperties} />
+                  <span className={styles.bar} data-draw="rise" style={{ top: barTop(b[i]), height: 136 - barTop(b[i]), left: 11, '--draw-i': k } as CSSProperties} />
                   <span className={styles.fy}>{label}</span>
                 </button>
               )
@@ -28731,16 +29135,17 @@ export function MutualFundHomeScreen() {
 // NOTE: the US-market banner the Figma frames show ("opens tonight" / "LIVE till 2:30 AM IST") is no longer drawn, so
 // the two Figma variants (before / after 8 PM IST) render the same.
 // FLAG: redraws the app's Portfolio tab (no portfolio flow in src/flows yet) for this prototype.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Actionbar } from '@l3/components/Actionbar'
 import { Section } from '@l3/components/Section'
+import { Stack } from '@l3/components/Stack'
 import { Phone } from '../../components/Phone'
 import { UsMainNav } from '../../components/UsMainNav'
 import { useUsNav } from '../../nav'
 import { useUsMarketSnapshot } from '../../../../shared/data/usStocks'
 import { useUsJourney } from '../../../../shared/userStatus'
 import type { HoldingsMarket } from './components/HoldingsCards'
-import { OrdersTab } from './components/OrdersTab'
+import { useOrdersTab } from './components/OrdersTab'
 import { SlidingTabs } from './components/SlidingTabs'
 import { neighbour, useSwipePages } from './components/swipePages'
 import { t } from './copy'
@@ -28763,6 +29168,8 @@ export function PortfolioScreen({ tab: initialTab = 'holdings', market: initialM
   const [market, setMarket] = useState<HoldingsMarket>(initialMarket)
   const [sort, setSort] = useState<SortValue>({ key: 'current', dir: 'desc' })
   const [sortOpen, setSortOpen] = useState(false)
+  // Orders' two control rows stay put on scroll (26 Nov, user): they go in the Actionbar's bottom slot, under the tabs.
+  const orders = useOrdersTab(initialMarket === 'us' ? 'us' : 'in')
 
   const swipe = useSwipePages({
     canGo: (direction) => !!neighbour(portfolioTabs, tab, direction),
@@ -28782,17 +29189,21 @@ export function PortfolioScreen({ tab: initialTab = 'holdings', market: initialM
       label={t('portfolio.title')}
       header={
         <Actionbar
+          className={tab === 'orders' ? styles.ordersBar : undefined}
           title={t('portfolio.title')}
           actions={<SearchWalletActions searchLabel={t('portfolio.search')} walletLabel={t('portfolio.wallet')} onSearch={() => go(SEARCH)} onWallet={() => go(usActive ? WALLET_US : WALLET)} />}
           bottom={
-            <SlidingTabs
-              appearance="underline"
-              aria-label={t('portfolio.sections')}
-              width="auto"
-              value={tab}
-              onChange={(value) => pickTab(value as PortfolioTab)}
-              items={portfolioTabs.map((value) => ({ value, label: t(`portfolio.tab.${value}`) }))}
-            />
+            <Stack gap="00">
+              <SlidingTabs
+                appearance="underline"
+                aria-label={t('portfolio.sections')}
+                width="auto"
+                value={tab}
+                onChange={(value) => pickTab(value as PortfolioTab)}
+                items={portfolioTabs.map((value) => ({ value, label: t(`portfolio.tab.${value}`) }))}
+              />
+              {tab === 'orders' && orders.controls}
+            </Stack>
           }
         />
       }
@@ -28816,18 +29227,19 @@ export function PortfolioScreen({ tab: initialTab = 'holdings', market: initialM
       {tab === 'holdings' && <HoldingsTab key={tab} market={market} onMarket={setMarket} sort={sort} onSort={() => setSortOpen(true)} sheetRef={swipe.contentRef} />}
       {tab === 'orders' && (
         <PortfolioPage key={tab} flat sheetRef={swipe.contentRef}>
-          <OrdersPage market={market} />
+          <OrdersPage>{orders.list}</OrdersPage>
         </PortfolioPage>
       )}
     </Phone>
   )
 }
 
-/** Orders sits 16 from the top of its square sheet and from its sides. */
-function OrdersPage({ market }: { market: HoldingsMarket }) {
+/** Orders' list (its control rows are in the Actionbar): 16 from the sides; it starts the hanging heading row's height
+ * lower (30 Nov), so nothing is hidden under it at rest. */
+function OrdersPage({ children }: { children: ReactNode }) {
   return (
-    <Section paddingInline="16" paddingBlock="08" className={styles.grow}>
-      <OrdersTab initialMarket={market === 'us' ? 'us' : undefined} />
+    <Section paddingInline="16" paddingBlock="00" className={[styles.grow, styles.ordersPage].join(' ')}>
+      {children}
     </Section>
   )
 }
@@ -29565,9 +29977,37 @@ function BracketPct({ pct }: { pct: number }) {
 .factLabel {
   align-items: center;
   gap: var(--l3-spacing-02);
-  font: var(--l3-text-description-12);
+  font: var(--l3-text-label-10); /* 10, all caps (27 Nov, user): the three card labels */
+  text-transform: uppercase;
+  min-height: var(--l3-icon-size-14); /* as tall as the switch arrow, so a label without one lines up with one that has it */
   color: var(--l3-content-secondary);
   display: inline-flex;
+}
+
+/* "View details" on the MTF view (27 Nov, user): tucked into the card's bottom-right corner, no margin — it rises out of
+   the corner (only its top-left corner rounded, the card's own 16 at the bottom right). Absolute, so the card keeps
+   its size in every view. FLAG: L3 Button with local corner radii + positioning — L3 has no corner tab. */
+.details {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  border-radius: var(--l3-radius-12) 0 var(--l3-radius-16) 0;
+}
+/* 30 Nov, user: "use border light" — the tab's edge matches the card's. [data-variant] outranks L3's tertiary rule.
+   FLAG (L3 gap): Button has no border override; tertiary's own border token is swapped locally. */
+.details[data-variant] {
+  --btn-border: var(--l3-border-light);
+}
+
+.factsSwitch { /* the top row as one full-width button: no button look of its own */
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .factSwitch {
@@ -29729,12 +30169,17 @@ function BracketPct({ pct }: { pct: number }) {
 // is the picked market; tapping a card or a dot picks it, scrolling the rail picks it too.
 // FLAG: hand-made carousel cards (fixed 296px wide), pager dots and returns pill — L3 has Card and PriceChange.
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
 import { lmSwitchArrowVertical } from '@l3/icons/lemonnade'
-import { Usd } from '../../../../../shared/money'
+import { parseUsd, useUsd } from '../../../../../shared/money'
 import { useFlowOption } from '../../../../../shared/prototype'
 import { inHoldingsSplit } from '../portfolioData'
+import { useInPortfolioEmpty } from '../../../../../shared/userStatus'
 import { HoldingsCardV2 } from './HoldingsCardV2'
+import { t } from '../copy'
+import { chevronRight } from '../icons'
+import { MtfBreakupSheet } from '../sheets/MtfBreakupSheet'
 import styles from './HoldingsCards.module.css'
 
 export type HoldingsMarket = 'in' | 'us'
@@ -29766,9 +30211,17 @@ export function HoldingsCards({
   const railRef = useRef<HTMLDivElement>(null)
   const scrollingToPick = useRef(false)
   const [oneDay, setOneDay] = useState(false)
-  const v2 = useFlowOption('us-stocks', 'pnlCard', 'v1') === 'v2' // Portfolio → "P&L card" (24 Nov, user)
-  const hasMtf = useFlowOption('us-stocks', 'inMtf', 'yes') === 'yes' // Portfolio → "MTF holdings" (24 Nov, user)
+  const v2 = false as boolean // "P&L card" V2 archived 26 Nov (the user's call); its code is kept below
+  // Portfolio → "MTF holdings" (24 Nov, user); a user with no Indian stocks (User status → Indian stocks: Empty) has none.
+  const hasMtf = useFlowOption('us-stocks', 'inMtf', 'yes') === 'yes' && !useInPortfolioEmpty()
   const [inView, setInView] = useState<InView>('all')
+  const [showBreakup, setShowBreakup] = useState(false)
+  // A $ amount in the currency showing ($, or ₹ with the switch on ₹); a ₹ amount as it is. Inline: no "≈ ₹" line.
+  const usd = useUsd()
+  const money = (text: string) => {
+    const parsed = parseUsd(text)
+    return parsed ? usd(parsed.value, parsed.format) : text
+  }
 
   // bring the picked card into view
   useEffect(() => {
@@ -29812,32 +30265,45 @@ export function HoldingsCards({
             : { pct: summary.pct, pnl: summary.pnl }
           return (
             <section key={id} className={styles.card} data-market={id} aria-label={labels[id].title} onClick={() => onMarket(id)}>
-              <span className={styles.facts}>
-                <span className={styles.fact}>
-                  {split ? (
-                    // The same switch as Total Returns: a tap moves to the next view (IN Holdings → Stocks → MTF → …).
-                    <button
-                      type="button"
-                      className={`${styles.factLabel} ${styles.factSwitch}`}
-                      aria-label={`Showing ${inViewLabel[inView]}. Switch to ${inViewLabel[inViews[(inViews.indexOf(inView) + 1) % inViews.length]]}`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setInView((v) => inViews[(inViews.indexOf(v) + 1) % inViews.length])
-                      }}
-                    >
-                      <span className={styles.swap} key={inView}>{inViewLabel[inView]}</span>
-                      <Icon icon={lmSwitchArrowVertical} size={14} />
-                    </button>
-                  ) : (
-                    <span className={styles.factLabel}>{labels[id].code} Holdings</span>
-                  )}
-                  <span className={`${styles.factValue} ${styles.swap}`} key={split ? inView : undefined}><Usd text={summary.current} /></span>
-                </span>
-                <span className={styles.fact} data-end="">
-                  <span className={styles.factLabel}>Invested Value</span>
-                  <span className={`${styles.factValue} ${styles.swap}`} key={split ? inView : undefined}><Usd text={summary.invested} align="end" /></span>
-                </span>
-              </span>
+              {(() => {
+                const row = (
+                  <>
+                    <span className={styles.fact}>
+                      {split ? (
+                        <span className={styles.factLabel}>
+                          <span className={styles.swap} key={inView}>{inViewLabel[inView]}</span>
+                          <Icon icon={lmSwitchArrowVertical} size={14} />
+                        </span>
+                      ) : (
+                        <span className={styles.factLabel}>{labels[id].code} Holdings</span>
+                      )}
+                      {/* The values switch instantly, no animation (27 Nov, user; the digit roll was tried and dropped). */}
+                      <span className={styles.factValue}>{money(summary.current)}</span>
+                    </span>
+                    <span className={styles.fact} data-end="">
+                      <span className={styles.factLabel}>Invested Value</span>
+                      <span className={styles.factValue}>{money(summary.invested)}</span>
+                    </span>
+                  </>
+                )
+                // With MTF the whole top row, full width, is the switch (27 Nov, user): a tap anywhere on it moves to the
+                // next view (IN Holdings → Stocks → MTF → …). Was the label alone.
+                return split ? (
+                  <button
+                    type="button"
+                    className={`${styles.facts} ${styles.factsSwitch}`}
+                    aria-label={`Showing ${inViewLabel[inView]}. Switch to ${inViewLabel[inViews[(inViews.indexOf(inView) + 1) % inViews.length]]}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setInView((v) => inViews[(inViews.indexOf(v) + 1) % inViews.length])
+                    }}
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  <span className={styles.facts}>{row}</span>
+                )
+              })()}
               <span className={styles.fact}>
                 <button
                   type="button"
@@ -29850,30 +30316,27 @@ export function HoldingsCards({
                   <span className={styles.swap} key={String(oneDay)}>{oneDay ? '1D Returns' : 'Total Returns'}</span>
                   <Icon icon={lmSwitchArrowVertical} size={14} />
                 </button>
-                <span className={`${styles.returns} ${styles.swap}`} key={`${oneDay}-${split ? inView : ''}`}>
+                <span className={styles.returns}>
                   <span className={styles.pill} data-up={summary.up || undefined}>
                     {/^[+\-−]/.test(returns.pct) ? returns.pct : `${summary.up ? '+' : '−'}${returns.pct}`}
                   </span>
-                  <span className={styles.amount}><Usd text={returns.pnl} /></span>
+                  <span className={styles.amount}>{money(returns.pnl)}</span>
                 </span>
               </span>
+              {split && inView === 'mtf' && (
+                // MTF view: "View details" in the card's bottom-right corner opens the Boost (MTF) breakup (27 Nov,
+                // user: the card keeps its size — no full-width strip as in the live app).
+                <Button variant="tertiary" size="sm" iconRight={<Icon icon={chevronRight} size={16} />} className={styles.details}
+                  onClick={(e) => { e.stopPropagation(); setShowBreakup(true) }}>
+                  {t('portfolio.mtf.details')}
+                </Button>
+              )}
             </section>
           )
         })}
       </div>
-      <span className={styles.dots} role="tablist" aria-label="Market">
-        {order.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={id === market}
-            aria-label={labels[id].short}
-            className={styles.dot}
-            onClick={() => onMarket(id)}
-          />
-        ))}
-      </span>
+      <MtfBreakupSheet open={showBreakup} onClose={() => setShowBreakup(false)} />
+      {/* The page dots under the cards are gone (26 Nov, user: "hide"): the IN / US switch below already picks the card. */}
     </div>
   )
 }
@@ -29910,21 +30373,6 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
   display: flex;
 }
 
-/* No line under the row (2 Nov): 16 to what follows. */
-.tabRow {
-  align-items: center;
-  gap: var(--l3-spacing-12);
-  margin: 0 0 var(--l3-spacing-16);
-  display: flex;
-}
-
-.pills [role=tab][data-appearance] {
-  --tab-height: var(--l3-size-32);
-  --tab-font: var(--l3-text-label-14);
-  --tab-padding-inline: var(--l3-spacing-12); /* L3 pill md 8 + 4 (24 Nov, user) */
-  flex: none; /* hug: each pill as wide as its label (24 Nov, user: equal widths cut "History (6)") */
-}
-
 /* FLAG: hand-made pill (unused in JSX) — use L3 Tabs pill / Tag */
 .pill {
   align-items: center;
@@ -29942,26 +30390,6 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
   display: inline-flex;
 }
 
-/* FLAG: restyles L3 Select into an outlined pill */
-.switcher[data-size] {
-  gap: var(--l3-spacing-04);
-  height: var(--l3-size-32);
-  padding: 0 var(--l3-spacing-12) 0 var(--l3-spacing-14);
-  border-radius: var(--l3-radius-full);
-  box-shadow: inset 0 0 0 1px var(--l3-border-dark);
-  font: var(--l3-text-label-14);
-  color: var(--l3-content-primary);
-  background: 0 0;
-  flex: none;
-  /* One width for IND and USD, so switching doesn't move the Open / History pills (3 Nov). */
-  width: var(--l3-size-80);
-  justify-content: center;
-}
-
-.switcher[data-size]:hover span {
-  text-decoration: none;
-}
-
 .switchLabel {
   animation: label-in .2s var(--l3-motion-easing-standard);
   display: inline-block;
@@ -29973,36 +30401,6 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
     translate: 0 4px;  /* FLAG: raw px */
   }
 
-}
-
-.rule {
-  width: 1px;
-  height: var(--l3-size-20);
-  background: var(--l3-border-light);
-  flex: none;
-}
-
-.tabs {
-  flex: 1;
-  min-width: 0;
-  /* Pills that don't fit scroll out to the screen's right edge, not cut 16 short of it (24 Nov, user): the row runs
-     into the page's right inset and pads it back, so they're only cut on the left, at the rule. */
-  margin-right: calc(-1 * var(--l3-spacing-16));
-  padding-right: var(--l3-spacing-16);
-  scroll-padding-inline-end: var(--l3-spacing-16);
-}
-
-.stack {
-  gap: var(--l3-spacing-16);
-  padding: var(--l3-spacing-08) 0 var(--l3-spacing-16);
-  flex-direction: column;
-  display: flex;
-}
-
-.fullBleed.fullBleed {
-  width: calc(100% + 2 * var(--l3-spacing-16));
-  margin: 0 calc(-1 * var(--l3-spacing-16));
-  box-shadow: inset 0 -1px 0 var(--l3-border-light);
 }
 
 /* FLAG: hand-made empty state — use L3 EmptyState */
@@ -30054,16 +30452,98 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
 
 }
 
-/* US: "All orders ⇕" + Filters row, 16 above the cards (Figma). */
-.pickerRow {
-  margin-bottom: var(--l3-spacing-16);
-}
-
 /* The US order cards: a plain list, 16 from the last card to the navbar. */
 .list {
   list-style: none;
   margin: 0;
   padding: 0 0 var(--l3-spacing-16);
+}
+
+/* ---- The header rows in Portfolio's Actionbar, as Market's top bar (26 Nov, user; market/screens/Market.module.css) ---- */
+
+/* Picker | pills: L3 pill chips at their default size, 12 above (26 Nov, user: under the underline tabs) and 8 below. */
+.pillRow {
+  padding-block: var(--l3-spacing-12) var(--l3-spacing-08);
+}
+
+/* The IN / US picker: the tap area is the whole block around the pill, the row's full height. */
+.picker {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* The picker's ↕ at 14. L3 gap: a Tab's icon slot is fixed at 16, whatever the Icon's size. */
+.picker [role='tab'] > span:last-child {
+  width: var(--l3-icon-size-14);
+  height: var(--l3-icon-size-14);
+}
+
+/* A 1px vertical divider between the picker and the pills. */
+.divider {
+  flex: none;
+  align-self: center;
+  width: 1px; /* 1px hairline */
+  height: var(--l3-size-24);
+  background: var(--l3-border-light);
+}
+
+/* The pills take the rest of the row (they scroll sideways), 16 from the divider and after the last. */
+.tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.tabs [role='tablist'] {
+  padding-inline: var(--l3-spacing-16);
+}
+
+/* The heading row: the list's name takes the rest, the round filter button on the right. */
+.heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The list's name in Heading/14, as Market's "All (56)", with the ⇅ at 14 beside it. L3 gap: no heading with a switch,
+   so an L3 ghost Button carries it in the heading's type. */
+.headingButton.headingButton {
+  font: var(--l3-text-heading-14);
+  color: var(--l3-content-primary);
+  /* The tertiary Small box without its border (26 Nov, user, as Holdings' Sort): the hover / press grey has room; the
+     negative margins keep the label where it was. L3 gap: a ghost button hugs its content outside a button row. */
+  height: var(--btn-height);
+  min-width: var(--btn-height);
+  padding: var(--btn-padding-block) var(--btn-padding-inline);
+  margin: calc(-1 * var(--btn-padding-block)) calc(-1 * var(--btn-padding-inline));
+}
+
+.filterButton {
+  display: inline-flex;
+  flex: none;
+}
+
+/* Round filter button, as on Market. L3 gap: L3 Button has no round shape, so its radius variable is set to full. */
+.filterButton button[data-size] {
+  --btn-radius: var(--l3-radius-full);
+}
+
+/* The heading row hangs just under the top bar, over the list, on Market's fade (30 Nov, the user; market/screens/
+   Market.module.css .filterRow): the page colour 100% at the top, 80% just under the heading, clear at the foot — the
+   cards scroll up under it. Its height (12 + a 32 button + 12) is the list's top padding (Portfolio.module.css). */
+.headingRow {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  min-height: calc(var(--l3-spacing-12) * 2 + var(--l3-size-32));
+  background: linear-gradient(
+    to bottom,
+    var(--l3-surface-default) 0%,
+    color-mix(in srgb, var(--l3-surface-default) 80%, transparent) calc(100% - var(--l3-spacing-16)),
+    transparent 100%
+  );
 }
 ```
 
@@ -30083,27 +30563,27 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
 // History, the picker and the applied filters across remounts (module-level, like `currentOrder` in orders/data.ts), so
 // coming back from Order Details shows the same list. The Indian side starts on Open each time, as before.
 // "All orders ⇕" is an L3 action pill with the switch icon (AGENTS: a switcher beside order tabs), as Filters next to it.
-// FLAG: the IND / USD Select is restyled into an outlined pill and the Tabs row is custom-sized (see OrdersTab.module.css).
+// FLAG: the Tabs row is custom-sized (see OrdersTab.module.css). The IN / US picker is a one-item primary pill, as on Market.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Badge } from '@l3/components/Badge'
 import { Button } from '@l3/components/Button'
 import { EmptyState } from '@l3/components/EmptyState'
 import { Icon } from '@l3/components/Icon'
+import { Inset } from '@l3/components/Inset'
 import { lmSwitchArrowVertical } from '@l3/components/icons/glyphs'
-import { Select } from '@l3/components/Select'
 import { Stack } from '@l3/components/Stack'
-import { Tab, Tabs } from '@l3/components/Tabs'
-import { msFilterList } from '@l3/icons/material'
+import { Tabs } from '@l3/components/Tabs'
+import { msFilterAlt } from '@l3/icons/material'
+import { Flag } from '../../../../../shared/ui/Flag'
+import { CenteredTabs } from '../../../../../shared/ui/CenteredTabs'
+import { handToMarket } from '../../../../../shared/data/marketHandoff'
+import { t } from '../copy'
 import { useUsMarketSnapshot } from '../../../../../shared/data/usStocks'
-import { useUsJourney } from '../../../../../shared/userStatus'
+import { useInPortfolioEmpty, useUsJourney } from '../../../../../shared/userStatus'
 import { useUsNav } from '../../../nav'
 import { historyOrders, openOrder, openOrders, type UsOrder } from '../../orders/data'
 import {
-  IN_NO_FILTERS,
   IN_PRODUCT_LABEL,
-  applyInFilters,
-  inFilterCount,
-  inFilterGroups,
   inHistoryOrders,
   inOpenOrders,
   inOrdersReturn,
@@ -30111,13 +30591,13 @@ import {
   inSips,
   nextInProduct,
   ofInProduct,
-  type InFilters,
   type InOrder,
   type InProductPick,
 } from '../../orders/indianOrders'
 import { InOrderCard, InSipCard } from '../../orders/InOrderCard'
 import { OrderCard } from '../../orders/OrderCard'
-import { NO_FILTERS, OrderFilterSheet, applyFilters, filterCount, type OrderFilters } from '../../orders/OrderFilterSheet'
+import { OrderDateGroups } from '../../orders/OrderDateGroups'
+import { OrderFilterSheet, applyFilters, emptyFilters, filterCount, inFilterGroups, usFilterGroups, type Filters } from '../../orders/OrderFilterSheet'
 import { ORDER_KIND_LABEL, type OrderKind } from '../../orders/OrderKindSheet'
 import styles from './OrdersTab.module.css'
 
@@ -30126,113 +30606,141 @@ type UsList = 'open' | 'history'
 export type OrderMarket = 'in' | 'us'
 
 const markets: Record<OrderMarket, { code: string; name: string }> = {
-  in: { code: 'IND', name: 'Indian' },
-  us: { code: 'USD', name: 'US' },
+  in: { code: 'IN Stocks', name: 'Indian' },
+  us: { code: 'US Stocks', name: 'US' },
 }
 
 /** What the US side was showing last (kept across remounts: Portfolio → Order Details → back). */
 let lastUsList: UsList = 'open'
 let lastKind: OrderKind = 'all'
-let lastFilters: OrderFilters = NO_FILTERS
+let lastFilters: Filters = {}
 
 const EMPTY_KIND: Record<OrderKind, string> = { all: '', stock: ' of stocks', etf: ' of ETFs' }
 
 /**
- * `banner` is a slot between the tabs and the empty state (the US-market banner, which the current build no longer passes).
- * `initialMarket` opens the tab on the US side (e.g. from a US screen); the switcher still flips it.
+ * The Orders tab in two parts (26 Nov, the user: "the top two tab rows will be fixed on scroll"): `controls` — the
+ * IND / US switch with Open · SIP · History, and the All orders + Filters row — which Portfolio puts in its Actionbar's
+ * bottom slot so they stay put; `list` — the orders by date (or the empty state), which scrolls.
  */
-export function OrdersTab({ banner, initialMarket = 'in' }: { banner?: ReactNode; initialMarket?: OrderMarket }) {
+export function useOrdersTab(initialMarket: OrderMarket = 'in'): { controls: ReactNode; list: ReactNode } {
+  const { go } = useUsNav()
   // Back from Indian Order Details: the IND side and the list the order was in (read once, then cleared).
   const [fromIn] = useState(() => inOrdersReturn.pending)
   useEffect(() => { inOrdersReturn.pending = false }, [])
   const [tab, setTab] = useState<OrderTab>(fromIn ? inOrdersReturn.list : initialMarket === 'us' ? lastUsList : 'open')
   const [market, setMarket] = useState<OrderMarket>(fromIn ? 'in' : initialMarket)
   const [kind, setKindState] = useState<OrderKind>(lastKind)
-  const [filters, setFiltersState] = useState<OrderFilters>(lastFilters)
+  const [filters, setFiltersState] = useState<Filters>(lastFilters)
   const setKind = (next: OrderKind) => {
     lastKind = next
     setKindState(next)
   }
-  const setFilters = (next: OrderFilters) => {
+  const setFilters = (next: Filters) => {
     lastFilters = next
     setFiltersState(next)
   }
   const [inProduct, setInProduct] = useState<InProductPick>('all')
-  const [inFilters, setInFilters] = useState<InFilters>(IN_NO_FILTERS)
+  const [inFilters, setInFilters] = useState<Filters>({})
   const lists = useUsOrderLists()
+  // User status → Indian stocks: Empty — no Indian orders or SIPs, so each Indian list shows its empty state.
+  const inEmpty = useInPortfolioEmpty()
+  const inOpen = inEmpty ? [] : inOpenOrders
+  const inHistory = inEmpty ? [] : inHistoryOrders
+  const sips = inEmpty ? [] : inSips
   const current = markets[market]
   // US has no SIP tab: coming over from SIP lands on Open.
   const usList: UsList = tab === 'history' ? 'history' : 'open'
 
-  return (
-    <div className={styles.orders}>
-      <div className={styles.tabRow}>
-        <Select
-          size="md"
-          icon="swap"
-          onClick={() => setMarket((m) => (m === 'in' ? 'us' : 'in'))}
-          className={styles.switcher}
-          aria-label={`Showing ${current.name} orders, tap for ${market === 'in' ? 'US' : 'Indian'}`}
-        >
-          <span className={styles.switchLabel} key={market}>{current.code}</span>
-        </Select>
-        <span className={styles.rule} aria-hidden="true" />
-        {market === 'us' ? (
-          <Tabs
-            appearance="pill"
-            behavior="tabs"
-            width="hug"
-            aria-label="US orders"
-            className={`${styles.pills} ${styles.tabs}`}
-            value={usList}
-            onChange={(value) => {
-              lastUsList = value
-              setTab(value)
-            }}
-            items={[
-              { value: 'open', label: `Open (${countOf(lists.open, kind)})` },
-              { value: 'history', label: `History (${countOf(lists.history, kind)})` },
-            ]}
-          />
-        ) : (
-          <Tabs
-            appearance="pill"
-            behavior="tabs"
-            width="hug"
-            aria-label="Orders"
-            className={`${styles.pills} ${styles.tabs}`}
-            value={tab}
-            onChange={(value) => setTab(value as OrderTab)}
-            items={[
-              { value: 'open', label: `Open (${ofInProduct(inOpenOrders, inProduct).length})` },
-              { value: 'sip', label: `SIP (${inSips.length})` },
-              { value: 'history', label: `History (${ofInProduct(inHistoryOrders, inProduct).length})` },
-            ]}
-          />
-        )}
-      </div>
-      {banner}
-      {market === 'us' ? (
-        <UsOrders list={usList} orders={lists[usList]} kind={kind} onKind={setKind} filters={filters} onFilters={setFilters} />
+  const usProps = { list: usList, orders: lists[usList], kind, onKind: setKind, filters, onFilters: setFilters }
+  const inProps = {
+    list: tab === 'history' ? ('history' as const) : ('open' as const),
+    orders: tab === 'history' ? inHistory : inOpen,
+    product: inProduct,
+    onProduct: setInProduct,
+    filters: inFilters,
+    onFilters: setInFilters,
+  }
+  // In the Actionbar's bottom slot, laid out as Market's top bar (26 Nov, user: "copy the header of the market page"):
+  // the IN / US picker | the list pills (8 above and below), then the heading row — what the list shows, ⇅ to step it —
+  // with the round filter button on the right (12 above and below, 16 at the sides).
+  const controls = (
+    <Stack gap="00">
+      <Stack direction="horizontal" align="center" className={styles.pillRow}>
+        {/* One primary pill (flag, "IN Stocks", ↕), one tap flips it; the block around it takes the tap, as on Market. */}
+        <div className={styles.picker} onClick={() => setMarket((m) => (m === 'in' ? 'us' : 'in'))}>
+          <Inset paddingInline="16" paddingBlock="00">
+            <Tabs
+              appearance="pill"
+              size="md"
+              aria-label={`Showing ${current.name} orders, tap for ${market === 'in' ? 'US' : 'Indian'}`}
+              items={[{ value: market, label: current.code, iconLeft: <Flag code={market} />, iconRight: <Icon icon={lmSwitchArrowVertical} size={14} /> }]}
+              value={market}
+              onChange={() => {}}
+            />
+          </Inset>
+        </div>
+        <span className={styles.divider} aria-hidden="true" />
+        <div className={styles.tabs}>
+          {market === 'us' ? (
+            <CenteredTabs
+              appearance="pill"
+              emphasis="secondary"
+              aria-label="US orders"
+              value={usList}
+              onChange={(value) => {
+                lastUsList = value as UsList
+                setTab(value as UsList)
+              }}
+              items={[
+                { value: 'open', label: `Open (${countOf(lists.open, kind)})` },
+                { value: 'history', label: `History (${countOf(lists.history, kind)})` },
+              ]}
+            />
+          ) : (
+            <CenteredTabs
+              appearance="pill"
+              emphasis="secondary"
+              aria-label="Orders"
+              value={tab}
+              onChange={(value) => setTab(value as OrderTab)}
+              items={[
+                { value: 'open', label: `Open (${ofInProduct(inOpen, inProduct).length})` },
+                { value: 'sip', label: `SIP (${sips.length})` },
+                { value: 'history', label: `History (${ofInProduct(inHistory, inProduct).length})` },
+              ]}
+            />
+          )}
+        </div>
+      </Stack>
+      {market === 'us' ? <UsOrders part="controls" {...usProps} /> : tab !== 'sip' ? <InOrders part="controls" {...inProps} /> : null}
+    </Stack>
+  )
+  const list =
+    market === 'us' ? (
+        <UsOrders part="list" {...usProps} />
       ) : tab !== 'sip' ? (
-        <InOrders
-          list={tab}
-          orders={tab === 'open' ? inOpenOrders : inHistoryOrders}
-          product={inProduct}
-          onProduct={setInProduct}
-          filters={inFilters}
-          onFilters={setInFilters}
-        />
-      ) : inSips.length ? (
+        <InOrders part="list" {...inProps} />
+      ) : sips.length ? (
         <Stack as="ul" gap="16" className={styles.list} aria-label="Indian SIPs">
-          {inSips.map((sip) => <li key={sip.id}><InSipCard sip={sip} /></li>)}
+          {sips.map((sip) => <li key={sip.id}><InSipCard sip={sip} /></li>)}
         </Stack>
       ) : (
         /* L3 Empty state with its default illustration, centred in the space under the tabs. */
-        <EmptyState key={`${tab}${market}`} className={styles.empty} title="You do not have any Indian SIPs" />
-      )}
-    </div>
-  )
+        <EmptyState
+          key={`${tab}${market}`}
+          className={styles.empty}
+          title="You do not have any Indian SIPs"
+          action={<Button size="sm" onClick={() => toMarket(go, 'in')}>{t('orders.createSip')}</Button>}
+        />
+      )
+
+  return { controls, list }
+}
+
+/** Empty states' way out (26 Nov, user): Market, on the side the user is on (Indian orders → Indian stocks, US → US). */
+function toMarket(go: (id: string) => void, market: 'in' | 'us') {
+  handToMarket({ market })
+  go('market-01')
 }
 
 /** The US sample orders the user has (none until their US account is active). */
@@ -30251,6 +30759,7 @@ const countOf = (orders: UsOrder[], kind: OrderKind) => ofKind(orders, kind).len
 
 /** A US list: the picker + Filters row, then the cards (or the empty state that fits). */
 function UsOrders({
+  part,
   list,
   orders,
   kind,
@@ -30258,38 +30767,41 @@ function UsOrders({
   filters,
   onFilters,
 }: {
+  /** `controls`: the picker + Filters row (and its sheet), in the sticky bar; `list`: the cards or the empty state. */
+  part: 'controls' | 'list'
   list: UsList
   orders: UsOrder[]
   kind: OrderKind
   onKind: (kind: OrderKind) => void
-  filters: OrderFilters
-  onFilters: (filters: OrderFilters) => void
+  filters: Filters
+  onFilters: (filters: Filters) => void
 }) {
   const { go } = useUsNav()
   const [sheet, setSheet] = useState<'filters' | null>(null)
   // A fresh filter sheet each time it opens (its picks start from the applied filters), kept while it closes.
   const [filterRun, setFilterRun] = useState(0)
   const narrowed = ofKind(orders, kind)
-  const shown = applyFilters(narrowed, filters, list)
-  const activeFilters = filterCount(filters, list)
+  const groups = usFilterGroups(list)
+  const shown = applyFilters(narrowed, filters, groups)
+  const activeFilters = filterCount(filters, groups)
 
   let content: ReactNode
   if (shown.length) {
     content = (
-      <Stack as="ul" gap="16" className={styles.list} aria-label={list === 'open' ? 'Open US orders' : 'US order history'}>
-        {shown.map((order) => (
-          <li key={order.id}>
-            <OrderCard order={order} onOpen={() => openOrder(go, order)} />
-          </li>
-        ))}
-      </Stack>
+      <OrderDateGroups
+        key={`${list}${kind}`}
+        orders={shown}
+        label={list === 'open' ? 'Open US orders' : 'US order history'}
+        renderCard={(order) => <OrderCard order={order} onOpen={() => openOrder(go, order)} />}
+      />
     )
-  } else if (narrowed.length && activeFilters) {
+  } else if (orders.length && (activeFilters || kind !== 'all')) {
+    // Empty only because of what's picked (filters or the All orders picker): one generic state, Clear filters resets both.
     content = (
       <EmptyState
         className={styles.empty}
-        title="No orders match these filters"
-        action={<Button size="sm" onClick={() => onFilters(NO_FILTERS)}>Clear filters</Button>}
+        title={t('orders.noMatch')}
+        action={<Button size="sm" onClick={() => { onFilters(emptyFilters(groups)); onKind('all') }}>{t('orders.clearFilters')}</Button>}
       />
     )
   } else {
@@ -30298,45 +30810,28 @@ function UsOrders({
         key={`${list}${kind}`}
         className={styles.empty}
         title={list === 'open' ? `No pending US orders${EMPTY_KIND[kind]}` : `No US orders${EMPTY_KIND[kind]} in your history yet`}
+        action={<Button size="sm" onClick={() => toMarket(go, 'us')}>{t('orders.findStocks')}</Button>}
       />
     )
   }
 
+  if (part === 'list') return content
   return (
     <>
-      <Stack direction="horizontal" align="center" justify="between" gap="12" className={styles.pickerRow}>
-        <Tab
-          action
-          appearance="pill"
-          size="sm"
-          iconRight={<Icon icon={lmSwitchArrowVertical} />}
-          aria-label={`Showing ${ORDER_KIND_LABEL[kind]}, tap for ${ORDER_KIND_LABEL[nextKind(kind)]}`}
-          onClick={() => onKind(nextKind(kind))}
-        >
-          {ORDER_KIND_LABEL[kind]}
-        </Tab>
-        {/* FLAG: Figma's "Filters" is a blue text link with a count; L3 has no text link with a badge, so it's the
-            L3 action pill (Tab action — "open a filter sheet") with an L3 Badge. */}
-        <Tab
-          action
-          appearance="pill"
-          size="sm"
-          iconLeft={<Icon icon={msFilterList} />}
-          badge={activeFilters ? <Badge count={activeFilters} color="discover" label="filters on" /> : undefined}
-          aria-label={activeFilters ? `Filters, ${activeFilters} on. Change` : 'Filters'}
-          onClick={() => {
-            setFilterRun((n) => n + 1)
-            setSheet('filters')
-          }}
-        >
-          Filters
-        </Tab>
-      </Stack>
-      {content}
+      <HeadingRow
+        label={ORDER_KIND_LABEL[kind]}
+        next={ORDER_KIND_LABEL[nextKind(kind)]}
+        onNext={() => onKind(nextKind(kind))}
+        activeFilters={activeFilters}
+        onFilters={() => {
+          setFilterRun((n) => n + 1)
+          setSheet('filters')
+        }}
+      />
       <OrderFilterSheet
         key={filterRun}
         open={sheet === 'filters'}
-        list={list}
+        groups={groups}
         value={filters}
         onApply={(next) => {
           onFilters(next)
@@ -30350,6 +30845,7 @@ function UsOrders({
 
 /** An Indian Open / History list: the same picker + Filters row as the US side, then the cards (or the empty state). */
 function InOrders({
+  part,
   list,
   orders,
   product,
@@ -30357,34 +30853,40 @@ function InOrders({
   filters,
   onFilters,
 }: {
+  part: 'controls' | 'list'
   list: UsList
   orders: InOrder[]
   product: InProductPick
   onProduct: (product: InProductPick) => void
-  filters: InFilters
-  onFilters: (filters: InFilters) => void
+  filters: Filters
+  onFilters: (filters: Filters) => void
 }) {
   const { go } = useUsNav()
   const [open, setOpen] = useState(false)
   const [filterRun, setFilterRun] = useState(0)
   const narrowed = ofInProduct(orders, product)
-  const shown = applyInFilters(narrowed, filters, list)
-  const activeFilters = inFilterCount(filters, list)
+  const groups = inFilterGroups(list)
+  const shown = applyFilters(narrowed, filters, groups)
+  const activeFilters = filterCount(filters, groups)
   const productWord = product === 'all' ? '' : ` ${product.toLowerCase()}`
 
   let content: ReactNode
   if (shown.length) {
     content = (
-      <Stack as="ul" gap="16" className={styles.list} aria-label={list === 'open' ? 'Open Indian orders' : 'Indian order history'}>
-        {shown.map((order) => <li key={order.id}><InOrderCard order={order} onOpen={() => openInOrder(go, order)} /></li>)}
-      </Stack>
+      <OrderDateGroups
+        key={`${list}${product}`}
+        orders={shown}
+        label={list === 'open' ? 'Open Indian orders' : 'Indian order history'}
+        renderCard={(order) => <InOrderCard order={order} onOpen={() => openInOrder(go, order)} />}
+      />
     )
-  } else if (narrowed.length && activeFilters) {
+  } else if (orders.length && (activeFilters || product !== 'all')) {
+    // Empty only because of what's picked (filters or the All orders picker): one generic state, Clear filters resets both.
     content = (
       <EmptyState
         className={styles.empty}
-        title="No orders match these filters"
-        action={<Button size="sm" onClick={() => onFilters(IN_NO_FILTERS)}>Clear filters</Button>}
+        title={t('orders.noMatch')}
+        action={<Button size="sm" onClick={() => { onFilters(emptyFilters(groups)); onProduct('all') }}>{t('orders.clearFilters')}</Button>}
       />
     )
   } else {
@@ -30393,46 +30895,29 @@ function InOrders({
         key={`${list}${product}`}
         className={styles.empty}
         title={list === 'open' ? `You do not have any pending${productWord} Indian orders` : `No${productWord} Indian orders in your history yet`}
+        action={<Button size="sm" onClick={() => toMarket(go, 'in')}>{t('orders.findStocks')}</Button>}
       />
     )
   }
 
+  if (part === 'list') return content
   return (
     <>
-      <Stack direction="horizontal" align="center" justify="between" gap="12" className={styles.pickerRow}>
-        <Tab
-          action
-          appearance="pill"
-          size="sm"
-          iconRight={<Icon icon={lmSwitchArrowVertical} />}
-          aria-label={`Showing ${IN_PRODUCT_LABEL[product]}, tap for ${IN_PRODUCT_LABEL[nextInProduct(product)]}`}
-          onClick={() => onProduct(nextInProduct(product))}
-        >
-          {IN_PRODUCT_LABEL[product]}
-        </Tab>
-        <Tab
-          action
-          appearance="pill"
-          size="sm"
-          iconLeft={<Icon icon={msFilterList} />}
-          badge={activeFilters ? <Badge count={activeFilters} color="discover" label="filters on" /> : undefined}
-          aria-label={activeFilters ? `Filters, ${activeFilters} on. Change` : 'Filters'}
-          onClick={() => {
-            setFilterRun((n) => n + 1)
-            setOpen(true)
-          }}
-        >
-          Filters
-        </Tab>
-      </Stack>
-      {content}
-      <OrderFilterSheet<InFilters>
+      <HeadingRow
+        label={IN_PRODUCT_LABEL[product]}
+        next={IN_PRODUCT_LABEL[nextInProduct(product)]}
+        onNext={() => onProduct(nextInProduct(product))}
+        activeFilters={activeFilters}
+        onFilters={() => {
+          setFilterRun((n) => n + 1)
+          setOpen(true)
+        }}
+      />
+      <OrderFilterSheet
         key={filterRun}
         open={open}
-        list={list}
+        groups={groups}
         value={filters}
-        groups={inFilterGroups(list)}
-        empty={IN_NO_FILTERS}
         onApply={(next) => {
           onFilters(next)
           setOpen(false)
@@ -30440,6 +30925,42 @@ function InOrders({
         onClose={() => setOpen(false)}
       />
     </>
+  )
+}
+
+/**
+ * The heading row under the pills, as Market's "All (56)" row: the list's name at Heading/14 with the ⇅ switch — each
+ * tap steps it (US: All orders → Stocks → ETFs; Indian: All orders → Delivery → Intraday) — and the round filter button
+ * on the right, its dot on while filters are applied.
+ * FLAG (L3 gap): L3 has no heading-with-switch; it's an L3 ghost Button set in Heading/14 (OrdersTab.module.css).
+ */
+function HeadingRow({ label, next, onNext, activeFilters, onFilters }: { label: string; next: string; onNext: () => void; activeFilters: number; onFilters: () => void }) {
+  // Hangs under the top bar, over the list, on Market's fade (30 Nov, the user: "this same gradient" as Market's
+  // "All (20)" row): the cards scroll up under it. The list starts the row's height lower (PortfolioScreen OrdersPage).
+  return (
+    <div className={styles.headingRow}>
+    <Inset paddingInline="16" paddingBlock="12">
+      <Stack direction="horizontal" align="center" gap="00">
+        <span className={styles.heading}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={styles.headingButton}
+            iconRight={<Icon icon={lmSwitchArrowVertical} size={14} />}
+            aria-label={`Showing ${label}, tap for ${next}`}
+            onClick={onNext}
+          >
+            {label}
+          </Button>
+        </span>
+        <span className={styles.filterButton}>
+          <Badge dot={activeFilters > 0} label={activeFilters ? `${activeFilters} filters on` : 'No filters on'}>
+            <Button variant="tertiary" size="sm" iconLeft={<Icon icon={msFilterAlt} />} aria-label="Filters" onClick={onFilters} />
+          </Badge>
+        </span>
+      </Stack>
+    </Inset>
+    </div>
   )
 }
 ```
@@ -31092,7 +31613,7 @@ import { openStock, stockFor } from '../../../data'
 import { useUsNav } from '../../../nav'
 import { openStock as openInStock } from '../../../../../shared/data/openStock'
 import { Flag } from '../../../../../shared/ui/Flag'
-import { useUsJourney, type UsJourney } from '../../../../../shared/userStatus'
+import { useInPortfolioEmpty, useUsJourney, type UsJourney } from '../../../../../shared/userStatus'
 import { HoldingsCards, type HoldingsMarket } from '../components/HoldingsCards'
 import { t } from '../copy'
 import { ACTIVATE_US, KYC_START, STOCKS_HOME_ENTRY } from '../ids'
@@ -31102,6 +31623,9 @@ import type { SortValue } from '../sheets/SortSheet'
 import { HoldingCard } from './HoldingCard'
 import { PortfolioPage, SheetContent, SheetHeader } from './PortfolioPage'
 import styles from './Portfolio.module.css'
+
+/** The IN P&L card when the user holds no Indian stocks. */
+const IN_EMPTY_SUMMARY = { pnl: '₹0.00', pct: '0.00%', up: true, invested: '₹0.00', current: '₹0.00' }
 
 /** The US side of Holdings follows the user status (Settings → User status): which empty state, and where it leads. */
 function usEmpty(journey: UsJourney): { copy: 'kyc' | 'activate' | 'review' | 'failed' | 'none'; to: string } {
@@ -31131,56 +31655,103 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
   const us = usHoldingNow()
   const holdsUs = journey === 'holding'
   const empty = usEmpty(journey)
+  const inEmpty = useInPortfolioEmpty()
+  const inSummary = inEmpty ? IN_EMPTY_SUMMARY : holdingsSummary.in
+  // "Holdings market switch" archived 26 Nov (user): V2 · the IN / US pill group takes the heading's place, kept. The V1
+  // code (underline tabs over the heading) stays below, unused.
+  const pillSwitch = true
+  // V2 tabs carry each market's holdings count in the label, "IN Stocks (2)" (26 Nov, user); none when it's empty.
+  const counts = { in: inEmpty ? 0 : sortedHoldings(sort).length, us: holdsUs ? 1 : 0 }
+  const marketLabel = (market: HoldingsMarket) => {
+    const label = t(`portfolio.market.${market}`)
+    return pillSwitch && counts[market] > 0 ? t('portfolio.marketWithCount', { market: label, count: counts[market] }) : label
+  }
+  const marketItems = [
+    { value: 'in', label: marketLabel('in'), iconLeft: <Flag code="in" /> },
+    { value: 'us', label: marketLabel('us'), iconLeft: <Flag code="us" /> },
+  ]
+  const sortButton = <Button variant="ghost" size="sm" className={styles.sortButton} iconLeft={<Icon icon={sortIcon} />} onClick={onSort}>{t('portfolio.sort')}</Button>
+
+  // The sheet's content: the header row (switch + Sort, or the V1 heading) and that market's holdings or empty state.
+  const body = (
+    <>
+    {pillSwitch ? (
+      <Stack direction="horizontal" align="center" justify="between">
+        <Tabs
+          appearance="pill-group"
+          behavior="tabs"
+          width="hug"
+          aria-label={t('portfolio.markets')}
+          items={marketItems}
+          value={market}
+          onChange={(value) => onMarket(value as HoldingsMarket)}
+        />
+        {sortButton}
+      </Stack>
+    ) : (
+      <SheetHeader title={t('portfolio.holdings')} action={sortButton} />
+    )}
+    {market === 'us' && !holdsUs ? (
+      <EmptyState
+          className={styles.grow}
+        title={t(`portfolio.usEmpty.${empty.copy}.title`)}
+        description={t(`portfolio.usEmpty.${empty.copy}.text`)}
+        action={<Button variant="primary" size="sm" onClick={() => go(empty.to)}>{t(`portfolio.usEmpty.${empty.copy}.button`)}</Button>}
+      />
+    ) : market === 'in' && inEmpty ? (
+      <EmptyState
+          className={styles.grow}
+        title={t('portfolio.inEmpty.title')}
+        description={t('portfolio.inEmpty.text')}
+        action={<Button variant="primary" size="sm" onClick={() => go(STOCKS_HOME_ENTRY)}>{t('portfolio.inEmpty.button')}</Button>}
+      />
+    ) : (
+      <Stack as="ul" gap="16" className={styles.list}>
+        {market === 'us' ? (
+          <li>
+            <HoldingCard holding={us.holding} onOpen={() => openStock(go, stockFor(us.holding.name))} />
+          </li>
+        ) : (
+          sortedHoldings(sort).map((holding) => (
+            <li key={holding.key}>
+              {/* An Indian holding opens the Indian stock page (stocks-32) on that stock (24 Nov, user). */}
+              <HoldingCard holding={holding} onOpen={() => { openInStock(holding.name); go('stocks-32') }} />
+            </li>
+          ))
+        )}
+      </Stack>
+    )}
+    </>
+  )
 
   return (
     <PortfolioPage
       sheetRef={sheetRef}
+      padded={pillSwitch}
       top={
-        <Inset paddingInline="16" paddingBlock="24" className={styles.cardsInset}>
-          <HoldingsCards market={market} onMarket={onMarket} data={holdsUs ? { ...holdingsSummary, us: us.summary } : holdingsSummary} />
+        <Inset paddingInline="16" paddingBlock="24" className={styles.cardsInset} data-pill-switch={pillSwitch || undefined}>
+          <HoldingsCards market={market} onMarket={onMarket} data={{ in: inSummary, us: holdsUs ? us.summary : holdingsSummary.us }} />
         </Inset>
       }
     >
-      {/* The home's market tabs (V18): L3 underline tabs, round flags, "IN Stocks / US Stocks" (18 Nov). */}
-      <Tabs
-        appearance="underline"
-        width="fill"
-        aria-label={t('portfolio.markets')}
-        items={[
-          { value: 'in', label: t('portfolio.market.in'), iconLeft: <Flag code="in" /> },
-          { value: 'us', label: t('portfolio.market.us'), iconLeft: <Flag code="us" /> },
-        ]}
-        value={market}
-        onChange={(value) => onMarket(value as HoldingsMarket)}
-      />
-      <SheetContent>
-        <SheetHeader
-          title={t('portfolio.holdings')}
-          action={<Button variant="ghost" size="sm" iconLeft={<Icon icon={sortIcon} />} onClick={onSort}>{t('portfolio.sort')}</Button>}
-        />
-        {market === 'us' && !holdsUs ? (
-          <EmptyState
-            title={t(`portfolio.usEmpty.${empty.copy}.title`)}
-            description={t(`portfolio.usEmpty.${empty.copy}.text`)}
-            action={<Button variant="primary" size="sm" onClick={() => go(empty.to)}>{t(`portfolio.usEmpty.${empty.copy}.button`)}</Button>}
+      {/* V2 (26 Nov, user): one level, as Positions — the padded sheet holds the header and the list directly.
+          V1 · the home's market tabs (V18): L3 underline tabs, round flags, "IN Stocks / US Stocks" (18 Nov), then the
+          content block under them. */}
+      {pillSwitch ? (
+        body
+      ) : (
+        <>
+          <Tabs
+            appearance="underline"
+            width="fill"
+            aria-label={t('portfolio.markets')}
+            items={marketItems}
+            value={market}
+            onChange={(value) => onMarket(value as HoldingsMarket)}
           />
-        ) : (
-          <Stack as="ul" gap="16" className={styles.list}>
-            {market === 'us' ? (
-              <li>
-                <HoldingCard holding={us.holding} onOpen={() => openStock(go, stockFor(us.holding.name))} />
-              </li>
-            ) : (
-              sortedHoldings(sort).map((holding) => (
-                <li key={holding.key}>
-                  {/* An Indian holding opens the Indian stock page (stocks-32) on that stock (24 Nov, user). */}
-                  <HoldingCard holding={holding} onOpen={() => { openInStock(holding.name); go('stocks-32') }} />
-                </li>
-              ))
-            )}
-          </Stack>
-        )}
-      </SheetContent>
+          <SheetContent>{body}</SheetContent>
+        </>
+      )}
     </PortfolioPage>
   )
 }
@@ -31209,6 +31780,11 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
 /* Orders has no grey top: the sheet is the whole page, square. */
 .sheet[data-flat] {
   border-radius: 0;
+}
+
+/* Positions: a hairline between the market indices and the positions. */
+.sheet[data-divided] {
+  border-top: 1px solid var(--l3-border-light);
 }
 
 /* A block that takes the space left (so an empty state centres in it). */
@@ -31299,6 +31875,33 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
 
 /* Holdings: 12 (not 24) under the P&L cards, above the market tabs (24 Nov, user). Inset has one block padding. */
 .cardsInset.cardsInset { padding-bottom: var(--l3-spacing-12); }
+/* V2 (pill group by Sort): a hairline under the cards, as on Positions — cards 24 above it, the switch 24 below
+   (the padded sheet's own 24) (26 Nov, user). */
+.cardsInset.cardsInset[data-pill-switch] { padding-bottom: var(--l3-spacing-24); }
+
+
+/* Sort (26 Nov, user): a ghost with the tertiary Small box — L3 sm height and padding, no border — so its hover / press
+   grey has room around the icon and label. The negative margins keep the label where the hugging ghost had it.
+   L3 gap: a ghost button hugs its content outside a button row. */
+.sortButton.sortButton {
+  height: var(--btn-height);
+  min-width: var(--btn-height);
+  padding: var(--btn-padding-block) var(--btn-padding-inline);
+  margin: calc(-1 * var(--btn-padding-block)) calc(-1 * var(--btn-padding-inline));
+}
+
+/* Orders: the top bar draws no line or shadow — the hanging heading row's fade takes their place, as on Market — and
+   sits above the list so the row does too (30 Nov). L3 gap: Actionbar always draws its line (no option). */
+.ordersBar.ordersBar {
+  position: relative;
+  z-index: 1; /* stacking order isn't a design token */
+  box-shadow: none;
+}
+
+/* Room for the heading row that hangs over the list (OrdersTab.module.css .headingRow): 12 + a 32 button + 12. */
+.ordersPage.ordersPage {
+  padding-top: calc(var(--l3-spacing-12) * 2 + var(--l3-size-32));
+}
 ```
 
 ### `src/flows/us-stocks/screens/entry/portfolio/PortfolioPage.tsx`
@@ -31313,12 +31916,24 @@ import styles from './Portfolio.module.css'
  * One Portfolio tab's page: an optional grey top (summary cards, market indices) and the white sheet under it, which
  * runs down to the navbar. The sheet is 8 from its top edge and its bottom; what's inside brings its own 16 sides.
  * `sheetRef` is the part that slides when the tab changes. `flat`: no grey top, a square sheet (Orders).
+ * `padded` (Positions, Holdings V2): the sheet is the content block itself — 16 sides, 24 top and bottom, 16 apart, no SheetContent
+ * inside — and a hairline separates it from the top (26 Nov, the user: "a clear separator line between the first
+ * section and the second").
  */
-export function PortfolioPage({ top, flat, sheetRef, children }: { top?: ReactNode; flat?: boolean; sheetRef?: Ref<HTMLElement>; children: ReactNode }) {
+export function PortfolioPage({ top, flat, padded, sheetRef, children }: { top?: ReactNode; flat?: boolean; padded?: boolean; sheetRef?: Ref<HTMLElement>; children: ReactNode }) {
   return (
     <Stack className={styles.page}>
       {top}
-      <Section as="section" ref={sheetRef} paddingBlock="08" gap="08" className={styles.sheet} data-flat={flat || undefined}>
+      <Section
+        as="section"
+        ref={sheetRef}
+        paddingBlock={padded ? '24' : '08'}
+        paddingInline={padded ? '16' : '00'}
+        gap={padded ? '16' : '08'}
+        className={styles.sheet}
+        data-flat={flat || undefined}
+        data-divided={padded || undefined}
+      >
         {children}
       </Section>
     </Stack>
@@ -31354,56 +31969,60 @@ import { Card } from '@l3/components/Card'
 import { EmptyState } from '@l3/components/EmptyState'
 import { Icon } from '@l3/components/Icon'
 import { Inset } from '@l3/components/Inset'
+import { Section } from '@l3/components/Section'
 import { Stack } from '@l3/components/Stack'
 import { Tag } from '@l3/components/Tag'
+import { msSettings } from '@l3/icons/material'
 import { Rail } from '../../../../../shared/ui/Rail'
 import { useUsNav } from '../../../nav'
 import { t } from '../copy'
 import { entryUrl } from '../entryAssets'
 import { FNO_HOME } from '../ids'
 import { marketIndices } from '../portfolioData'
-import { PortfolioPage, SheetContent, SheetHeader } from './PortfolioPage'
+import { PortfolioPage, SheetHeader } from './PortfolioPage'
 import styles from './Portfolio.module.css'
 
 /** Portfolio → Positions: market indices on the grey top; the positions (F&O only, so Indian only — no market tabs). */
 export function PositionsTab({ sheetRef }: { sheetRef?: Ref<HTMLElement> }) {
   const { go } = useUsNav()
   const top = (
-    <Inset paddingInline="00" paddingBlock="24">
-      <Stack gap="12">
-        <Inset paddingInline="16" paddingBlock="00">
-          <h2 className={styles.title}>{t('portfolio.indices')}</h2>
-        </Inset>
-        {/* Cards 189 wide at 392 (Figma): 1.85 across, the second one cut at the edge. */}
-        <Rail label={t('portfolio.indices')} visible={1.85}>
-          {marketIndices.map((index) => (
-            <Card key={index.key} surface="primary">
-              <Stack direction="horizontal" align="center" justify="between">
-                <span className={styles.indexName}>{index.name}</span>
-                <Tag variant="secondary" color="discover" size="sm">{t('portfolio.expiresToday')}</Tag>
-              </Stack>
-              <span className={styles.indexValue}>
-                {index.value} <span className={styles.up}>{index.change}</span> <span className={styles.up}>{index.pct}</span>
-              </span>
-            </Card>
-          ))}
-        </Rail>
-      </Stack>
-    </Inset>
+    <Section paddingBlock="24" gap="12">
+      <Inset paddingInline="16" paddingBlock="00">
+        <h2 className={styles.title}>{t('portfolio.indices')}</h2>
+      </Inset>
+      {/* Cards 189 wide at 392 (Figma): 1.85 across, the second one cut at the edge. */}
+      <Rail label={t('portfolio.indices')} visible={1.85}>
+        {marketIndices.map((index) => (
+          <Card key={index.key} surface="primary">
+            <Stack direction="horizontal" align="center" justify="between">
+              <span className={styles.indexName}>{index.name}</span>
+              <Tag variant="secondary" color="discover" size="sm">{t('portfolio.expiresToday')}</Tag>
+            </Stack>
+            <span className={styles.indexValue}>
+              {index.value} <span className={styles.up}>{index.change}</span> <span className={styles.up}>{index.pct}</span>
+            </span>
+          </Card>
+        ))}
+      </Rail>
+    </Section>
   )
   return (
-    <PortfolioPage top={top} sheetRef={sheetRef}>
-      <SheetContent>
-        <SheetHeader
-          title={t('portfolio.positions')}
-          action={<Button variant="ghost" size="sm" iconRight={<Icon icon={entryUrl('portfolio/refresh.svg')} />}>{t('portfolio.refresh')}</Button>}
-        />
-        <EmptyState
-          title={t('portfolio.positionsEmpty.title')}
-          description={t('portfolio.positionsEmpty.text')}
-          action={<Button variant="primary" size="sm" onClick={() => go(FNO_HOME)}>{t('portfolio.positionsEmpty.button')}</Button>}
-        />
-      </SheetContent>
+    <PortfolioPage top={top} sheetRef={sheetRef} padded>
+      <SheetHeader
+        title={t('portfolio.positions')}
+        action={
+          <Stack direction="horizontal" gap="08" align="center">
+            <Button variant="ghost" size="sm" iconRight={<Icon icon={entryUrl('portfolio/refresh.svg')} />}>{t('portfolio.refresh')}</Button>
+            <Button variant="tertiary" size="sm" iconLeft={<Icon icon={msSettings} />} aria-label={t('portfolio.positionSettings')} />
+          </Stack>
+        }
+      />
+      <EmptyState
+        className={styles.grow}
+        title={t('portfolio.positionsEmpty.title')}
+        description={t('portfolio.positionsEmpty.text')}
+        action={<Button variant="primary" size="sm" onClick={() => go(FNO_HOME)}>{t('portfolio.positionsEmpty.button')}</Button>}
+      />
     </PortfolioPage>
   )
 }
@@ -31485,6 +32104,27 @@ export const inHoldingsSplit: { stocks: HoldingsSummary; mtf: HoldingsSummary } 
   mtf: { pnl: '+₹68.00', pct: '17.80%', up: true, invested: '₹382.00', current: '₹450.00' },
 }
 
+/**
+ * The MTF part's breakup ("View investment details" on the card's MTF view → Boost (MTF) breakup), as the live app's
+ * sheet. Your money ₹382.00 at 4.00X: ₹1,528.00 bought, ₹1,146.00 of it borrowed. The position is worth ₹1,596.00, so the
+ * card's MTF current value is ₹1,596.00 − ₹1,146.00 = ₹450.00 and P&L ₹68.00. Interest on the borrowed part comes off
+ * the P&L: net gain ₹64.86, 16.98% of your money.
+ */
+export const mtfBreakup = {
+  current: '₹1,596.00',
+  totalInvested: '₹1,528.00',
+  invested: '₹382.00',
+  leverage: '4.00X',
+  borrowed: '₹1,146.00',
+  pnl: '+₹68.00',
+  pnlUp: true,
+  interestRate: '12.50%',
+  interest: '₹3.14',
+  netGain: '+₹64.86',
+  netGainPct: '16.98%',
+  netGainUp: true,
+}
+
 /** The one US holding in the "holding" status: NVDA_HOLDING (data.ts) at today's price — the same numbers as the stock
  * page's Your Holdings. Call it on render so it follows the price refresh. */
 export function usHoldingNow(): { holding: Holding; summary: HoldingsSummary } {
@@ -31509,6 +32149,65 @@ export function usHoldingNow(): { holding: Holding; summary: HoldingsSummary } {
     },
     summary: { pnl: formatUsd(returns, { sign: true }), pct: `${Math.abs(pct).toFixed(2)}%`, up, invested: formatUsd(invested), current: formatUsd(current) },
   }
+}
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MtfBreakupSheet.module.css`
+
+```css
+/* The Net gain total (27 Nov, user): label and value in heading text, "P&L − interest" under the label. */
+.totalLabel { display: flex; flex-direction: column; gap: var(--l3-spacing-02); }
+.heading { font: var(--l3-text-heading-16); }
+.caption { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MtfBreakupSheet.tsx`
+
+```tsx
+// "Boost (MTF) breakup" (27 Nov, user; the live app's sheet behind "View investment details" on the MTF card): what the
+// MTF holdings are worth, your money vs the borrowed part, P&L, the interest on the borrowed part and what's left.
+// L3 KeyValueList (card) with the net gain as its total (FLAG: heading text + caption under the label is local CSS — L3 gap); live's ✕ is the sheet's scrim / swipe (L3 sheets have no ✕).
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { useSheetLayer } from '../../../components/Phone'
+import { t } from '../copy'
+import { mtfBreakup as b } from '../portfolioData'
+import styles from './MtfBreakupSheet.module.css'
+
+export function MtfBreakupSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const layer = useSheetLayer()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="mtf-breakup-title"
+      header={<BottomSheetHeader heading={t('portfolio.mtf.breakup.title')} headingId="mtf-breakup-title" />}
+    >
+      <KeyValueList
+        variant="card"
+        aria-label={t('portfolio.mtf.breakup.title')}
+        total={{
+          // The caption sits under the label (27 Nov, user), not under the value; both in heading text.
+          label: (
+            <span className={styles.totalLabel}>
+              <span className={styles.heading}>{t('portfolio.mtf.breakup.netGain')}</span>
+              <span className={styles.caption}>{t('portfolio.mtf.breakup.netGainCaption')}</span>
+            </span>
+          ),
+          value: <span className={styles.heading}>{t('portfolio.mtf.breakup.netGainValue', { amount: b.netGain, pct: b.netGainPct })}</span>,
+          tone: b.netGainUp ? 'up' : 'down',
+        }}
+      >
+        <KeyValueRow label={t('portfolio.mtf.breakup.current')} value={b.current} />
+        <KeyValueRow label={t('portfolio.mtf.breakup.totalInvested')} value={b.totalInvested} />
+        <KeyValueRow label={t('portfolio.mtf.breakup.invested')} value={b.invested} />
+        <KeyValueRow label={t('portfolio.mtf.breakup.leverage', { x: b.leverage })} value={b.borrowed} />
+        <KeyValueRow label={t('portfolio.mtf.breakup.pnl')} value={b.pnl} tone={b.pnlUp ? 'up' : 'down'} />
+        <KeyValueRow label={t('portfolio.mtf.breakup.interest', { rate: b.interestRate })} value={b.interest} />
+      </KeyValueList>
+    </BottomSheet>
+  )
 }
 ```
 
@@ -33224,12 +33923,12 @@ export function HoldingRow({ sym, weight, biggest, onOpen, look = 'bar' }: { sym
       <HoldingLogo sym={sym} size={32} />
       <span className={styles.text}>
         <span className={styles.name}>{name}</span>
-        {look === 'bar' && <span className={styles.bar} aria-hidden="true"><span style={{ width: share }} /></span>}
+        {look === 'bar' && <span className={styles.bar} aria-hidden="true"><span data-draw="wipe" style={{ width: share }} /></span>}
       </span>
-      {look === 'mini' && <span className={`${styles.bar} ${styles.miniBar}`} aria-hidden="true"><span style={{ width: share }} /></span>}
+      {look === 'mini' && <span className={`${styles.bar} ${styles.miniBar}`} aria-hidden="true"><span data-draw="wipe" style={{ width: share }} /></span>}
       {look === 'fill' || look === 'pill' ? (
         <span className={styles.weightPill} data-look={look}>
-          {look === 'fill' && <span className={styles.weightFill} style={{ width: share }} aria-hidden="true" />}
+          {look === 'fill' && <span className={styles.weightFill} data-draw="wipe" style={{ width: share }} aria-hidden="true" />}
           <span className={styles.weight}>{weight.toFixed(1)}%</span>
         </span>
       ) : (
@@ -33309,7 +34008,7 @@ export function ShareDonut({ parts: items, of, legendLabel, format = (n) => `${n
   return (
     <div className={styles.allocCard}>
       <div className={styles.donut} role="img" aria-label={`Biggest: ${biggest.name}, ${format(biggest.weight)} of ${of}`}>
-        <svg viewBox="0 0 100 100" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true" data-draw="sweep">
           {parts.map((p) => (
             <circle
               key={p.name}
@@ -33366,7 +34065,7 @@ export function ShareBars({ parts, count, label }: { parts: DonutPart[]; count: 
         {parts.map((p) => (
           <li key={p.name} className={styles.shareRow} aria-label={`${p.name}, ${p.weight}%`}>
             <span className={`${styles.name} ${styles.shareName}`}>{p.name}</span>
-            <span className={`${styles.bar} ${styles.miniBar}`} aria-hidden="true"><span style={{ width: `${(p.weight / biggest) * 100}%` }} /></span>
+            <span className={`${styles.bar} ${styles.miniBar}`} aria-hidden="true"><span data-draw="wipe" style={{ width: `${(p.weight / biggest) * 100}%` }} /></span>
             <span className={styles.weight}>{p.weight.toFixed(1)}%</span>
           </li>
         ))}
@@ -34299,6 +34998,7 @@ export function EtfListScreen({ backdrop }: { backdrop?: boolean }) {
 // FLAG: price block, chart, range meter and info buttons are hand-made
 // (EtfPage.module.css, copied from the stock page) instead of L3 Chart; same as the stock page.
 import { useEffect, useState, type ReactNode } from 'react'
+import { useChartDraw, useScrollReveal } from '../../../../shared/ui/scrollReveal'
 import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
 import { Icon } from '@l3/components/Icon'
 import { MaskIcon } from '@l3/components/MaskIcon'
@@ -34380,6 +35080,9 @@ export function EtfPage({ backdrop }: { backdrop?: boolean }) {
     body.addEventListener('scroll', onScroll, { passive: true })
     return () => body.removeEventListener('scroll', onScroll)
   }, [body])
+  // Scroll reveal and chart draw-in, as the stock page (27 Nov, user).
+  useScrollReveal(body, '[data-reveal-feed] > *', [section, feed], !backdrop && !f1Details)
+  useChartDraw(body, [section, feed, period], !backdrop && !f1Details)
   const act = (fn: () => void) => () => { if (!backdrop) fn() }
 
   const header = (
@@ -34553,7 +35256,7 @@ export function EtfPage({ backdrop }: { backdrop?: boolean }) {
               </Stack>
               <Stack gap="16">
                 <div className={styles.chart} role="img" aria-label={`${etf.sym} price today`}>
-                  <div className={styles.plot}>
+                  <div className={styles.plot} data-draw="wipe">
                     <span className={styles.line}><MaskIcon src={asset('assets/etf/price-line-1d.svg')} /></span>
                     <span className={styles.halo} />
                     <span className={styles.dot} />
@@ -34579,7 +35282,7 @@ export function EtfPage({ backdrop }: { backdrop?: boolean }) {
             <Inset paddingInline="16" paddingBlock="00">
               {section === 'news' ? (
                 // News & Events, as on the stock page: Events / News pills, then the list.
-                <div className={styles.feed}>
+                <div className={styles.feed} data-reveal-feed="">
                   <Tabs
                     appearance="pill"
                     size="sm"
@@ -34594,7 +35297,7 @@ export function EtfPage({ backdrop }: { backdrop?: boolean }) {
                   {feed === 'events' ? <Events items={d.events} /> : <News items={newsFor(etf)} stock={etf.sym} />}
                 </div>
               ) : (
-                <div className={styles.overview}>
+                <div className={styles.overview} data-reveal-feed="">
                   {/* A Boosted fund (3 Nov): what its leverage does, in one sentence on the gold strip, above About. */}
                   {leveraged && <LeverageStrip etf={etf} onOpen={BOOST_SHEET ? act(() => setBoostOpen(true)) : undefined} />}
                   {/* What the ETF is: the stock page's About card ("SPY tracks …"), three lines until Read more. */}
@@ -36168,7 +36871,7 @@ export function AddMoneyScreen({ id, initial, breakdown = false, mismatch = fals
         />
       }
     >
-      {mismatch && <Aerobar type="danger" placement="inline" heading={t('addMoney.mismatchHeading')} paragraph={t('addMoney.mismatchText')} />}
+      {mismatch && <Aerobar type="danger" floating placement="inline" heading={t('addMoney.mismatchHeading')} paragraph={t('addMoney.mismatchText')} />}
       <AmountEntry
         amount={typed}
         currency="$"
@@ -36339,62 +37042,9 @@ export function ChargesBreakdownSheet({ open, onClose, amount, rate, charges }: 
 ```css
 /* FLAG: layout is raw display:flex + gap/padding on every block, not L3 Stack / Section / Inset (applies to the whole file). */
 
-.content {
-  gap: var(--l3-spacing-24);
-  padding: var(--l3-spacing-16) var(--l3-spacing-16) var(--l3-spacing-24);
-  flex-direction: column;
-  display: flex;
-}
-
-.valueIcon {
-  color: var(--l3-content-primary);
-  display: inline-flex;
-}
-
-.amount {
-  gap: var(--l3-spacing-12);
-  flex-direction: column;
-  display: flex;
-}
-
-.fieldWrap {
-  position: relative;
-}
-
-.conversion {
-  top: calc(var(--l3-spacing-16) + var(--l3-spacing-08));
-  right: var(--l3-spacing-12);
-  height: calc(var(--l3-size-40) + var(--l3-spacing-04));
-  align-items: center;
-  gap: var(--l3-spacing-04);
-  font: var(--l3-text-description-14);
-  color: var(--l3-content-secondary);
-  cursor: pointer;
-  background: 0 0;
-  border: 0;
-  padding: 0;
-  display: flex;
-  position: absolute;
-}
-
 .em {
   font: var(--l3-text-label-12);
   color: var(--l3-content-primary);
-}
-
-.error {
-  color: var(--l3-content-accent-error-default);
-}
-
-.chips {
-  gap: var(--l3-spacing-08);
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  display: grid;
-}
-
-.chip {
-  justify-content: center;
-  width: 100%;
 }
 
 .summary {
@@ -36563,13 +37213,6 @@ export function ChargesBreakdownSheet({ open, onClose, amount, rate, charges }: 
   font: var(--l3-text-description-12);
 }
 
-
-
-.sep {
-  margin: 0 var(--l3-spacing-06);
-  color: var(--l3-content-secondary);
-}
-
 /* Add money's button: the ₹ it costs after "Add $X", in a smaller label (the user's 3 Nov ask). */
 .ctaInr {
   margin-left: var(--l3-spacing-04);
@@ -36579,119 +37222,6 @@ export function ChargesBreakdownSheet({ open, onClose, amount, rate, charges }: 
 /* "Pay from": a linked bank US Stocks money can't go from — greyed out, can't be picked. */
 .unsupportedBank {
   opacity: var(--l3-opacity-60);
-}
-```
-
-### `src/flows/us-stocks/screens/money/MoneyDock.module.css`
-
-```css
-/* FLAG: hand-made bank "strip" button and timing note; layout is raw display:flex + gap/padding, not L3 Stack / Inset. */
-
-.dock {
-  background: var(--l3-surface-default);
-  flex-direction: column;
-  display: flex;
-}
-
-.strip {
-  align-items: center;
-  gap: var(--l3-spacing-08);
-  width: 100%;
-  padding: var(--l3-spacing-12) var(--l3-spacing-16);
-  border: 0;
-  border-top: 1px solid var(--l3-border-light);
-  background: var(--l3-surface-primary);
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-}
-
-.from {
-  min-width: 0;
-  font: var(--l3-text-description-12);
-  color: var(--l3-content-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  overflow: hidden;
-}
-
-.from b {
-  font: var(--l3-text-label-12);
-  color: var(--l3-content-primary);
-}
-
-.change {
-  font: var(--l3-text-label-12);
-  color: var(--l3-content-accent-discover-default);
-}
-
-.main {
-  padding: var(--l3-spacing-16);
-  flex-direction: column;
-  display: flex;
-}
-
-.timing {
-  justify-content: center;
-  align-items: center;
-  gap: var(--l3-spacing-04);
-  padding: 0 var(--l3-spacing-16) var(--l3-spacing-12);
-  font: var(--l3-text-description-12);
-  color: var(--l3-content-secondary);
-  margin: 0;
-  display: flex;
-}
-```
-
-### `src/flows/us-stocks/screens/money/MoneyDock.tsx`
-
-```tsx
-// The bottom dock of add money / withdraw: timing note, the bank to pay from / to, and the main button.
-// FLAG: the "bank strip" is a hand-made button (not an L3 ListCell / Select).
-import { Avatar } from '@l3/components/Avatar'
-import { Button } from '@l3/components/Button'
-import { Icon } from '@l3/components/Icon'
-import { asset } from '../../asset'
-import { formatInr } from '../../../../shared/money'
-import { clockIcon } from './icons'
-import styles from './MoneyDock.module.css'
-
-export function MoneyDock({
-  amount,
-  blocked,
-  onAdd,
-  note = 'Pay before 2 PM, arrives in your wallet by Thu 8 PM (or Fri)',
-  bankLead = 'Pay from',
-  cta,
-}: {
-  amount: number
-  blocked: boolean
-  onAdd: () => void
-  note?: string
-  bankLead?: string
-  cta?: string
-}) {
-  return (
-    <div className={styles.dock}>
-      <p className={styles.timing}>
-        <Icon icon={clockIcon} size={14} />
-        {note}
-      </p>
-      <button type="button" className={styles.strip} aria-label={`${bankLead} HDFC Bank, savings XX4321. Change bank`}>
-        <Avatar src={asset('assets/money/hdfc.png')} shape="rounded" size={24} label="HDFC Bank" />
-        <span className={styles.from}>
-          {bankLead} <b>HDFC Bank</b> · XX4321
-        </span>
-        <span className={styles.change}>Change</span>
-      </button>
-      <div className={styles.main}>
-        <Button variant="brand" size="lg" fullWidth disabled={blocked} onClick={onAdd}>
-          {cta ?? (amount > 0 ? `Add ${formatInr(amount, { decimals: 0 })} to US wallet` : 'Add to US wallet')}
-        </Button>
-      </div>
-    </div>
-  )
 }
 ```
 
@@ -36706,7 +37236,7 @@ import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
 import { useSheetLayer } from '../../components/Phone'
 import { Usd, formatInr } from '../../../../shared/money'
 
-export function WithdrawBreakdownSheet({ open, onClose, amount, rate }: { open: boolean; onClose: () => void; amount: number; rate: number }) {
+export function WithdrawBreakdownSheet({ open, onClose, amount, rate, to = 'HDFC Bank ••4321' }: { open: boolean; onClose: () => void; amount: number; rate: number; /** The bank it goes to, as on the bank row. */ to?: string }) {
   const layer = useSheetLayer()
   return (
     <BottomSheet
@@ -36730,7 +37260,7 @@ export function WithdrawBreakdownSheet({ open, onClose, amount, rate }: { open: 
       <KeyValueList aria-label="Withdrawal breakdown" total={{ label: 'Lands in your bank', value: `≈ ${formatInr(amount * rate, { decimals: 0 })}` }}>
         <KeyValueRow label="You withdraw" value={<Usd value={amount} layout="inline" />} />
         <KeyValueRow label="Indicative rate" value={`${formatInr(rate)} / $`} />
-        <KeyValueRow label="To" value="HDFC Bank XX4321" />
+        <KeyValueRow label="To" value={to} />
       </KeyValueList>
     </BottomSheet>
   )
@@ -36740,7 +37270,8 @@ export function WithdrawBreakdownSheet({ open, onClose, amount, rate }: { open: 
 ### `src/flows/us-stocks/screens/money/WithdrawPlacedScreen.tsx`
 
 ```tsx
-// H10 · Withdraw request placed.
+// H10 · Withdraw request placed. `wallet="inr"`: the INR wallet's (us-stocks-113, not in Figma): ₹, no rate, same day if
+// placed before 1 PM, Continue → the wallet's INR tab.
 // FLAG: the success tick is a hand-made green circle with an SVG (Money.module.css .successArt), not an L3 / app result pattern.
 // FLAG: layout is raw display:flex + gap/padding (Money.module.css), not L3 Stack / Section / Inset.
 import { useState } from 'react'
@@ -36754,11 +37285,13 @@ import { withdrawRate } from './amounts'
 import { MaskImage } from './components/MaskImage'
 import { takeHandoff } from './handoff'
 import { moneyIds } from './ids'
+import { FIGMA } from '../wallet/data'
 import styles from './Money.module.css'
 
-export function WithdrawPlacedScreen({ initial }: { initial: number }) {
+export function WithdrawPlacedScreen({ initial, wallet = 'usd' }: { initial: number; wallet?: 'usd' | 'inr' }) {
   const { go } = useUsNav()
-  const [amount] = useState(() => takeHandoff(moneyIds.h10, initial))
+  const inr = wallet === 'inr'
+  const [amount] = useState(() => takeHandoff(inr ? moneyIds.inrPlaced : moneyIds.h10, initial))
   const usd = useUsd()
   const rate = withdrawRate(useUsdInrRate())
   return (
@@ -36767,7 +37300,7 @@ export function WithdrawPlacedScreen({ initial }: { initial: number }) {
       gesture="none"
       footer={
         <ButtonGroup aria-label="Withdraw request">
-          <Button variant="primary" size="lg" fullWidth onClick={() => go(moneyIds.walletActive)}>Continue</Button>
+          <Button variant="primary" size="lg" fullWidth onClick={() => go(inr ? FIGMA.inrWithdrawalPending : moneyIds.walletActive)}>Continue</Button>
         </ButtonGroup>
       }
     >
@@ -36777,15 +37310,15 @@ export function WithdrawPlacedScreen({ initial }: { initial: number }) {
         </span>
         <div className={styles.resultTitle}>
           <h1 className={styles.resultHeading}>Withdraw Request Placed</h1>
-          <p className={styles.resultSub}>{usd(amount)} is on its way to HDFC Bank XXXX4321</p>
+          <p className={styles.resultSub}>{inr ? formatInr(amount, { decimals: amount % 1 ? 2 : 0 }) : usd(amount)} is on its way to HDFC Bank XXXX4321</p>
         </div>
         <KeyValueList variant="card" className={styles.balanceCard} aria-label="Withdraw details">
-          <KeyValueRow label="Amount" value={<Usd value={amount} align="end" />} />
-          <KeyValueRow label="You'll get (approx.)" value={`≈ ${formatInr(amount * rate, { decimals: 0 })}`} />
+          <KeyValueRow label="Amount" value={inr ? formatInr(amount) : <Usd value={amount} align="end" />} />
+          {!inr && <KeyValueRow label="You'll get (approx.)" value={`≈ ${formatInr(amount * rate, { decimals: 0 })}`} />}
           <KeyValueRow label="To" value="HDFC Bank XX4321" />
-          <KeyValueRow label="Credited" value="Usually 1–2 working days" />
+          <KeyValueRow label="Credited" value={inr ? 'Today, by 6 PM' : 'Usually 1–2 working days'} />
         </KeyValueList>
-        <p className={styles.resultFoot}>Requests before 1 PM IST are reviewed the same day. Your bank sets the final rupee amount.</p>
+        <p className={styles.resultFoot}>{inr ? 'Requests before 1 PM IST are credited the same day.' : 'Requests before 1 PM IST are reviewed the same day. Your bank sets the final rupee amount.'}</p>
       </div>
     </Phone>
   )
@@ -36795,117 +37328,200 @@ export function WithdrawPlacedScreen({ initial }: { initial: number }) {
 ### `src/flows/us-stocks/screens/money/WithdrawScreen.tsx`
 
 ```tsx
-// Withdraw (H08, H09): enter a $ amount to send from the US wallet to the bank.
-// FLAG: amount entry is a plain TextField on the device's own keyboard, not the app's shared Keyboard (src/shared/ui/Keyboard).
-// FLAG: layout is raw display:flex + gap/padding (Money.module.css), not L3 Stack / Section / Inset.
+// Withdraw (H08, H09): the $ to send from the US wallet to the bank. Laid out as Add money (26 Nov, user: "match the
+// deposit"): Actionbar with the withdrawable balance under the title, the big $ amount with the ₹ that lands in the bank
+// on the line under it (tap → Withdrawal breakdown) with "Min · Max" under that, percent chips, and the keypad dock with the bank row ("Send to")
+// over one brand button. An ⓘ in the Actionbar explains the withdrawable balance (WithdrawableSheet). Replaces the TextField-on-the-phone-keyboard screen from Figma H08 / H09.
+// FLAG: the big amount and the number keypad are the shared AmountEntry / AmountKeypad (src/shared/ui/AmountEntry) — L3 has neither.
+// This screen types and shows plain $ (formatUsd), as Add money: the amount is in $ by construction and the ₹ line is
+// always shown, because what lands in the bank is ₹.
 import { useState } from 'react'
-import { Actionbar } from '@l3/components/Actionbar'
+import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
 import { Icon } from '@l3/components/Icon'
-import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { Stack } from '@l3/components/Stack'
 import { Tab } from '@l3/components/Tabs'
-import { TextField } from '@l3/components/TextField'
+import { msInfo } from '@l3/icons/material'
 import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
-import { Usd, formatInr, useUsd, useUsdInrRate } from '../../../../shared/money'
-import { MIN_WITHDRAW_USD, WITHDRAWABLE_USD, WITHDRAW_QUICK_PERCENT, cleanUsdText, withdrawRate } from './amounts'
+import { BankRow, bankLine, type BankPickerCopy } from '../../../../shared/ui/BankPicker'
+import { usePreview } from '../../../../shared/prototype'
+import { startAddBank, useLinkedBanks } from '../../../../shared/userStatus'
+import { isUsSupported } from '../../../../shared/data/usBanks'
+import { AmountDock, AmountEntry, amountValue, typeAmount } from '../../../../shared/ui/AmountEntry'
+import { formatInr, formatUsd, useUsdInrRate } from '../../../../shared/money'
+import { MIN_WITHDRAW_USD, WALLET_BALANCE_INR, WALLET_BALANCE_USD, WITHDRAWABLE_INR, WITHDRAWABLE_USD, WITHDRAW_QUICK_PERCENT, withdrawRate } from './amounts'
+import { BankPickSheet } from './BankPickSheet'
+import { t } from './copy'
 import { setHandoff, takeHandoff } from './handoff'
 import { infoIcon } from './icons'
 import { FIGMA } from '../wallet/data'
 import { moneyIds } from './ids'
-import { MoneyDock } from './MoneyDock'
 import { WithdrawBreakdownSheet } from './WithdrawBreakdownSheet'
+import { WithdrawableSheet } from './WithdrawableSheet'
 import styles from './Money.module.css'
 
-export function WithdrawScreen({ id, initial, backdrop }: { id: string; initial: number; backdrop?: boolean }) {
+/** Add bank account (the deposit flow's screen; it goes back here when done). */
+const ADD_BANK = 'deposit-12'
+
+/** Dollars as the keypad edits them: "100", "100.5" (no trailing zeros). */
+const toTyped = (usd: number) => (usd > 0 ? String(Math.round(usd * 100) / 100) : '')
+const usdText = (usd: number) => formatUsd(usd, { decimals: usd % 1 ? 2 : 0 })
+const inrText = (inr: number) => formatInr(inr, { decimals: inr % 1 ? 2 : 0 })
+
+/**
+ * `withdrawable` / `balance`: the funded wallet's by default; the retry after a failed withdrawal (us-stocks-111) passes
+ * what is left after the trades.
+ * `wallet="inr"`: the INR wallet's Withdraw (us-stocks-112; 26 Nov, user: the INR wallet's Withdraw went nowhere). The
+ * same screen in ₹: ₹ amount and chips, no "You get ≈ ₹" (it is ₹ already) and no breakdown, any linked bank, the INR
+ * wallet's numbers (₹1,100.00, ₹10.00 withdrawable), back to the INR tab, Withdraw → the INR request placed (us-stocks-113).
+ */
+export function WithdrawScreen({ id, initial, backdrop, wallet = 'usd', withdrawable: withdrawableProp, balance: balanceProp }: { id: string; initial: number; backdrop?: boolean; wallet?: 'usd' | 'inr'; withdrawable?: number; balance?: number }) {
+  const inr = wallet === 'inr'
+  const withdrawable = withdrawableProp ?? (inr ? WITHDRAWABLE_INR : WITHDRAWABLE_USD)
+  const balance = balanceProp ?? (inr ? WALLET_BALANCE_INR : WALLET_BALANCE_USD)
+  const money = inr ? formatInr : formatUsd
+  const amountText = inr ? inrText : usdText
   const { go, back } = useUsNav()
-  // The field's text, in dollars ("100.00").
-  const [text, setText] = useState(() => takeHandoff(id, initial).toFixed(2))
+  const { screenId } = usePreview()
+  const addBank = () => { startAddBank(screenId, { usStocks: !inr }); go(ADD_BANK) }
+  const [typed, setTyped] = useState(() => toTyped(takeHandoff(id, initial)))
   const [showBreakdown, setShowBreakdown] = useState(false)
-  const amount = Number(text || 0)
-  const tooMuch = amount > WITHDRAWABLE_USD
-  const blocked = amount <= 0 || tooMuch
-  const usd = useUsd()
-  // What lands in the bank is genuinely ₹; the rate follows the live rate, plus the bank's spread.
+  const [showWithdrawable, setShowWithdrawable] = useState(false)
+  // US: money goes back to a linked bank US Stocks can use (the ones add money can pay from). INR: any linked bank.
+  const banks = useLinkedBanks()
+  const usable = inr ? banks : banks.filter(isUsSupported)
+  const unsupported = inr ? [] : banks.filter((b) => !isUsSupported(b))
+  const [bankId, setBankId] = useState(usable[0]?.id)
+  const [showBanks, setShowBanks] = useState(false)
+  const bank = usable.find((b) => b.id === bankId) ?? usable[0]
+  const bankCopy: BankPickerCopy = { method: t('withdraw.methodLabel'), addTitle: t('addMoney.addTitle'), addDescription: t('addMoney.addDescription'), sheetTitle: t('withdraw.sheetTitle'), addAnother: t('addMoney.addAnother') }
+  // What lands in the bank is ₹; the rate follows the live rate, plus the bank's spread.
   const rate = withdrawRate(useUsdInrRate())
-  const lands = formatInr(amount * rate, { decimals: 0 })
+  const usd = amountValue(typed)
+  const lands = formatInr(usd * rate, { decimals: 0 })
+  const belowMin = usd > 0 && usd < MIN_WITHDRAW_USD
+  const tooMuch = usd > withdrawable
+  const invalid = usd === 0 || belowMin || tooMuch
+  const limits = { min: money(MIN_WITHDRAW_USD, { decimals: 0 }), max: money(withdrawable) }
+
+  const type = (key: string) => setTyped((v) => typeAmount(v, key, { decimals: 2, maxDigits: 7 }))
+  const withdraw = () => {
+    const placed = inr ? moneyIds.inrPlaced : moneyIds.h10
+    setHandoff(placed, usd)
+    go(placed)
+  }
+
+  const below = tooMuch ? (
+    t('withdraw.errorMax', limits)
+  ) : belowMin ? (
+    t('withdraw.errorMin', limits)
+  ) : usd > 0 && !inr ? (
+    // The ₹ that lands. The limits are the Min / Max chips (26 Nov, user: no limits line, the amounts are on the chips).
+    <Button variant="tertiary" size="sm" iconRight={<Icon icon={infoIcon} size={16} />} aria-label={t('withdraw.getLabel', { inr: lands })} onClick={() => setShowBreakdown(true)} tabIndex={backdrop ? -1 : undefined}>
+      {t('withdraw.get', { inr: lands })}
+    </Button>
+  ) : undefined
 
   return (
     <Phone
-      label="Withdraw USD"
-      header={<Actionbar title="Withdraw USD" onBack={() => back(FIGMA.walletUsActivate)} />}
+      label={t('withdraw.title')}
+      header={
+        <Actionbar title={t('withdraw.title')} description={t('withdraw.available', { amount: money(withdrawable) })} onBack={() => back(inr ? FIGMA.walletInr : FIGMA.walletUsActivate)}
+          // ⓘ: why the withdrawable is less than the wallet (26 Nov, user; the live screen has it on the balance card).
+          actions={<ActionbarAction variant="ghost" icon={msInfo} label={t('withdraw.infoLabel')} onClick={() => setShowWithdrawable(true)} />}
+        />
+      }
       footer={
-        <MoneyDock
-          amount={amount}
-          blocked={blocked}
-          onAdd={() => {
-            setHandoff(moneyIds.h10, amount)
-            go(moneyIds.h10)
-          }}
-          note="Requests before 1 PM IST are reviewed the same day"
-          bankLead="To"
-          cta={amount > 0 ? `Withdraw ${usd(amount)}` : 'Withdraw'}
+        <AmountDock
+          decimal
+          onKey={type}
+          method={<BankRow bank={bank} copy={bankCopy} note={inr ? t('withdraw.landsByInr') : t('withdraw.landsBy')} onChange={() => setShowBanks(true)} onAdd={addBank} />}
+          action={
+            <ButtonGroup aria-label={t('withdraw.title')}>
+              {bank ? (
+                <Button variant="brand" size="lg" fullWidth disabled={invalid} onClick={withdraw}>
+                  {usd > 0 ? t('withdraw.cta', { amount: amountText(usd) }) : t('withdraw.ctaEmpty')}
+                  {/* The ₹ that lands, small, after the $ (as Add money). */}
+                  {!invalid && !inr && <span className={styles.ctaInr}>{t('withdraw.ctaInr', { inr: lands })}</span>}
+                </Button>
+              ) : (
+                <Button variant="primary" size="lg" fullWidth onClick={addBank}>{t('addMoney.addBankCta')}</Button>
+              )}
+            </ButtonGroup>
+          }
         />
       }
     >
-      <div className={styles.content}>
-        <KeyValueList variant="card" className={styles.balanceCard} aria-label="US wallet">
-          <KeyValueRow
-            label="Withdrawable Balance"
-            value={<Usd value={WITHDRAWABLE_USD} align="end" />}
-            valueEnd={<span className={styles.valueIcon} aria-hidden="true"><Icon icon={infoIcon} size={16} /></span>}
-          />
-        </KeyValueList>
-        <div className={styles.amount}>
-          <div className={styles.fieldWrap}>
-            <TextField
-              label="Enter Amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="$0.00"
-              value={text ? `$${text}` : ''}
-              onChange={(e) => setText(cleanUsdText(e.target.value))}
-              helperText={
-                tooMuch ? (
-                  <span className={styles.error}>Amt. should be less than withdrawable balance</span>
-                ) : (
-                  <>
-                    Min: <Usd value={MIN_WITHDRAW_USD} layout="inline" />
-                    <span className={styles.sep}>|</span>
-                    Max: <Usd value={WITHDRAWABLE_USD} layout="inline" />
-                  </>
-                )
-              }
-              helperIcon={false}
-              aria-invalid={tooMuch || undefined}
-              tabIndex={backdrop ? -1 : undefined}
-            />
-            {amount > 0 && (
-              <button type="button" className={styles.conversion} onClick={() => setShowBreakdown(true)} aria-label={`About ${lands}: see the breakdown`}>
-                ≈ {lands}
-                <Icon icon={infoIcon} size={16} />
-              </button>
-            )}
-          </div>
-          <div className={styles.chips}>
-            {/* FLAG: percent chips are L3 Tab (appearance="pill", action) used as buttons — no L3 chip for this. */}
-            {WITHDRAW_QUICK_PERCENT.map((percent) => (
-              <Tab
-                key={percent}
-                action
-                appearance="pill"
-                emphasis="tertiary"
-                className={styles.chip}
-                onClick={() => setText((WITHDRAWABLE_USD * percent / 100).toFixed(2))}
-                aria-label={`${percent}% of withdrawable balance`}
-              >
+      <AmountEntry
+        amount={typed}
+        currency={inr ? '₹' : '$'}
+        error={belowMin || tooMuch}
+        below={below}
+        chips={
+          // FLAG: percent chips are L3 Tab (appearance="pill", action) used as buttons — no L3 chip for this.
+          <Stack direction="horizontal" gap="08" justify="center">
+            {/* Min $1, the percents, Max $X: the chips carry the limits (26 Nov, user). */}
+            <Tab action appearance="pill" emphasis="tertiary" onClick={() => setTyped(toTyped(MIN_WITHDRAW_USD))} aria-label={t('withdraw.chipMinLabel', limits)} tabIndex={backdrop ? -1 : undefined}>
+              {t('withdraw.chipMin', limits)}
+            </Tab>
+            {WITHDRAW_QUICK_PERCENT.filter((percent) => percent < 100).map((percent) => (
+              <Tab key={percent} action appearance="pill" emphasis="tertiary" onClick={() => setTyped(toTyped(withdrawable * percent / 100))} aria-label={t('withdraw.chipLabel', { percent })} tabIndex={backdrop ? -1 : undefined}>
                 {`${percent}%`}
               </Tab>
             ))}
-          </div>
-        </div>
-      </div>
-      <WithdrawBreakdownSheet open={showBreakdown} onClose={() => setShowBreakdown(false)} amount={amount} rate={rate} />
+            <Tab action appearance="pill" emphasis="tertiary" onClick={() => setTyped(toTyped(withdrawable))} aria-label={t('withdraw.chipMaxLabel', limits)} tabIndex={backdrop ? -1 : undefined}>
+              {t('withdraw.chipMax', limits)}
+            </Tab>
+          </Stack>
+        }
+      />
+      {bank && <BankPickSheet open={showBanks} banks={usable} unsupported={unsupported} selected={bank.id} copy={bankCopy} onSelect={setBankId} onAdd={() => { setShowBanks(false); addBank() }} onClose={() => setShowBanks(false)} />}
+      <WithdrawableSheet open={showWithdrawable} onClose={() => setShowWithdrawable(false)} balance={balance} withdrawable={withdrawable} format={money} />
+      {!inr && <WithdrawBreakdownSheet open={showBreakdown} onClose={() => setShowBreakdown(false)} amount={usd} rate={rate} to={bank ? bankLine(bank) : undefined} />}
     </Phone>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/money/WithdrawableSheet.tsx`
+
+```tsx
+// "Withdrawable balance" sheet, opened from the ⓘ in Withdraw's Actionbar (26 Nov, user: the live Withdraw screen has an ⓘ
+// on its withdrawable balance). Why the withdrawable is less than the wallet: money from shares sold settles first.
+// Numbers default to the funded USD wallet (total $520.40, withdrawable $417.03); the retry after a failed withdrawal
+// passes its own. No settling row when nothing is settling.
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { useSheetLayer } from '../../components/Phone'
+import { formatUsd } from '../../../../shared/money'
+import { WALLET_BALANCE_USD, WITHDRAWABLE_USD } from './amounts'
+import { t } from './copy'
+
+export function WithdrawableSheet({ open, onClose, balance = WALLET_BALANCE_USD, withdrawable = WITHDRAWABLE_USD, format = formatUsd }: { open: boolean; onClose: () => void; balance?: number; withdrawable?: number; /** formatInr for the INR wallet */ format?: (n: number) => string }) {
+  const settling = balance - withdrawable
+  const layer = useSheetLayer()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="withdrawable-title"
+      header={<BottomSheetHeader heading={t('withdraw.withdrawableTitle')} headingId="withdrawable-title" description={t('withdraw.withdrawableBody')} />}
+      footer={
+        <ButtonGroup aria-label={t('withdraw.withdrawableTitle')}>
+          <Button variant="primary" size="lg" fullWidth onClick={onClose}>{t('withdraw.gotIt')}</Button>
+        </ButtonGroup>
+      }
+    >
+      <KeyValueList aria-label={t('withdraw.withdrawableTitle')} total={{ label: t('withdraw.withdrawableTotal'), value: format(withdrawable) }}>
+        <KeyValueRow label={t('withdraw.walletBalance')} value={format(balance)} />
+        {settling > 0.004 && <KeyValueRow label={t('withdraw.settling')} value={`−${format(settling)}`} />}
+      </KeyValueList>
+    </BottomSheet>
   )
 }
 ```
@@ -36984,6 +37600,8 @@ export function inrForUsd(usd: number, rate: number): number {
 export const WITHDRAW_RATE_SPREAD = 0.93
 /** Withdraw rate, ₹ per $: the live rate + the bank's spread. */
 export const withdrawRate = (liveRate: number) => Math.round((liveRate + WITHDRAW_RATE_SPREAD) * 100) / 100
+/** US wallet balance, $ (the funded wallet: $520.40, of which $417.03 is withdrawable). */
+export const WALLET_BALANCE_USD = 520.4
 /** Withdrawable US wallet balance, $. */
 export const WITHDRAWABLE_USD = 417.03
 /** Smallest withdrawal, $. */
@@ -36991,11 +37609,17 @@ export const MIN_WITHDRAW_USD = 1
 /** The "% of balance" chips. */
 export const WITHDRAW_QUICK_PERCENT = [25, 50, 75, 100]
 
-/** Text typed in the $ field → digits with at most 2 decimals. */
-export function cleanUsdText(text: string): string {
-  const [whole, ...rest] = text.replace(/[^0-9.]/g, '').split('.')
-  return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole
-}
+/**
+ * Withdrawal failed (26 Nov, user): a $100 withdrawal placed, then $480 of shares bought with the wallet before it was
+ * processed (11 AM next day). The wallet ($520.40) is down to $40.40, less than the $100 asked for, so the withdrawal
+ * fails and nothing leaves the wallet. Retry withdraws what is there now.
+ */
+export const FAILED_WITHDRAWAL_USD = 100
+export const AFTER_TRADES_USD = 40.4
+
+/** INR wallet (as its wallet page and Balance Details): ₹1,100.00, of which ₹10.00 withdrawable; the rest is settling. */
+export const WALLET_BALANCE_INR = 1100
+export const WITHDRAWABLE_INR = 10
 ```
 
 ### `src/flows/us-stocks/screens/money/components/MaskImage.tsx`
@@ -37127,6 +37751,12 @@ export const moneyIds = {
   h08: '5852:100550',
   /** H09 · Withdraw · more than withdrawable */
   h09: '5852:100492',
+  /** Withdraw again after a withdrawal failed (used for trades): what is withdrawable now, prefilled (not in Figma) */
+  retry: '9001:75',
+  /** Withdraw from the INR wallet (not in Figma) */
+  inr: '9001:76',
+  /** INR withdraw request placed (not in Figma) */
+  inrPlaced: '9001:77',
   /** H10 · Withdraw request placed */
   h10: '5852:100472',
   /** Wallet · US tab · active (screen of the wallet part) */
@@ -37148,6 +37778,7 @@ import { BankAppScreen } from './BankAppScreen'
 import { moneyIds } from './ids'
 import { WithdrawPlacedScreen } from './WithdrawPlacedScreen'
 import { WithdrawScreen } from './WithdrawScreen'
+import { AFTER_TRADES_USD } from './amounts'
 
 // M01 · enter $ ($1,000) — Groww-style $ entry; the ₹ cost is the line under the amount
 const AddMoneyEnter = ({ backdrop }: { backdrop?: boolean }) => <AddMoneyScreen id={moneyIds.m01} initial={50} backdrop={backdrop} />
@@ -37165,6 +37796,11 @@ const AddMoneyBanks = ({ backdrop }: { backdrop?: boolean }) => <AddMoneyScreen 
 // H08 · withdraw $100 · H09 · withdraw $500 (more than the withdrawable balance: error state)
 const WithdrawEnter = ({ backdrop }: { backdrop?: boolean }) => <WithdrawScreen id={moneyIds.h08} initial={100} backdrop={backdrop} />
 const WithdrawTooMuch = ({ backdrop }: { backdrop?: boolean }) => <WithdrawScreen id={moneyIds.h09} initial={500} backdrop={backdrop} />
+// Retry after a withdrawal failed because the money went into trades: the $40.40 left, prefilled, and the most there is
+const WithdrawRetry = ({ backdrop }: { backdrop?: boolean }) => <WithdrawScreen id={moneyIds.retry} initial={AFTER_TRADES_USD} withdrawable={AFTER_TRADES_USD} balance={AFTER_TRADES_USD} backdrop={backdrop} />
+// INR wallet: withdraw ₹10 (all that is withdrawable) and its request placed (not in Figma)
+const WithdrawInr = ({ backdrop }: { backdrop?: boolean }) => <WithdrawScreen id={moneyIds.inr} wallet="inr" initial={10} backdrop={backdrop} />
+const WithdrawInrPlaced = () => <WithdrawPlacedScreen wallet="inr" initial={10} />
 // H10 · request placed
 const WithdrawPlaced = () => <WithdrawPlacedScreen initial={100} />
 
@@ -37180,6 +37816,9 @@ export const screens: UsScreenMap = {
   [moneyIds.h08]: WithdrawEnter,
   [moneyIds.h09]: WithdrawTooMuch,
   [moneyIds.h10]: WithdrawPlaced,
+  [moneyIds.retry]: WithdrawRetry,
+  [moneyIds.inr]: WithdrawInr,
+  [moneyIds.inrPlaced]: WithdrawInrPlaced,
 }
 ```
 
@@ -37263,10 +37902,9 @@ export function CancelOrderSheet({ open, order, onKeep, onCancel }: { open: bool
 
 ```tsx
 // One Indian order (or stock SIP) in Portfolio → Orders: the US OrderCard's layout in ₹ — type · product · validity,
-// status and side tags; the logo, symbol and quantity; the live LTP and the order's own price. An order card is an L3
+// status and side tags; the symbol (no logo, 30 Nov) and quantity; the live LTP and the order's own price. An order card is an L3
 // clickable Card (its raised shadow, as the US cards) that opens Indian Order Details (24 Nov); a SIP card stays a static
 // Card: SIPs have no page yet. Data: indianOrders.ts.
-import { Avatar } from '@l3/components/Avatar'
 import { Card } from '@l3/components/Card'
 import { Stack } from '@l3/components/Stack'
 import { Tag, type TagColor } from '@l3/components/Tag'
@@ -37280,11 +37918,6 @@ const TONE_COLOR: Record<'warning' | 'positive' | 'negative' | 'neutral', TagCol
   positive: 'success',
   negative: 'error',
   neutral: 'neutral',
-}
-
-function Logo({ sym }: { sym: string }) {
-  const company = getCompany(sym)
-  return <Avatar src={company?.logoUrl} initials={company?.initials ?? sym.slice(0, 2)} size={24} />
 }
 
 /** Quantity: "11/25" while some (not all) shares went through, otherwise the shares asked for. */
@@ -37305,20 +37938,18 @@ export function InOrderCard({ order, onOpen }: { order: InOrder; onOpen: () => v
   const ltp = getCompany(order.sym)?.market?.price ?? 0
   const side = order.side === 'buy' ? 'Buy' : 'Sell'
   return (
-    <Card className={styles.card} onClick={onOpen} aria-label={`${side} ${order.sym}, ${IN_TYPE_LABEL[order.type]} order, ${status.label}. Open order details`}>
+    <Card className={styles.noShadow} onClick={onOpen} aria-label={`${side} ${order.sym}, ${IN_TYPE_LABEL[order.type]} order, ${status.label}. Open order details`}>
       <Stack gap="08">
         <Stack direction="horizontal" align="center" justify="between" gap="08">
           <span className={styles.meta}>{IN_TYPE_LABEL[order.type]} · {order.product} · {order.validity}</span>
           <Stack direction="horizontal" align="center" gap="04">
-            <Tag variant="secondary" size="sm" color={TONE_COLOR[status.tone]}>{status.label}</Tag>
-            <Tag variant="secondary" size="sm" color={order.side === 'buy' ? 'profit' : 'loss'}>{side}</Tag>
+            <Tag variant="tertiary" size="sm" color={TONE_COLOR[status.tone]}>{status.label}</Tag>
+            <Tag variant="tertiary" size="sm" color={order.side === 'buy' ? 'profit' : 'loss'}>{side}</Tag>
           </Stack>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
-          <Stack direction="horizontal" align="center" gap="08" className={styles.name}>
-            <Logo sym={order.sym} />
-            <span className={styles.sym}>{order.sym}</span>
-          </Stack>
+          {/* No company logo (30 Nov, the user): the symbol alone. */}
+          <span className={[styles.name, styles.sym].join(' ')}>{order.sym}</span>
           <span className={styles.figure}><span className={styles.label}>Qty </span>{quantity(order)}</span>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
@@ -37337,17 +37968,14 @@ export function InOrderCard({ order, onOpen }: { order: InOrder; onOpen: () => v
 export function InSipCard({ sip }: { sip: InSip }) {
   const active = sip.status === 'active'
   return (
-    <Card className={styles.card} aria-label={`${sip.sym} SIP, ${formatInr(sip.amount, { decimals: 0 })} ${sip.frequency.toLowerCase()}, ${active ? 'active' : 'paused'}`}>
+    <Card className={styles.noShadow} aria-label={`${sip.sym} SIP, ${formatInr(sip.amount, { decimals: 0 })} ${sip.frequency.toLowerCase()}, ${active ? 'active' : 'paused'}`}>
       <Stack gap="08">
         <Stack direction="horizontal" align="center" justify="between" gap="08">
           <span className={styles.meta}>SIP · {sip.frequency}</span>
           <Tag variant="secondary" size="sm" color={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Paused'}</Tag>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
-          <Stack direction="horizontal" align="center" gap="08" className={styles.name}>
-            <Logo sym={sip.sym} />
-            <span className={styles.sym}>{sip.sym}</span>
-          </Stack>
+          <span className={[styles.name, styles.sym].join(' ')}>{sip.sym}</span>
           <span className={styles.figure}><span className={styles.label}>Amount </span>{formatInr(sip.amount, { decimals: 0 })}</span>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
@@ -37372,32 +38000,64 @@ export function InSipCard({ sip }: { sip: InSip }) {
 // validity, placed on, exchange, order ID) → "Order status" (L3 Steps) → the dock (L3 ButtonGroup), by status:
 //   open / AMO / partly filled / trigger pending / GTT → Cancel order + Modify · executed / partly executed → Repeat
 //   order · rejected → Retry · cancelled / expired → Place again.
-// Cancel order asks first (L3 confirmation sheet) and goes back to Portfolio → Orders, IND side.
+// Cancel order asks first (L3 confirmation sheet), then shows Cancelling → Order cancelled (OrderCancelled.tsx, the
+// order pad's processing → result); Done goes back to Portfolio → Orders, IND side.
 // FLAG: Modify / Repeat / Retry / Place again open the Indian order pad, which shows its own sample stock (no per-stock
 // Indian pad in this flow yet). The stock row doesn't open a stock page: Indian stock pages live in another flow.
+// 30 Nov (the user's call, from the developer's prod code): every case the prod page handles —
+//   · Help (Actionbar) → a help sheet with Contact support (email).
+//   · Last price (live) on open orders; Executed at / Cancelled at; Exchange order ID beside Order ID; MTF ("MTF · 4x",
+//     Boosted MTF) in Product; "Placed via" Regular SIP / Boosted SIP / Strategy / Chart.
+//   · Trade history: a row on filled orders opens a sheet with each trade (shares × price, time) and the total.
+//   · Cancel / Modify disabled when the order can't take them (on its way to NSE, a strategy's order, a chart order),
+//     the reason as an Aerobar on the page. Cancel shows loading on "Cancel order"; a refused cancel closes the sheet
+//     and shows "Order cancellation failed" (danger Aerobar, as the toast).
+//   · TP/SL attached: a "TP/SL" section ("TP 5% • SL 3%", TSL when trailing) with Target / Stop loss, each leg's order
+//     type and its status (Executed / Cancelled / Failed); Edit (while a leg is pending) opens the pad's TP/SL sheet;
+//     saving shows "TP/SL placed / modified / cancelled", or "Couldn't modify TP/SL" (the failing state).
+//   · A TP or SL leg as an order: "TP executed", "SL cancelled" (the other leg filled first), "SL failed" with a
+//     reason in the header Aerobar, as other statuses; a failed SL offers Set stop loss again.
+//   · Page loading (L3 Skeleton) and couldn't load (L3 Empty state + Retry).
+// Prototype setting "Order details state" (Orders group, also beside the phone on this screen) opens it on any state.
 // FLAG: copy not in copy.json yet (hard-coded, as the rest of the US Stocks flow).
 // FLAG / L3 gap: as on the US page — no status dot component, and Steps has no tone (the last dot is recoloured).
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Actionbar } from '@l3/components/Actionbar'
 import { Aerobar, type AerobarType } from '@l3/components/Aerobar'
 import { Avatar } from '@l3/components/Avatar'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Card } from '@l3/components/Card'
+import { EmptyState } from '@l3/components/EmptyState'
+import { Icon } from '@l3/components/Icon'
 import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
 import { ListCell } from '@l3/components/ListCell'
+import { PriceChange } from '@l3/components/PriceChange'
 import { Section } from '@l3/components/Section'
 import { SectionHeader } from '@l3/components/SectionHeader'
+import { Skeleton, SkeletonListRow } from '@l3/components/Skeleton'
 import { Stack } from '@l3/components/Stack'
 import { Steps, type StepItem } from '@l3/components/Steps'
-import { Tag } from '@l3/components/Tag'
+import { Tag, type TagColor } from '@l3/components/Tag'
+import { msChevronRight } from '@l3/icons/material'
 import { getCompany } from '../../../../shared/data/companies'
+import { useLiveQuote } from '../../../../shared/data/live'
 import { formatInr } from '../../../../shared/money'
 import { setPadMarket } from '../../../../shared/padMarket'
+import { useFlowOption } from '../../../../shared/prototype'
+import { emailSupport } from '../../../../shared/support'
 import { Phone, useSheetLayer } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { BUY_PAD, SELL_PAD_HOLDING } from '../activation/ids'
-import { IN_OPEN_STATUSES, IN_STATUS_TAG, IN_TYPE_LABEL, getCurrentInOrder, inOrderById, inOrderId, inTimeline, type InOrder, type InOrderStatus } from './indianOrders'
+import { PadCurrencyProvider } from '../trade/padMoney'
+import { TPSL_INDIA, type Tpsl, type TpslLeg } from '../trade/Tpsl'
+import { TpslSheetB } from '../trade/TpslSheetB'
+import {
+  IN_OPEN_STATUSES, IN_STATUS_TAG, IN_TYPE_LABEL, getCurrentInOrder, inOrderById, inOrderId, inStatusLabel, inTimeline,
+  inTpslLine, type InOrder, type InOrderStatus, type InTpsl, type InTpslLeg,
+} from './indianOrders'
+import { OrderCancelled } from './OrderCancelled'
 import styles from './OrderDetails.module.css'
 
 /** Portfolio on its Orders tab — where back and a confirmed cancel land (it opens on the IND side, inOrdersReturn). */
@@ -37413,26 +38073,75 @@ const REASON_BAR: Partial<Record<InOrderStatus, AerobarType>> = {
   'partial-executed': 'success',
 }
 
+/** Statuses at which the order has reached NSE (it has an exchange order number). */
+const AT_EXCHANGE: InOrderStatus[] = ['open', 'partial', 'trigger-pending', 'executed', 'partial-executed', 'cancelled']
+
 function tone(o: InOrder): string {
   const t = IN_STATUS_TAG[o.status].tone
   return t === 'positive' ? 'success' : t === 'negative' ? 'error' : t
 }
 
-const inr = (n: number) => formatInr(n)
+/** The last "Order status" step follows where the order ended up (30 Nov, the user): a check once it executed, a cross
+ * once it was rejected, cancelled or expired (red for rejected, grey for the other two, by the timeline's tone);
+ * still going → the current dot. */
+function lastStepState(o: InOrder): StepItem['state'] {
+  if (o.status === 'executed' || o.status === 'partial-executed') return 'done'
+  if (o.status === 'rejected' || o.status === 'cancelled' || o.status === 'expired') return 'failed'
+  return 'current'
+}
 
+const inr = (n: number) => formatInr(n)
+/** The exchange's own number (NSE), apart from Lemonn's order ID. */
+const exchOrderId = (o: InOrder) => `1100000${inOrderId(o).slice(-9)}`
+
+type Toast = { type: AerobarType; heading: string; paragraph?: string }
+
+/**
+ * Order Details for an Indian order. With no order given (the screen in the list), the prototype setting
+ * "Order details state" picks what it shows: the order the user tapped, a page state, or any sample order.
+ */
 export function InOrderDetailsScreen({ backdrop, order: given }: { backdrop?: boolean; order?: InOrder }) {
+  const pick = useFlowOption('us-stocks', 'inOrderState', 'tapped')
+  const state = given ? 'tapped' : pick
+  const [retried, setRetried] = useState(false)
+  if (state === 'loading') return <InOrderLoading backdrop={backdrop} />
+  if (state === 'error' && !retried) return <InOrderError backdrop={backdrop} onRetry={() => setRetried(true)} />
+  const [id, mode] = state.split(':')
+  const order = given ?? inOrderById(id) ?? getCurrentInOrder()
+  const page = <InOrderPage key={`${order.id}:${mode ?? ''}`} backdrop={backdrop} order={order} tpslFails={mode === 'tpsl-fails'} />
+  return state === 'error' ? <AfterRetry key={pick}>{page}</AfterRetry> : page
+}
+
+/** Retry on "Couldn't load": the skeleton for a beat, then the page. */
+function AfterRetry({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 1200)
+    return () => clearTimeout(timer)
+  }, [])
+  return ready ? <>{children}</> : <InOrderLoading />
+}
+
+function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order: InOrder; tpslFails: boolean }) {
   const { go, back } = useUsNav()
-  const order = given ?? getCurrentInOrder()
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [tradesOpen, setTradesOpen] = useState(false)
+  const [tpslOpen, setTpslOpen] = useState(false)
+  const [tpsl, setTpsl] = useState<InTpsl | undefined>(order.tpsl)
+  const [toast, setToast] = useState<Toast | null>(null)
   const company = getCompany(order.sym)
-  const status = IN_STATUS_TAG[order.status]
+  const market = company?.market
+  const statusTone = IN_STATUS_TAG[order.status].tone
+  const statusLabel = inStatusLabel(order)
   const sideLabel = order.side === 'buy' ? 'Buy' : 'Sell'
   const open = IN_OPEN_STATUSES.includes(order.status)
   const filledAny = order.filled > 0 && order.avgPrice !== undefined
+  const leg = order.leg?.of
   const steps: StepItem[] = inTimeline(order).map((s, i, all) => ({
     label: s.label,
-    description: s.time,
-    state: s.done && (i < all.length - 1 || order.status === 'executed') ? 'done' : 'current',
+    state: i < all.length - 1 ? (s.done ? 'done' : 'current') : lastStepState(order),
   }))
 
   const act = (fn: () => void) => () => { if (!backdrop) fn() }
@@ -37440,24 +38149,91 @@ export function InOrderDetailsScreen({ backdrop, order: given }: { backdrop?: bo
     setPadMarket('india')
     go(order.side === 'buy' ? BUY_PAD_FOR[order.type] : SELL_PAD_HOLDING)
   })
+  const openTpsl = act(() => setTpslOpen(true))
   const againLabel = order.status === 'rejected' ? 'Retry' : order.status === 'cancelled' || order.status === 'expired' ? 'Place again' : 'Repeat order'
 
-  const dock = open ? (
-    <ButtonGroup aria-label="Order actions" direction="horizontal">
-      <Button variant="secondary" size="lg" onClick={act(() => setCancelOpen(true))}>Cancel order</Button>
-      <Button variant="primary" size="lg" onClick={openPad}>Modify</Button>
-    </ButtonGroup>
-  ) : (
-    <ButtonGroup aria-label="Order actions">
-      <Button variant="primary" size="lg" fullWidth onClick={openPad}>{againLabel}</Button>
-    </ButtonGroup>
+  let dock: ReactNode
+  if (open) {
+    dock = (
+      <ButtonGroup aria-label="Order actions" direction="horizontal">
+        <Button variant="secondary" size="lg" disabled={order.locked?.cancel} onClick={act(() => setCancelOpen(true))}>Cancel order</Button>
+        <Button variant="primary" size="lg" disabled={order.locked?.modify} onClick={openPad}>Modify</Button>
+      </ButtonGroup>
+    )
+  } else if (leg) {
+    // A TP / SL leg: only a failed one has a next step — set it again on the order it belongs to.
+    dock = order.status === 'rejected' ? (
+      <ButtonGroup aria-label="Order actions">
+        <Button variant="primary" size="lg" fullWidth onClick={openTpsl}>{leg === 'sl' ? 'Set stop loss again' : 'Set target again'}</Button>
+      </ButtonGroup>
+    ) : undefined
+  } else {
+    dock = (
+      <ButtonGroup aria-label="Order actions">
+        <Button variant="primary" size="lg" fullWidth onClick={openPad}>{againLabel}</Button>
+      </ButtonGroup>
+    )
+  }
+
+  const footer = (dock || toast) && (
+    <div className={styles.dockWrap}>
+      {toast && (
+        <div className={styles.toast}>
+          <Aerobar type={toast.type} emphasis="primary" floating heading={toast.heading} paragraph={toast.paragraph} duration={3000} onDismiss={() => setToast(null)} />
+        </div>
+      )}
+      {dock}
+    </div>
   )
+
+  if (cancelled) {
+    const left = order.qty - order.filled
+    const price = order.limitPrice ?? order.triggerPrice
+    return (
+      <OrderCancelled
+        order={{
+          side: `${sideLabel} ${order.sym}`,
+          sideLabel,
+          sym: order.sym,
+          line: order.filled > 0
+            ? `${order.filled} ${order.side === 'buy' ? 'bought' : 'sold'} shares stay, the other ${left} are cancelled`
+            : `Your order for ${left} ${left === 1 ? 'share' : 'shares'} is cancelled`,
+          rows: [
+            ['Order type', IN_TYPE_LABEL[order.type]],
+            ['Shares cancelled', `${left}`],
+            [order.limitPrice !== undefined ? 'Limit price' : order.triggerPrice !== undefined ? 'Trigger price' : 'Price', price !== undefined ? inr(price) : 'Market'],
+            ['Order ID', inOrderId(order)],
+          ],
+        }}
+        onDone={() => back(PORTFOLIO_ORDERS)} // prototype: the order isn't really removed from the Open list
+      />
+    )
+  }
+
+  const doneLabel = order.status === 'executed' || order.status === 'partial-executed' ? 'Executed at'
+    : order.status === 'cancelled' ? 'Cancelled at' : order.status === 'rejected' ? (leg ? 'Failed at' : 'Rejected at') : 'Expired on'
+  const product = order.mtf ? `${order.mtf.boosted ? 'Boosted MTF' : 'MTF'} · ${order.mtf.x}x` : order.product
+  const via = order.sip === 'boosted' ? `Boosted SIP${order.mtf ? ` · ${order.mtf.x}x` : ''}` : order.sip === 'regular' ? 'Regular SIP'
+    : order.source === 'strategy' ? 'Strategy' : order.source === 'chart' ? 'Chart' : undefined
+  const validity = order.validity === 'GTT' ? (order.product === 'Intraday' ? 'GTT · till 3:20 PM today' : 'GTT · 1 year') : order.validity
+  const typeLabel = leg ? `${leg.toUpperCase()} order type` : 'Order type'
+  const tpslEditable = !!tpsl && [tpsl.tp, tpsl.sl].some((l) => l?.status === 'pending')
+  // The banner: why it ended (a failed TP/SL leg's too, 30 Nov, the user), or why Cancel / Modify can't be used.
+  const banner = order.reason
+    ? <Aerobar type={REASON_BAR[order.status] ?? 'primary'} floating placement="inline" heading={order.reason} />
+    : order.locked && <Aerobar type="primary" floating placement="inline" heading={order.locked.why} />
 
   return (
     <Phone
-      label={`Order details: ${sideLabel} ${order.sym}, ${status.label}`}
-      header={<Actionbar onBack={act(() => back(PORTFOLIO_ORDERS))} title="Order details" />}
-      footer={dock}
+      label={`Order details: ${sideLabel} ${order.sym}, ${statusLabel}`}
+      header={
+        <Actionbar
+          onBack={act(() => back(PORTFOLIO_ORDERS))}
+          title="Order details"
+          actions={<Button variant="tertiary" size="sm" onClick={act(() => setHelpOpen(true))}>Help</Button>}
+        />
+      }
+      footer={footer || undefined}
       gesture="none"
       topLine
     >
@@ -37472,31 +38248,65 @@ export function InOrderDetailsScreen({ backdrop, order: given }: { backdrop?: bo
           />
           <Section paddingInline="16" paddingBlock="08" gap="12">
             <Stack direction="horizontal" justify="between" align="center" gap="12">
-              <span className={styles.status} data-tone={status.tone}>
+              <span className={styles.status} data-tone={statusTone}>
                 <span className={styles.statusDot} aria-hidden="true" />
-                {status.label}
+                {statusLabel}
               </span>
               <span className={styles.filled}>{order.filled}/{order.qty} shares</span>
             </Stack>
-            {order.reason && <Aerobar type={REASON_BAR[order.status] ?? 'primary'} placement="inline" heading={order.reason} />}
+            {banner}
           </Section>
         </Section>
 
         <hr className={styles.rule} />
 
-        <Section paddingInline="16" paddingBlock="24">
+        <Section paddingInline="16" paddingBlock="24" gap="16">
           <KeyValueList aria-label="Order details">
-            <KeyValueRow label="Order type" value={IN_TYPE_LABEL[order.type]} />
-            <KeyValueRow label="Product" value={order.product} />
+            {open && market && <LastPrice sym={order.sym} price={market.price} changePct={market.changePct} />}
+            <KeyValueRow label={typeLabel} value={IN_TYPE_LABEL[order.type]} />
+            <KeyValueRow label="Product" value={product} />
+            {via && <KeyValueRow label="Placed via" value={via} />}
             {order.triggerPrice !== undefined && <KeyValueRow label="Trigger price" value={inr(order.triggerPrice)} />}
             {order.limitPrice !== undefined && <KeyValueRow label="Limit price" value={inr(order.limitPrice)} />}
             <KeyValueRow label="Avg. price" value={filledAny ? inr(order.avgPrice!) : '–'} />
-            <KeyValueRow label="Validity" value={order.validity === 'GTT' ? 'GTT · 1 year' : order.validity} />
+            <KeyValueRow label="Validity" value={validity} />
             <KeyValueRow label="Placed on" value={order.placedAt} />
+            {order.doneAt && !open && <KeyValueRow label={doneLabel} value={order.doneAt} />}
             <KeyValueRow label="Exchange" value="NSE" />
             <KeyValueRow label="Order ID" value={inOrderId(order)} copy />
+            {AT_EXCHANGE.includes(order.status) && <KeyValueRow label="Exchange order ID" value={exchOrderId(order)} copy />}
           </KeyValueList>
+          {order.fills && order.fills.length > 0 && (
+            <ListCell
+              variant="card"
+              label="Trade history"
+              description={`${order.fills.length} ${order.fills.length === 1 ? 'trade' : 'trades'} on NSE`}
+              iconRight={<Icon icon={msChevronRight} size={20} />}
+              onClick={act(() => setTradesOpen(true))}
+            />
+          )}
         </Section>
+
+        {tpsl && (
+          <>
+            <hr className={styles.rule} />
+            <Section paddingInline="16" paddingBlock="24">
+              <Card>
+              <Stack gap="12">
+              {/* Edit as Tertiary Small (30 Nov, the user). FLAG (L3 gap): SectionHeader's action is only Ghost "view all". */}
+              <Stack direction="horizontal" align="center" gap="12">
+                <SectionHeader className={styles.grow} title="TP/SL" description={inTpslLine(tpsl)} />
+                {tpslEditable && !backdrop && <Button variant="tertiary" size="sm" onClick={openTpsl}>Edit</Button>}
+              </Stack>
+              <KeyValueList aria-label="Target and stop loss">
+                {tpsl.tp && <TpslRows leg={tpsl.tp} name="Target" short="TP" sign="+" />}
+                {tpsl.sl && <TpslRows leg={tpsl.sl} name={tpsl.sl.trailing ? 'Trailing stop loss' : 'Stop loss'} short="SL" sign="−" />}
+              </KeyValueList>
+              </Stack>
+              </Card>
+            </Section>
+          </>
+        )}
 
         <hr className={styles.rule} />
 
@@ -37515,30 +38325,111 @@ export function InOrderDetailsScreen({ backdrop, order: given }: { backdrop?: bo
           onKeep={() => setCancelOpen(false)}
           onCancel={() => {
             setCancelOpen(false)
-            back(PORTFOLIO_ORDERS) // prototype: the order isn't really removed from the Open list
+            if (order.cancelFails) setToast({ type: 'danger', heading: 'Order cancellation failed', paragraph: 'Please try again in a while.' })
+            else setCancelled(true)
           }}
         />
+      )}
+      <InHelpSheet open={helpOpen} order={order} onClose={() => setHelpOpen(false)} />
+      {order.fills && <TradesSheet open={tradesOpen} order={order} onClose={() => setTradesOpen(false)} />}
+      {tpslOpen && (
+        <PadCurrencyProvider value="inr">
+          <TpslSheetB
+            open
+            order={{ symbol: order.sym, ltp: market?.price ?? order.avgPrice ?? order.limitPrice ?? 0, change: market?.changePct ?? 0, qty: order.qty, entry: order.avgPrice ?? order.limitPrice ?? market?.price ?? 0 }}
+            features={TPSL_INDIA}
+            start={toPad(tpsl)}
+            onClose={() => setTpslOpen(false)}
+            onSave={(saved) => {
+              setTpslOpen(false)
+              const had = !!tpsl
+              if (tpslFails) {
+                setToast({ type: 'danger', heading: `Failed to ${had ? 'modify' : 'place'} TP/SL`, paragraph: 'Please try again in a while.' })
+                return
+              }
+              const next = fromPad(saved, tpsl, order.avgPrice ?? order.limitPrice ?? market?.price ?? 0)
+              setTpsl(next)
+              setToast({ type: 'success', heading: !next ? 'TP/SL cancelled' : had ? 'TP/SL modified' : 'TP/SL placed' })
+            }}
+          />
+        </PadCurrencyProvider>
       )}
     </Phone>
   )
 }
 
-/** "Cancel this order?" — the US confirmation sheet, for an Indian order. */
+/** Last price on an open order, live (as the order card). */
+function LastPrice({ sym, price, changePct }: { sym: string; price: number; changePct: number }) {
+  const q = useLiveQuote(`in-${sym}`, price, changePct)
+  return <KeyValueRow label="Last price" value={inr(q.price)} valueEnd={<PriceChange value={q.changePct} size="sm" />} />
+}
+
+const LEG_TAG: Record<Exclude<InTpslLeg['status'], 'pending'>, { label: string; color: TagColor }> = {
+  executed: { label: 'Executed', color: 'success' },
+  cancelled: { label: 'Cancelled', color: 'neutral' },
+  failed: { label: 'Failed', color: 'error' },
+}
+
+/** One TP/SL leg: its trigger (price and %) with its status once it's done, then its order type. */
+function TpslRows({ leg, name, short, sign }: { leg: InTpslLeg; name: string; short: string; sign: string }) {
+  const tag = leg.status === 'pending' ? undefined : LEG_TAG[leg.status]
+  return (
+    <>
+      <KeyValueRow
+        label={name}
+        value={`${inr(leg.price)} (${sign}${leg.pct}%)`}
+        valueEnd={tag && <Tag variant="secondary" color={tag.color} size="sm">{tag.label}</Tag>}
+      />
+      <KeyValueRow label={`${short} order type`} value={leg.type === 'limit' ? 'Limit' : 'Market'} />
+    </>
+  )
+}
+
+/** The order's TP/SL as the pad's sheet holds it (both in %). */
+function toPad(t?: InTpsl): Tpsl {
+  const leg = (l?: InTpslLeg, trailing?: boolean): TpslLeg => ({
+    on: !!l && l.status === 'pending', limit: l?.type === 'limit', unit: 'percent', trigger: l?.pct ?? null,
+    limitAt: l ? l.pct + 0.5 : null, trail: trailing ? 1 : null, trailUnit: 'percent',
+  })
+  return { tp: leg(t?.tp), sl: leg(t?.sl, t?.sl?.trailing) }
+}
+
+/** What the sheet saved, back on the order (legs that are already done stay as they were). */
+function fromPad(saved: Tpsl, was: InTpsl | undefined, entry: number): InTpsl | undefined {
+  const pct = (l: TpslLeg) => (l.unit === 'percent' ? l.trigger ?? 0 : +(((l.trigger ?? 0) / entry) * 100).toFixed(2))
+  const leg = (side: 'tp' | 'sl', l: TpslLeg, old?: InTpslLeg): InTpslLeg | undefined => {
+    if (old && old.status !== 'pending') return old
+    if (!l.on) return undefined
+    const p = pct(l)
+    return { pct: p, price: +(entry * (1 + (side === 'tp' ? p : -p) / 100)).toFixed(2), type: l.limit ? 'limit' : 'market', status: 'pending' }
+  }
+  const tp = leg('tp', saved.tp, was?.tp)
+  const sl = leg('sl', saved.sl, was?.sl)
+  if (!tp && !sl) return undefined
+  return { tp, sl: sl && { ...sl, trailing: saved.sl.on ? saved.sl.trail !== null : was?.sl?.trailing } }
+}
+
+/** "Cancel this order?" — the US confirmation sheet, for an Indian order. "Cancel order" loads while NSE answers. */
 function InCancelSheet({ open, order, onKeep, onCancel }: { open: boolean; order: InOrder; onKeep: () => void; onCancel: () => void }) {
   const layer = useSheetLayer()
+  const [busy, setBusy] = useState(false)
   const price = order.limitPrice ?? order.triggerPrice
   const summary = `${order.side === 'buy' ? 'Buy' : 'Sell'} ${order.qty} ${order.sym}${price !== undefined ? ` at ${inr(price)}` : ' at market price'}`
+  const confirm = () => {
+    setBusy(true)
+    setTimeout(() => { setBusy(false); onCancel() }, 900)
+  }
   return (
     <BottomSheet
       open={open}
-      onClose={onKeep}
+      onClose={busy ? () => {} : onKeep}
       container={layer}
       aria-labelledby="in-cancel-order-title"
       header={<BottomSheetHeader size="sm" heading="Cancel this order?" headingId="in-cancel-order-title" description={summary} />}
       footer={
         <ButtonGroup aria-label="Cancel order" direction="horizontal">
-          <Button variant="secondary" size="lg" onClick={onKeep}>Keep order</Button>
-          <Button variant="primary" size="lg" onClick={onCancel}>Cancel order</Button>
+          <Button variant="secondary" size="lg" disabled={busy} onClick={onKeep}>Keep order</Button>
+          <Button variant="primary" size="lg" loading={busy} onClick={confirm}>Cancel order</Button>
         </ButtonGroup>
       }
     >
@@ -37550,9 +38441,285 @@ function InCancelSheet({ open, order, onKeep, onCancel }: { open: boolean; order
   )
 }
 
+/** Trade history: each trade NSE filled the order in, and the total. */
+function TradesSheet({ open, order, onClose }: { open: boolean; order: InOrder; onClose: () => void }) {
+  const layer = useSheetLayer()
+  const fills = order.fills ?? []
+  const shares = fills.reduce((n, f) => n + f.qty, 0)
+  const total = fills.reduce((n, f) => n + f.qty * f.price, 0)
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="in-trades-title"
+      header={<BottomSheetHeader size="sm" heading="Trade history" headingId="in-trades-title" description={`${order.side === 'buy' ? 'Bought' : 'Sold'} ${shares} ${order.sym} in ${fills.length} ${fills.length === 1 ? 'trade' : 'trades'}`} />}
+    >
+      <KeyValueList
+        aria-label="Trades"
+        total={{ label: 'Total', value: inr(total), caption: `${shares} shares` }}
+      >
+        {fills.map((f, i) => (
+          <KeyValueRow key={i} label={`${f.qty} × ${inr(f.price)}`} value={inr(f.qty * f.price)} />
+        ))}
+      </KeyValueList>
+    </BottomSheet>
+  )
+}
+
+/** Help: about Indian orders, and Contact support (email) for this order. */
+function InHelpSheet({ open, order, onClose }: { open: boolean; order: InOrder; onClose: () => void }) {
+  const layer = useSheetLayer()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="in-help-title"
+      header={<BottomSheetHeader size="sm" heading="Help with this order" headingId="in-help-title" />}
+      footer={
+        <ButtonGroup aria-label="Help">
+          <Button variant="secondary" size="lg" fullWidth onClick={() => emailSupport(`Order ${inOrderId(order)}`)}>Contact support</Button>
+        </ButtonGroup>
+      }
+    >
+      <Stack gap="12" className={styles.sheetText}>
+        <p>Open orders can be cancelled or modified until they fill. Day orders still open at 3:30 PM are cancelled by NSE.</p>
+        <p>Intraday orders are squared off from 3:20 PM. AMO orders go to NSE when the market opens at 9:15 AM.</p>
+        <p>A TP/SL places its target and stop loss once your order executes. When one fills, the other is cancelled.</p>
+      </Stack>
+    </BottomSheet>
+  )
+}
+
+function InOrderFrame({ backdrop, children }: { backdrop?: boolean; children: ReactNode }) {
+  const { back } = useUsNav()
+  return (
+    <Phone
+      label="Order details"
+      header={<Actionbar onBack={() => { if (!backdrop) back(PORTFOLIO_ORDERS) }} title="Order details" />}
+      gesture="none"
+      topLine
+    >
+      {children}
+    </Phone>
+  )
+}
+
+/** Loading: the page's shape in L3 Skeleton. */
+function InOrderLoading({ backdrop }: { backdrop?: boolean }) {
+  return (
+    <InOrderFrame backdrop={backdrop}>
+      <div role="status" aria-label="Loading the order">
+        <Section paddingBlock="08">
+          <SkeletonListRow />
+        </Section>
+        <Section paddingInline="16" paddingBlock="24" gap="24">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Stack key={i} direction="horizontal" justify="between" gap="16">
+              <Skeleton width="var(--l3-size-96)" />
+              <Skeleton width="var(--l3-size-80)" />
+            </Stack>
+          ))}
+        </Section>
+      </div>
+    </InOrderFrame>
+  )
+}
+
+/** Couldn't load the order: L3 Empty state + Retry. */
+function InOrderError({ backdrop, onRetry }: { backdrop?: boolean; onRetry: () => void }) {
+  return (
+    <InOrderFrame backdrop={backdrop}>
+      <Section paddingInline="16" paddingBlock="24" className={styles.centred} data-page-end>
+        <EmptyState
+          title="Couldn’t load this order"
+          description="Check your internet connection and try again."
+          action={<Button variant="secondary" size="sm" onClick={() => { if (!backdrop) onRetry() }}>Retry</Button>}
+        />
+      </Section>
+    </InOrderFrame>
+  )
+}
+
 /** The screen for one sample order (the preview's per-status entries). */
 export function InOrderDetailsFor({ id, backdrop }: { id: string; backdrop?: boolean }) {
   return <InOrderDetailsScreen backdrop={backdrop} order={inOrderById(id)} />
+}
+```
+
+### `src/flows/us-stocks/screens/orders/OrderCancelled.tsx`
+
+```tsx
+// "Cancelling order" → "Order cancelled" (30 Nov, the user's call: "add a state where we show order cancelled, similar
+// to the placing order from the order pad"). What Order Details (US and Indian) shows once Cancel order is confirmed in
+// the "Cancel this order?" sheet. It is the order pad's processing → result (OrderResultV2.tsx) with cancel content:
+//  · Cancelling: no top bar, no back; the same loader (flow option "Processing animation") over "Buy RELIANCE",
+//    "Cancelling order" and one line. The glass ring turns into the tick in place and the lines become the result's.
+//  · Cancelled: back arrow and Done both go to Portfolio → Orders; the badge, the side line, "Order cancelled", the
+//    hairline and one line; the sheet with the order's rows; Done in the dock.
+// Same page as Order Details (the screen swaps its content, nothing slides), like the pad's processing → result.
+// FLAG (L3 gap): as OrderResultV2 — the badge, the glow and the entrance are local (Minted's timings).
+// FLAG: copy not in copy.json yet (hard-coded, as the rest of the US Stocks flow).
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Actionbar } from '@l3/components/Actionbar'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { Section } from '@l3/components/Section'
+import { Stack } from '@l3/components/Stack'
+import { Phone } from '../../components/Phone'
+import { OrderLoader, ResultBadge, type LoaderPhase } from '../trade/OrderLoader'
+import { useProcessingAnimation } from '../trade/version'
+import styles from '../trade/OrderResultV2.module.css'
+
+export interface CancelledOrder {
+  /** "Buy RELIANCE" — the line above the heading. */
+  side: string
+  /** "Buy" or "Sell", for the loader. */
+  sideLabel: 'Buy' | 'Sell'
+  sym: string
+  /** The line under the heading on the result. */
+  line: string
+  /** The sheet's rows: [label, value]. */
+  rows: [string, ReactNode][]
+}
+
+// Shorter than placing an order (a cancel is quick): ring settles, the tick takes its place, the result takes over.
+const GLASS = { settle: 2400, done: 2650, hand: 3450 }
+const OTHER = { step: 900, done: 2050, hand: 2600 }
+const STEPS = ['Cancelling your order', 'Confirming with the exchange', 'Almost done']
+
+function useTimeline(steps: [number, () => void][]) {
+  const ref = useRef(steps)
+  ref.current = steps
+  useEffect(() => {
+    const timers = ref.current.map(([ms], i) => setTimeout(() => ref.current[i][1](), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [])
+}
+
+/** Cancelling, then Order cancelled. `onDone` leaves for Portfolio → Orders. */
+export function OrderCancelled({ order, onDone }: { order: CancelledOrder; onDone: () => void }) {
+  const [stage, setStage] = useState<'cancelling' | 'cancelled'>('cancelling')
+  const [fromLoader, setFromLoader] = useState(false)
+  if (stage === 'cancelling') return <Cancelling order={order} onDone={(glass) => { setFromLoader(glass); setStage('cancelled') }} />
+  return <Cancelled order={order} fromLoader={fromLoader} onDone={onDone} />
+}
+
+function Cancelling({ order, onDone }: { order: CancelledOrder; onDone: (glass: boolean) => void }) {
+  const variant = useProcessingAnimation()
+  const glass = variant === 'glass'
+  const [phase, setPhase] = useState<LoaderPhase>('run')
+  const [step, setStep] = useState(0)
+
+  useTimeline(glass ? [
+    [GLASS.settle, () => setPhase('settle')],
+    [GLASS.done, () => setPhase('done')],
+    [GLASS.hand, () => onDone(true)],
+  ] : [
+    [OTHER.step, () => setStep(1)],
+    [OTHER.step * 2, () => setStep(2)],
+    [OTHER.done, () => { if (variant === 'radar') setPhase('done') }],
+    [OTHER.hand, () => onDone(false)],
+  ])
+
+  const done = phase === 'done'
+  return (
+    <Phone label={`Cancelling order: ${order.side}`} edgeToEdge gesture="none">
+      <div className={styles.page}>
+        <Stack className={styles.centre} align="center" justify="center" role="status">
+          <Stack align="center" gap="16">
+            <OrderLoader variant={variant} phase={phase} outcome="success" symbol={order.sym} side={order.sideLabel} amount="" />
+            {glass ? (
+              <Stack align="center" gap="08" className={styles.lines}>
+                <p className={styles.side}>{order.side}</p>
+                <h1 className={[styles.heading, done && styles.swap].filter(Boolean).join(' ')} key={done ? 'r' : 'p'}>
+                  {done ? 'Order cancelled' : 'Cancelling order'}
+                </h1>
+                <span className={[styles.rule, done && styles.swap].filter(Boolean).join(' ')} data-hidden={!done || undefined} aria-hidden="true" key={done ? 'rr' : 'pr'} />
+                <p className={[styles.line, done && styles.swap].filter(Boolean).join(' ')} key={done ? 'rl' : 'pl'}>
+                  {done ? order.line : 'It will take a few seconds'}
+                </p>
+              </Stack>
+            ) : (
+              <Stack align="center" gap="08" className={styles.lines}>
+                <h1 className={styles.heading}>Cancelling your order</h1>
+                <p className={styles.side}>{order.side}</p>
+                <p className={[styles.step, styles.swap].join(' ')} key={step}>{STEPS[step]}</p>
+              </Stack>
+            )}
+          </Stack>
+        </Stack>
+      </div>
+    </Phone>
+  )
+}
+
+function Cancelled({ order, fromLoader, onDone }: { order: CancelledOrder; fromLoader: boolean; onDone: () => void }) {
+  // Entrance as on the pad's result: from the glass ring the summary is already showing and rises to its place.
+  const enter = fromLoader ? 'loader' : 'fresh'
+  const [entering, setEntering] = useState(true)
+  const [rise, setRise] = useState<number | null>(null)
+  const measure = useCallback((summary: HTMLDivElement | null) => {
+    const page = summary?.parentElement
+    const screen = page?.closest('[data-part="page"]')
+    if (!summary || !page || !screen) return
+    const target = (page.getBoundingClientRect().top + screen.getBoundingClientRect().bottom) / 2
+    const box = summary.getBoundingClientRect()
+    setRise(Math.max(0, Math.round(target - (box.top + box.height / 2))))
+  }, [])
+  useEffect(() => {
+    const timer = setTimeout(() => setEntering(false), enter === 'loader' ? 1400 : 2900)
+    return () => clearTimeout(timer)
+  }, [enter])
+
+  const footer = (
+    <div className={styles.dock}>
+      <ButtonGroup aria-label="Order cancelled">
+        <Button variant="primary" size="lg" fullWidth onClick={onDone}>Done</Button>
+      </ButtonGroup>
+    </div>
+  )
+
+  return (
+    <Phone
+      label={`Order cancelled: ${order.side}`}
+      header={<Actionbar className={styles.clearBar} onBack={onDone} />}
+      edgeToEdge
+      footer={footer}
+      gesture="none"
+    >
+      <div
+        className={styles.page}
+        data-status="success"
+        data-enter={entering && rise !== null ? enter : undefined}
+        style={{ '--rise': `${rise ?? 0}px` } as CSSProperties}
+      >
+        <div ref={measure} className={styles.summary}>
+          <Stack align="center" gap="16">
+            <ResultBadge outcome="success" className={styles.badge} />
+            <Stack align="center" gap="08" className={styles.lines}>
+              <p className={[styles.side, styles.in].join(' ')} style={{ '--i': 0 } as CSSProperties}>{order.side}</p>
+              <h1 className={[styles.heading, styles.in].join(' ')} style={{ '--i': 1 } as CSSProperties}>Order cancelled</h1>
+              <span className={[styles.rule, styles.in].join(' ')} style={{ '--i': 2 } as CSSProperties} aria-hidden="true" />
+              <p className={[styles.line, styles.in].join(' ')} style={{ '--i': 3 } as CSSProperties}>{order.line}</p>
+            </Stack>
+          </Stack>
+        </div>
+        <span className={styles.glowAnchor} aria-hidden="true">
+          <span className={styles.glow} data-status="success" />
+        </span>
+        <Section className={styles.sheet} padding="16" gap="16">
+          <KeyValueList variant="card" size="md" aria-label="Cancelled order">
+            {order.rows.map(([label, value]) => (
+              <KeyValueRow key={label} label={label} value={value} />
+            ))}
+          </KeyValueList>
+        </Section>
+      </div>
+    </Phone>
+  )
 }
 ```
 
@@ -37563,7 +38730,7 @@ export function InOrderDetailsFor({ id, backdrop }: { id: string; backdrop?: boo
 
 /* "Limit · Day" — Figma Label/12, secondary. */
 .meta {
-  font: var(--l3-text-label-12);
+  font: var(--l3-text-description-12);
   color: var(--l3-content-secondary);
 }
 
@@ -37587,6 +38754,117 @@ export function InOrderDetailsFor({ id, backdrop }: { id: string; backdrop?: boo
   font: var(--l3-text-label-12);
   color: var(--l3-content-secondary);
 }
+
+/* Indian order cards (26 Nov, user): tappable but without the clickable card's soft shadow — the 1px border/light stays.
+   L3 gap: a clickable Card has no prop to drop its elevation. */
+.noShadow[data-interactive][data-variant] {
+  box-shadow: inset 0 0 0 1px var(--l3-border-light);
+}
+
+/* Orders grouped by day (OrderDateGroups): the groups end 16 above what's below, as the flat list did; a day's cards
+   sit 8 under its row. */
+.dayGroups {
+  padding-bottom: var(--l3-spacing-16);
+}
+
+.dayList {
+  list-style: none;
+  margin: 0;
+  padding: var(--l3-spacing-08) 0 var(--l3-spacing-16);
+}
+
+/* Each day is a plain row in the page margin, so it drops the plain row's own 16 inset (L3 rule for plain rows inside a
+   margin): the date lines up with the cards' edge. A hairline above and below it (30 Nov, the user: separators, not a
+   card per day); two closed days share one line (the next group tucks 1 under). */
+.dayRow.dayRow[data-variant='plain'][data-size] {
+  padding-inline: 0;
+  padding-block: var(--l3-spacing-12);
+  border-radius: 0;
+  box-shadow:
+    inset 0 1px 0 var(--l3-border-light),
+    inset 0 -1px 0 var(--l3-border-light); /* 1px hairlines */
+}
+/* Open, only the line above: its cards follow straight under it (30 Nov, the user). */
+.dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
+}
+.dayGroup + .dayGroup {
+  margin-top: -1px; /* 1px: the shared hairline */
+}
+
+/* Opening and closing a day (26 Nov, user): the row's border fades and its padding eases to the plain row's, the
+   chevron turns, and the cards' block grows from 0 to its height (grid row 0fr → 1fr) as they fade in. */
+.dayRow.dayRow {
+  transition:
+    padding var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    box-shadow var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    border-radius var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayChevron {
+  transition: rotate var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayGroup[data-open] .dayChevron {
+  rotate: 180deg;
+}
+
+.dayBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--l3-motion-duration-long) var(--l3-motion-easing-standard),
+    opacity var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayBody[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.dayBodyInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* B · one card per day (30 Nov, the user): the day is a bordered card (1px border/light, radius 12, as the closed card
+   cell was) that grows open with its orders inside it — edge to edge, no corners or edge of their own, a hairline
+   above each. */
+.dayGroups[data-look='card'] .dayGroup {
+  overflow: hidden;
+  border-radius: var(--l3-radius-12);
+  box-shadow: inset 0 0 0 1px var(--l3-border-light); /* 1px edge */
+}
+.dayGroups[data-look='card'] .dayGroup + .dayGroup {
+  margin-top: 0;
+}
+.dayGroups[data-look='card'] .dayRow.dayRow[data-variant='plain'][data-size],
+.dayGroups[data-look='card'] .dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
+  padding-inline: var(--l3-spacing-16);
+  box-shadow: none;
+}
+.dayGroups[data-look='card'] .dayList {
+  gap: 0;
+  padding: 0;
+}
+.dayGroups[data-look='card'] .dayList > li {
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
+}
+.dayGroups[data-look='card'] .dayList > li > [data-interactive][data-variant] {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: var(--l3-spacing-16); /* 30 Nov, the user: 16 inside, the date row lines up */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dayRow.dayRow,
+  .dayChevron,
+  .dayBody {
+    transition: none;
+  }
+}
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderCard.tsx`
@@ -37596,12 +38874,10 @@ export function InOrderDetailsFor({ id, backdrop }: { id: string; backdrop?: boo
 // Layout from "Positions & orders" (nLs24dTJdPz9A5pu3AWMbe, 6754:65685): type · validity + status and side tags; the
 // symbol and quantity; the live price (LTP — the same live quote as the positions, PositionParts' useLiveLtp) and the
 // order's own price. OrdersTab wraps each card in an <li> (a clickable Card renders a <button>).
-import { Avatar } from '@l3/components/Avatar'
 import { Card } from '@l3/components/Card'
 import { Stack } from '@l3/components/Stack'
 import { Tag, type TagColor } from '@l3/components/Tag'
 import { Usd } from '../../../../shared/money'
-import { HoldingLogo, etfLogoUrl } from '../etf/parts'
 import { STATUS_TAG, TYPE_LABEL, isOpen, type UsOrder } from './data'
 import { useLiveLtp } from './PositionParts'
 import styles from './OrderCard.module.css'
@@ -37630,11 +38906,6 @@ function orderPrice(order: UsOrder): { label: string; value?: number } {
   return { label: 'Mkt' }
 }
 
-function OrderLogo({ order }: { order: UsOrder }) {
-  if (order.kind === 'etf') return <Avatar src={etfLogoUrl(order.sym)} initials={order.sym.slice(0, 1)} size={24} />
-  return <HoldingLogo sym={order.sym} size={24} />
-}
-
 export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => void }) {
   const ltp = useLiveLtp(order)
   const status = STATUS_TAG[order.status]
@@ -37650,15 +38921,13 @@ export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => voi
         <Stack direction="horizontal" align="center" justify="between" gap="08">
           <span className={styles.meta}>{TYPE_LABEL[order.type]} · {order.validity}</span>
           <Stack direction="horizontal" align="center" gap="04">
-            <Tag variant="secondary" size="sm" color={TONE_COLOR[status.tone]}>{status.label}</Tag>
-            <Tag variant="secondary" size="sm" color={order.side === 'buy' ? 'profit' : 'loss'}>{side}</Tag>
+            <Tag variant="tertiary" size="sm" color={TONE_COLOR[status.tone]}>{status.label}</Tag>
+            <Tag variant="tertiary" size="sm" color={order.side === 'buy' ? 'profit' : 'loss'}>{side}</Tag>
           </Stack>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
-          <Stack direction="horizontal" align="center" gap="08" className={styles.name}>
-            <OrderLogo order={order} />
-            <span className={styles.sym}>{order.sym}</span>
-          </Stack>
+          {/* No logo (30 Nov, the user): the symbol alone. */}
+          <span className={[styles.name, styles.sym].join(' ')}>{order.sym}</span>
           <span className={styles.figure}>
             <span className={styles.label}>Qty </span>
             {quantity(order)}
@@ -37682,6 +38951,91 @@ export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => voi
         </Stack>
       </Stack>
     </Card>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/orders/OrderDateGroups.tsx`
+
+```tsx
+// Portfolio → Orders: the cards grouped by the day they were placed (26 Nov, the user: "segregation of all the orders by
+// date", as the current app's Orders page). Each day is an L3 List cell ("24 Nov 2026" + a chevron) that opens or closes
+// its cards; the newest day starts open, the rest closed. A calendar icon leads the date (30 Nov, the user). Every day is a plain row between hairlines (30 Nov, the user: a separator above and below each date, not a card). Used by both the Indian and the US lists (Open and History).
+// FLAG (L3 gap): L3 has no accordion / disclosure row — a tappable ListCell renders a button with aria-pressed and takes
+// no aria-label / aria-expanded, so a screen reader hears the date but not whether it's open.
+import { useState, type ReactNode } from 'react'
+import { Icon } from '@l3/components/Icon'
+import { ListCell } from '@l3/components/ListCell'
+import { Stack } from '@l3/components/Stack'
+import { msCalendarToday, msKeyboardArrowDown } from '@l3/icons/material'
+import { useFlowOption } from '../../../../shared/prototype'
+import styles from './OrderCard.module.css'
+
+/** The sample orders carry no year unless it isn't this one ("24 Nov, 10:42 AM" / "24 Nov 2025, 10:10 AM"). */
+const SAMPLE_YEAR = 2026
+
+/** "24 Nov, 10:42 AM" → "24 Nov 2026"; "24 Nov 2025, 10:10 AM" → "24 Nov 2025". */
+export function orderDay(placedAt: string): string {
+  const day = placedAt.split(',')[0].trim()
+  return /\d{4}$/.test(day) ? day : `${day} ${SAMPLE_YEAR}`
+}
+
+export function OrderDateGroups<T extends { id: string; placedAt: string }>({
+  orders,
+  label,
+  renderCard,
+}: {
+  /** Newest first (the lists already are); groups keep that order. */
+  orders: T[]
+  /** The list's accessible name ("Indian order history"). */
+  label: string
+  renderCard: (order: T) => ReactNode
+}) {
+  const groups: { day: string; orders: T[] }[] = []
+  for (const order of orders) {
+    const day = orderDay(order.placedAt)
+    const group = groups.find((g) => g.day === day)
+    if (group) group.orders.push(order)
+    else groups.push({ day, orders: [order] })
+  }
+  // Setting "Orders by day": A · rows between hairlines; B · one card per day, its orders inside it (30 Nov, the user).
+  const look = useFlowOption('us-stocks', 'orderDays', 'a') === 'b' ? 'card' : 'rows'
+  const [open, setOpen] = useState<Set<string>>(() => new Set(groups.slice(0, 1).map((g) => g.day)))
+  const toggle = (day: string) => {
+    const next = new Set(open)
+    if (next.has(day)) next.delete(day)
+    else next.add(day)
+    setOpen(next)
+  }
+
+  return (
+    <Stack gap={look === 'card' ? '12' : '00'} className={styles.dayGroups} data-look={look} aria-label={label}>
+      {groups.map((group) => {
+        const isOpen = open.has(group.day)
+        return (
+          <section key={group.day} aria-label={group.day} className={styles.dayGroup} data-open={isOpen || undefined}>
+            {/* A plain row with a hairline above and below, open or closed (30 Nov, the user: was a card when closed). */}
+            <ListCell
+              size="sm"
+              className={styles.dayRow}
+              label={group.day}
+              iconLeft={<Icon icon={msCalendarToday} />}
+              iconRight={<Icon icon={msKeyboardArrowDown} className={styles.dayChevron} />}
+              onClick={() => toggle(group.day)}
+            />
+            {/* Always there, so it can open and close: its height eases between 0 and its cards' (a 0fr → 1fr grid
+                row), the cards fade in; closed, it's inert (26 Nov, user: "should feel like expanding"). */}
+            <div className={styles.dayBody} data-open={isOpen || undefined} inert={!isOpen}>
+              <div className={styles.dayBodyInner}>
+                <Stack as="ul" gap="16" className={styles.dayList}>
+                  {group.orders.map((order) => <li key={order.id}>{renderCard(order)}</li>)}
+                </Stack>
+              </div>
+            </div>
+          </section>
+        )
+      })}
+    </Stack>
   )
 }
 ```
@@ -37754,12 +39108,39 @@ export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => voi
   box-shadow: 0 0 0 var(--l3-spacing-04) var(--order-now-halo);
 }
 
+/* Cancelled / expired: the last step's cross on a grey disc, not L3's red (it isn't an error).
+   FLAG (L3 gap): Steps has no neutral "failed" (ended) state. */
+.timeline[data-tone='neutral'] :global(li[data-state='failed']) > span:first-child > span {
+  background: var(--l3-content-secondary);
+}
+
 /* Help sheet ("About US orders"): Description/14, secondary. */
 .sheetText p {
   margin: 0;
   font: var(--l3-text-description-14);
   color: var(--l3-content-secondary);
 }
+
+/* The dock, with room for a toast (L3 floating Aerobar) floating 12 above it: "Order cancellation failed",
+   "TP/SL modified". FLAG (L3 gap): L3 has no toast host; this places the Aerobar over the page's foot. */
+.dockWrap {
+  position: relative;
+}
+.toast {
+  position: absolute;
+  inset-inline: var(--l3-spacing-16);
+  bottom: calc(100% + var(--l3-spacing-12));
+  z-index: 1;
+}
+
+/* Couldn't load: the L3 Empty state centred in the page under the top bar (30 Nov, the user: "center align"). */
+.centred {
+  min-height: 100%;
+  justify-content: center;
+}
+
+/* TP/SL header: the title takes the row, Edit hugs the end. */
+.grow{flex:1;min-width:0}
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderDetailsScreen.tsx`
@@ -37774,7 +39155,8 @@ export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => voi
 // reason) → the facts (L3 KeyValueList) → "Order status" (L3 Steps) → the dock (L3 ButtonGroup), by status:
 //   open / queued / partly filled → Cancel order + Modify · executed / partly executed → Repeat order ·
 //   failed → Retry · cancelled / expired → Place again.
-// Cancel order opens CancelOrderSheet; confirming goes back to Portfolio → Orders (USD side, 9001:31), as Back does.
+// Cancel order opens CancelOrderSheet; confirming shows Cancelling → Order cancelled (OrderCancelled.tsx, the order pad's
+// processing → result), whose Done goes back to Portfolio → Orders (USD side, 9001:31), as Back does.
 //
 // Differences from Figma:
 // - No Target Profit / Trailing Stop Loss rows: US orders don't have them. Rows the US order has instead: Trigger price
@@ -37819,6 +39201,7 @@ import { setCurrentEtf } from '../etf/currentEtf'
 import { ETF_PAGE } from '../etf/data'
 import { etfLogoUrl, HoldingLogo } from '../etf/parts'
 import { CancelOrderSheet } from './CancelOrderSheet'
+import { OrderCancelled } from './OrderCancelled'
 import { assetFor, getCurrentOrder, historyOrders, isOpen, openOrders, STATUS_TAG, TYPE_LABEL, type OrderStatus, type UsOrder } from './data'
 import styles from './OrderDetails.module.css'
 import { setPadMarket } from '../../../../shared/padMarket'
@@ -37867,6 +39250,7 @@ export function OrderDetailsScreen({ backdrop, order: given }: { backdrop?: bool
   const order = given ?? getCurrentOrder()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
   const asset = assetFor(order)
   const status = STATUS_TAG[order.status]
   const sideLabel = order.side === 'buy' ? 'Buy' : 'Sell'
@@ -37909,6 +39293,31 @@ export function OrderDetailsScreen({ backdrop, order: given }: { backdrop?: bool
     </ButtonGroup>
   )
 
+  if (cancelled) {
+    const left = order.qty - order.filled
+    return (
+      <OrderCancelled
+        order={{
+          side: `${sideLabel} ${order.sym}`,
+          sideLabel,
+          sym: order.sym,
+          line: order.filled > 0
+            ? `${shares(order.filled)} ${order.side === 'buy' ? 'bought' : 'sold'} shares stay, the other ${shares(left)} are cancelled`
+            : `Your order for ${shares(left)} ${left === 1 ? 'share' : 'shares'} is cancelled`,
+          rows: [
+            ['Order type', TYPE_LABEL[order.type]],
+            ['Shares cancelled', shares(left)],
+            order.limitPrice !== undefined ? ['Limit price', <Usd value={order.limitPrice} />]
+              : order.type === 'sl' && order.triggerPrice !== undefined ? ['Trigger price', <Usd value={order.triggerPrice} />]
+              : ['Price', 'Market'],
+            ['Order ID', order.orderId],
+          ],
+        }}
+        onDone={() => back(PORTFOLIO_US_ORDERS)} // prototype: the order isn't really removed from the Open list
+      />
+    )
+  }
+
   return (
     <Phone
       label={`Order details: ${sideLabel} ${order.sym}, ${status.label}`}
@@ -37943,7 +39352,7 @@ export function OrderDetailsScreen({ backdrop, order: given }: { backdrop?: bool
               </span>
               <span className={styles.filled}>{shares(order.filled)}/{shares(order.qty)} shares</span>
             </Stack>
-            {order.reason && <Aerobar type={REASON_BAR[order.status] ?? 'primary'} placement="inline" heading={order.reason} />}
+            {order.reason && <Aerobar type={REASON_BAR[order.status] ?? 'primary'} floating placement="inline" heading={order.reason} />}
           </Section>
         </Section>
 
@@ -37982,7 +39391,7 @@ export function OrderDetailsScreen({ backdrop, order: given }: { backdrop?: bool
           onKeep={() => setCancelOpen(false)}
           onCancel={() => {
             setCancelOpen(false)
-            back(PORTFOLIO_US_ORDERS) // prototype: the order isn't really removed from the Open list
+            setCancelled(true)
           }}
         />
       )}
@@ -38031,127 +39440,424 @@ export function OrderDetailsFor({ id, backdrop }: { id: string; backdrop?: boole
 
 ```css
 /* Order filter / picker sheets. Plain ListCell rows bring their own 16 side padding, so their list runs to the sheet's
-   edges (the sheet content already has 16): label text lines up with the group titles. */
+   edges (the sheet content already has 16): label text lines up with the group titles. (OrderKindSheet.) */
 .rows {
   margin-inline: calc(-1 * var(--l3-spacing-16));
+}
+
+/* ---- Filters (26 Nov): the F&O chart tools sheet's layout (fno/sheets/ChartToolsSheet.module.css) ---- */
+
+/* The sheet brings its own layout: no content padding, edge to edge. */
+.sheet.sheet [data-sheet-content] {
+  padding: 0;
+}
+
+/* A 96 side-nav column with a hairline on its right; the panel beside it scrolls. The nav sets the height. */
+.body {
+  display: grid;
+  grid-template-columns: var(--l3-size-96) minmax(0, 1fr);
+  /* 4½ side-nav tiles tall (26 Nov, user): the half tile says more groups scroll below. 16 above + 4 × (80 tile + 10
+     gap) + half a tile = 416. Was as tall as all the tiles. */
+  height: calc(var(--l3-spacing-16) + 4 * (var(--l3-size-80) + var(--l3-spacing-10)) + var(--l3-size-40));
+  max-height: 100%;
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* the line under the sheet's header (1px: Figma stroke weight) */
+}
+
+/* Selected tile: L3's neutral grey plus a black edge (user, 26 Nov). L3 gap: SideNav's selected tile has no outline. */
+.nav.nav [aria-selected='true'] {
+  box-shadow: inset 0 0 0 1px var(--l3-border-dark); /* 1px: Figma stroke weight has no variable */
+}
+
+/* Tile labels at Label/12 (user, 26 Nov: 12px; L3's is Label/14) so "Order type" fits the 80 tile. L3 gap: SideNav has
+   no label size. */
+.nav.nav [role='tab'] > span:last-child {
+  font: var(--l3-text-label-12);
+}
+
+.nav {
+  padding: var(--l3-spacing-16) var(--l3-spacing-08);
+  overflow-y: auto;
+  box-shadow: inset -1px 0 0 var(--l3-border-light); /* 1px: Figma stroke weight has no variable */
+}
+
+.panel {
+  height: 0; /* adds nothing to the row's height (the nav sets it), then fills it */
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+  padding: var(--l3-spacing-16) var(--l3-spacing-16) var(--l3-spacing-24);
+}
+
+.hint {
+  margin: 0;
+  font: var(--l3-text-description-14);
+  color: var(--l3-content-secondary);
+}
+
+/* A date field: the L3 field on top, the native date input behind it (only its OS picker is used). */
+.dateField {
+  position: relative;
+}
+
+.dateField :is(input[readonly]) {
+  cursor: pointer;
+}
+
+.native {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 1px; /* invisible; it's there for its picker, which anchors to it */
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Option cards (user, 26 Nov): the checkbox's own touch area already pads the right, so the card's right padding is
+   12, not 16; a selected card is grey with a black edge, as the selected side-nav tile. L3 gap: ListCell's selected
+   card has no fill. */
+.panel.panel [data-variant='card'][data-interactive] {
+  padding-inline-end: var(--l3-spacing-12);
+}
+
+.panel.panel [data-variant='card'][data-interactive][data-flat][data-selected] {
+  background-color: var(--l3-surface-secondary);
+  box-shadow: inset 0 0 0 1px var(--l3-border-dark); /* 1px: Figma stroke weight has no variable */
 }
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderFilterSheet.tsx`
 
 ```tsx
-// Portfolio → Orders (US) → Filters: an L3 Bottom sheet of checkbox rows in groups — Side, Order type, and on History
-// Status — with Clear / Apply. Several can be picked in a group (multi-select → checkbox rows, DESIGN_SYSTEM 7.1b);
-// nothing picked in a group means "any". Changes apply on Apply; tapping away keeps the filters as they were.
-// The Indian side passes its own `groups` (Side, Order type, Product, Status; 24 Nov) and its own empty filters.
-import { useState } from 'react'
+// Portfolio → Orders → Filters (26 Nov redesign, the user: "the filters of the orders page, redesigned with the
+// Scalper's bottom sheet layout"). The live app's sheet — filter groups on the left, the chosen group on the right,
+// Cancel / Apply below — rebuilt as the F&O chart tools sheet: an L3 SideNav (96 wide, discover selection) beside a
+// panel with a sticky header ("Filters" · Clear all), in an L3 BottomSheet with a ButtonGroup dock.
+// Groups (the live app's, plus Order type the prototype already had):
+// - Segment (Indian only): Cash · F&O · Commodity — checkbox cards, several at once;
+// - Company: search (3 letters or more), one company at a time;
+// - Date: From / To, picked on an L3 range calendar (no future days);
+// - Buy/Sell · Order type · Status (History only) — checkbox cards.
+// Nothing picked in a group means "any". A group with picks shows how many on its tile (the tile's corner flag).
+// Changes apply on Apply; Cancel or tapping away keeps the filters as they were.
+// FLAG (L3 gap): SideNav has no count badge on a tile — the count rides in its corner flag, made for "NEW".
+import { useRef, useState } from 'react'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
 import { Checkbox } from '@l3/components/Checkbox'
+import { Icon } from '@l3/components/Icon'
 import { ListCell } from '@l3/components/ListCell'
-import { SectionHeader } from '@l3/components/SectionHeader'
+import { SideNav } from '@l3/components/SideNav'
 import { Stack } from '@l3/components/Stack'
+import { TextField } from '@l3/components/TextField'
+import { msCalendarMonth, msCategory, msClose, msDomain, msSearch, msSwapVert, msTaskAlt, msTune } from '@l3/icons/material'
 import { useSheetLayer } from '../../components/Phone'
+import { catalogue } from '../../data'
+import { t } from '../entry/copy'
+import { orderDay } from './OrderDateGroups'
 import styles from './OrderFilterSheet.module.css'
-import { STATUS_TAG, TYPE_LABEL, type OrderSide, type OrderStatus, type OrderType, type UsOrder } from './data'
+import { STATUS_TAG, TYPE_LABEL, type OrderStatus, type OrderType } from './data'
+import { IN_STATUS_TAG, IN_TYPE_LABEL, type InOrderStatus, type InOrderType } from './indianOrders'
+import { companies as inCompanies } from '../../../../shared/data/companies'
 
-export type OrderFilters = { side: OrderSide[]; type: OrderType[]; status: OrderStatus[] }
-export const NO_FILTERS: OrderFilters = { side: [], type: [], status: [] }
+/** Every filter is a list of picked values: a checkbox group its options, `company` one symbol, `date` [from, to?] (ISO days). */
+export type Filters = Record<string, string[]>
 
-/** History's statuses (Open orders are all "working", so the Open list has no Status group). */
-const HISTORY_STATUSES: OrderStatus[] = ['executed', 'partial-executed', 'failed', 'cancelled', 'expired']
+type Option = { value: string; label: string; description?: string }
+export type FilterGroup =
+  | { kind: 'check'; key: string; title: string; options: Option[] }
+  | { kind: 'company'; key: 'company'; title: string; companies: Option[] }
+  | { kind: 'date'; key: 'date'; title: string }
 
-/** How many filters are on for a list (Status counts on History only) — the badge on Filters. */
-export function filterCount(filters: OrderFilters, list: 'open' | 'history') {
-  return filters.side.length + filters.type.length + (list === 'history' ? filters.status.length : 0)
+const ICON: Record<string, typeof msTune> = { segment: msCategory, company: msDomain, date: msCalendarMonth, side: msSwapVert, type: msTune, status: msTaskAlt }
+
+export const emptyFilters = (groups: FilterGroup[]): Filters => Object.fromEntries(groups.map((g) => [g.key, []]))
+
+/** The badge on Filters: each checkbox picked, plus one for a company and one for a date range. */
+export function filterCount(filters: Filters, groups: FilterGroup[]) {
+  return groups.reduce((n, g) => {
+    const picks = filters[g.key] ?? []
+    return n + (g.kind === 'check' ? picks.length : picks.length ? 1 : 0)
+  }, 0)
 }
 
-/** The orders that pass the filters (an empty group lets everything through). */
-export function applyFilters(orders: UsOrder[], filters: OrderFilters, list: 'open' | 'history') {
-  return orders.filter(
-    (o) =>
-      (!filters.side.length || filters.side.includes(o.side)) &&
-      (!filters.type.length || filters.type.includes(o.type)) &&
-      (list === 'open' || !filters.status.length || filters.status.includes(o.status)),
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const fromIso = (s: string) => new Date(`${s}T00:00:00`)
+/** "24 Nov, 10:42 AM" → the day it was placed. */
+const placedDay = (placedAt: string) => iso(new Date(orderDay(placedAt)))
+const shortDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/**
+ * The orders that pass the filters (an empty group lets everything through). A checkbox group matches the order's field
+ * of the same name; `segment` reads Cash for orders that don't say (every sample order is a stock).
+ */
+export function applyFilters<O extends { sym: string; placedAt: string }>(orders: O[], filters: Filters, groups: FilterGroup[]) {
+  return orders.filter((order) =>
+    groups.every((g) => {
+      const picks = filters[g.key] ?? []
+      if (!picks.length) return true
+      if (g.kind === 'company') return picks.includes(order.sym)
+      if (g.kind === 'date') {
+        const day = placedDay(order.placedAt)
+        const [from, to] = picks // either may be '' (only From: from that day on; only To: up to it)
+        return (!from || day >= from) && (!to || day <= to)
+      }
+      const field = (order as Record<string, unknown>)[g.key] ?? (g.key === 'segment' ? 'cash' : undefined)
+      return picks.includes(String(field))
+    }),
   )
 }
 
-/** One group of checkbox rows: the filter key it sets and its options. */
-export type FilterGroup = { key: string; title: string; options: { value: string; label: string }[] }
-type AnyFilters = Record<string, string[]>
+/** History's statuses (Open orders are all still working, so the Open list has no Status group). */
+const HISTORY_STATUSES: OrderStatus[] = ['executed', 'partial-executed', 'failed', 'cancelled', 'expired']
 
-export function OrderFilterSheet<F extends AnyFilters = OrderFilters>({
+export const companyGroup = (companies: Option[]): FilterGroup => ({ kind: 'company', key: 'company', title: t('filters.company'), companies })
+export const dateGroup = (): FilterGroup => ({ kind: 'date', key: 'date', title: t('filters.date') })
+export const sideGroup = (): FilterGroup => ({
+  kind: 'check',
+  key: 'side',
+  title: t('filters.side'),
+  options: [{ value: 'buy', label: t('filters.buy') }, { value: 'sell', label: t('filters.sell') }],
+})
+/** Indian side: Cash · F&O · Commodity. */
+export const segmentGroup = (): FilterGroup => ({
+  kind: 'check',
+  key: 'segment',
+  title: t('filters.segment'),
+  options: [{ value: 'cash', label: t('filters.cash') }, { value: 'fno', label: t('filters.fno') }, { value: 'commodity', label: t('filters.commodity') }],
+})
+
+/** The US groups for a list. */
+export function usFilterGroups(list: 'open' | 'history'): FilterGroup[] {
+  return [
+    companyGroup(Object.entries(catalogue).map(([sym, s]) => ({ value: sym, label: s.name, description: sym }))),
+    dateGroup(),
+    sideGroup(),
+    { kind: 'check', key: 'type', title: t('filters.type'), options: (['market', 'limit', 'sl'] as OrderType[]).map((v) => ({ value: v, label: TYPE_LABEL[v] })) },
+    ...(list === 'history'
+      ? [{ kind: 'check' as const, key: 'status', title: t('filters.status'), options: HISTORY_STATUSES.map((s) => ({ value: s, label: STATUS_TAG[s].label })) }]
+      : []),
+  ]
+}
+
+const IN_HISTORY_STATUSES: InOrderStatus[] = ['executed', 'partial-executed', 'rejected', 'cancelled', 'expired']
+
+/** The Indian groups for a list: Segment first (the live app's order), Status on History only. */
+export function inFilterGroups(list: 'open' | 'history'): FilterGroup[] {
+  return [
+    segmentGroup(),
+    companyGroup(Object.values(inCompanies).map((c) => ({ value: c.symbol, label: c.name, description: c.symbol }))),
+    dateGroup(),
+    sideGroup(),
+    { kind: 'check', key: 'type', title: t('filters.type'), options: (Object.keys(IN_TYPE_LABEL) as InOrderType[]).map((v) => ({ value: v, label: IN_TYPE_LABEL[v] })) },
+    ...(list === 'history'
+      ? [{ kind: 'check' as const, key: 'status', title: t('filters.status'), options: IN_HISTORY_STATUSES.map((s) => ({ value: s, label: IN_STATUS_TAG[s].label })) }]
+      : []),
+  ]
+}
+
+export function OrderFilterSheet({
   open,
-  list,
+  groups,
   value,
   onApply,
   onClose,
-  groups: customGroups,
-  empty,
 }: {
   open: boolean
-  list: 'open' | 'history'
-  value: F
-  onApply: (filters: F) => void
+  groups: FilterGroup[]
+  value: Filters
+  onApply: (filters: Filters) => void
   onClose: () => void
-  /** Another market's groups (the Indian side); the US groups when left out. */
-  groups?: FilterGroup[]
-  /** What Clear resets to (NO_FILTERS for the US). */
-  empty?: F
 }) {
   const layer = useSheetLayer()
-  const [draft, setDraft] = useState<F>(value)
-
-  const groups: FilterGroup[] = customGroups ?? [
-    { key: 'side', title: 'Side', options: [{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }] },
-    { key: 'type', title: 'Order type', options: (['market', 'limit', 'sl'] as OrderType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })) },
-    ...(list === 'history'
-      ? [{ key: 'status' as const, title: 'Status', options: HISTORY_STATUSES.map((s) => ({ value: s, label: STATUS_TAG[s].label })) }]
-      : []),
-  ]
-
-  const toggle = (key: string, item: string, on: boolean) =>
-    setDraft((prev) => ({ ...prev, [key]: on ? [...(prev[key] ?? []), item] : (prev[key] ?? []).filter((v) => v !== item) }))
+  const [draft, setDraft] = useState<Filters>(value)
+  const [section, setSection] = useState(groups[0].key)
+  const group = groups.find((g) => g.key === section) ?? groups[0]
+  const set = (key: string, picks: string[]) => setDraft((prev) => ({ ...prev, [key]: picks }))
+  const picked = filterCount(draft, groups)
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       container={layer}
-      aria-labelledby="order-filters-title"
-      header={<BottomSheetHeader heading="Filters" headingId="order-filters-title" />}
+      aria-label={t('filters.title')}
+      className={styles.sheet}
+      header={
+        <BottomSheetHeader
+          heading={t('filters.title')}
+          trailing={<Button variant="ghost" size="sm" disabled={!picked} onClick={() => setDraft(emptyFilters(groups))}>{t('filters.clearAll')}</Button>}
+        />
+      }
       footer={
-        <ButtonGroup direction="horizontal" aria-label="Filters">
-          <Button variant="secondary" size="lg" onClick={() => setDraft(empty ?? (NO_FILTERS as unknown as F))}>Clear</Button>
-          <Button variant="primary" size="lg" onClick={() => onApply(draft)}>Apply</Button>
+        <ButtonGroup direction="horizontal" aria-label={t('filters.title')}>
+          <Button variant="secondary" size="lg" onClick={onClose}>{t('filters.cancel')}</Button>
+          <Button variant="primary" size="lg" onClick={() => onApply(draft)}>{t('filters.apply')}</Button>
         </ButtonGroup>
       }
     >
-      <Stack gap="24">
-        {groups.map((group) => (
-          <Stack key={group.key} gap="08" role="group" aria-labelledby={`order-filter-${group.key}`}>
-            <SectionHeader title={<span id={`order-filter-${group.key}`}>{group.title}</span>} headingLevel={3} />
-            <Stack className={styles.rows}>
-              {group.options.map((option) => {
-                const checked = (draft[group.key] ?? []).includes(option.value)
-                return (
-                  <ListCell
-                    key={option.value}
-                    as="label"
-                    size="sm"
-                    label={option.label}
-                    trailing={<Checkbox checked={checked} onChange={(e) => toggle(group.key, option.value, e.target.checked)} />}
-                  />
-                )
-              })}
-            </Stack>
-          </Stack>
-        ))}
-      </Stack>
+      <div className={styles.body}>
+        <SideNav
+          selectedTone="neutral"
+          aria-label={t('filters.title')}
+          aria-controls="order-filters-panel"
+          value={group.key}
+          onChange={setSection}
+          className={styles.nav}
+          items={groups.map((g) => {
+            const n = filterCount({ [g.key]: draft[g.key] ?? [] }, [g])
+            return { value: g.key, label: g.title, icon: <Icon icon={ICON[g.key] ?? msTune} />, flag: n ? String(n) : undefined }
+          })}
+        />
+        <section id="order-filters-panel" className={styles.panel} role="tabpanel" aria-label={group.title}>
+          {group.kind === 'check' && <CheckPanel group={group} picks={draft[group.key] ?? []} onChange={(p) => set(group.key, p)} />}
+          {group.kind === 'company' && <CompanyPanel companies={group.companies} picks={draft.company ?? []} onChange={(p) => set('company', p)} />}
+          {group.kind === 'date' && <DatePanel picks={draft.date ?? []} onChange={(p) => set('date', p)} />}
+        </section>
+      </div>
     </BottomSheet>
   )
 }
+
+/** Checkbox cards, several at once (the box on the right: L3 label rows carry the control in `trailing`): a picked one turns discover blue, as an indicator on the chart. */
+function CheckPanel({ group, picks, onChange }: { group: Extract<FilterGroup, { kind: 'check' }>; picks: string[]; onChange: (picks: string[]) => void }) {
+  return (
+    <Stack gap="12" role="group" aria-label={group.title}>
+      {group.options.map((option) => {
+        const checked = picks.includes(option.value)
+        return (
+          <ListCell
+            key={option.value}
+            as="label"
+            variant="card"
+            label={option.label}
+            selected={checked}
+            raised={false}
+            trailing={
+              <Checkbox
+                checked={checked}
+                onChange={(e) => onChange(e.target.checked ? [...picks, option.value] : picks.filter((v) => v !== option.value))}
+              />
+            }
+          />
+        )
+      })}
+    </Stack>
+  )
+}
+
+/** One company: search by name or symbol (3 letters or more); the picked one stays on top, ✕ takes it off. */
+function CompanyPanel({ companies, picks, onChange }: { companies: Option[]; picks: string[]; onChange: (picks: string[]) => void }) {
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const chosen = companies.find((c) => c.value === picks[0])
+  const results = q.length >= MIN_QUERY
+    ? companies.filter((c) => c.value !== chosen?.value && (c.label.toLowerCase().includes(q) || c.value.toLowerCase().includes(q))).slice(0, MAX_RESULTS)
+    : []
+
+  return (
+    <Stack gap="16">
+      <TextField
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t('filters.companySearch')}
+        aria-label={t('filters.companySearch')}
+        helperText={q.length < MIN_QUERY && !chosen ? t('filters.companyHint') : t('filters.companyOne')}
+        iconLeft={<Icon icon={msSearch} />}
+        iconRight={query ? <Button variant="ghost" size="sm" iconLeft={<Icon icon={msClose} />} aria-label={t('filters.clearSearch')} onClick={() => setQuery('')} /> : undefined}
+      />
+      {chosen && (
+        <ListCell
+          variant="card"
+          label={chosen.label}
+          description={chosen.description}
+          selected
+          iconRight={<Icon icon={msClose} />}
+          onClick={() => onChange([])}
+          raised={false}
+        />
+      )}
+      {q.length < MIN_QUERY ? null : results.length ? (
+        <Stack gap="12" aria-label={t('filters.companyResults')}>
+          {results.map((c) => (
+            <ListCell
+              key={c.value}
+              variant="card"
+              label={c.label}
+              description={c.description}
+              onClick={() => {
+                onChange([c.value])
+                setQuery('')
+              }}
+              raised={false}
+            />
+          ))}
+        </Stack>
+      ) : (
+        <p className={styles.hint}>{t('filters.companyNone', { query: query.trim() })}</p>
+      )}
+    </Stack>
+  )
+}
+
+/**
+ * From / To, as the live app: two date fields, each opening the phone's own date picker (a native date input behind the
+ * L3 field; `showPicker()`). No future days; To can't be before From, nor From after To.
+ * FLAG (L3 gap): L3 has no date field that opens the OS picker, so an L3 TextField fronts a hidden native input.
+ */
+function DatePanel({ picks, onChange }: { picks: string[]; onChange: (picks: string[]) => void }) {
+  const [from = '', to = ''] = picks
+  const today = iso(new Date())
+  const set = (nextFrom: string, nextTo: string) => onChange(nextFrom || nextTo ? [nextFrom, nextTo] : [])
+  return (
+    <Stack gap="16">
+      <DateField label={t('filters.from')} day={from} max={to || today} onPick={(d) => set(d, to)} />
+      <DateField label={t('filters.to')} day={to} min={from || undefined} max={today} onPick={(d) => set(from, d)} />
+    </Stack>
+  )
+}
+
+/** One date field: the L3 field shows the day; a tap opens the OS date picker of the native input behind it. */
+function DateField({ label, day, min, max, onPick }: { label: string; day: string; min?: string; max: string; onPick: (day: string) => void }) {
+  const native = useRef<HTMLInputElement>(null)
+  const open = () => {
+    const input = native.current
+    if (!input) return
+    try {
+      input.showPicker()
+    } catch {
+      input.focus()
+    }
+  }
+  return (
+    <div className={styles.dateField}>
+      <TextField
+        label={label}
+        readOnly
+        value={day ? shortDate.format(fromIso(day)) : ''}
+        placeholder={t('filters.selectDate')}
+        iconRight={<Icon icon={msCalendarMonth} />}
+        onClick={open}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open()}
+      />
+      <input
+        ref={native}
+        type="date"
+        tabIndex={-1}
+        aria-hidden="true"
+        className={styles.native}
+        value={day}
+        min={min}
+        max={max}
+        onChange={(e) => onPick(e.target.value)}
+      />
+    </div>
+  )
+}
+
+/** Company search starts at 3 letters (live app) and shows at most 8 matches. */
+const MIN_QUERY = 3
+const MAX_RESULTS = 8
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderKindSheet.tsx`
@@ -39012,7 +40718,7 @@ import type { UsScreenMap } from '../types'
 import { ORDER_DETAILS, POSITION_DETAILS } from './data'
 import { OrderDetailsFor, OrderDetailsScreen } from './OrderDetailsScreen'
 import { PositionDetailsScreen } from './PositionDetailsScreen'
-import { InOrderDetailsScreen } from './InOrderDetailsScreen'
+import { InOrderDetailsFor, InOrderDetailsScreen } from './InOrderDetailsScreen'
 import { IN_ORDER_DETAILS } from './indianOrders'
 
 /** Order Details in each status, for the preview (figma id → sample order id in data.ts). */
@@ -39029,12 +40735,21 @@ export const ORDER_STATE_SCREENS: Record<string, string> = {
   '9001:51': 'h6', // Expired
 }
 
+/** Indian Order Details in a finished-badly status, for the preview (figma id → sample order id in indianOrders.ts). */
+export const IN_ORDER_STATE_SCREENS: Record<string, string> = {
+  '9001:86': 'in-h5', // Cancelled · Limit sell (LT)
+  '9001:87': 'in-h4', // Rejected · Intraday market buy (ETERNAL)
+}
+
 export const screens: UsScreenMap = {
   [ORDER_DETAILS]: OrderDetailsScreen, // Order Details (every status)
   [POSITION_DETAILS]: PositionDetailsScreen, // Position Details
   [IN_ORDER_DETAILS]: InOrderDetailsScreen, // Order Details · Indian (every status)
   ...Object.fromEntries(
     Object.entries(ORDER_STATE_SCREENS).map(([figma, id]) => [figma, ({ backdrop }: { backdrop?: boolean }) => <OrderDetailsFor id={id} backdrop={backdrop} />]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(IN_ORDER_STATE_SCREENS).map(([figma, id]) => [figma, ({ backdrop }: { backdrop?: boolean }) => <InOrderDetailsFor id={id} backdrop={backdrop} />]),
   ),
 }
 ```
@@ -39046,7 +40761,7 @@ export const screens: UsScreenMap = {
 // developer sees each card (24 Nov, the user's call: "add orders in both Indian and US, Open and History, all
 // categories"). Prices sit near the bundled NSE snapshot (src/shared/data/market-snapshot.json); the card's LTP is live.
 // This file is the API contract for the Indian lists: an order has one status, and the list it sits in follows from it.
-// FLAG: hard-coded sample orders (the API would send them). Indian orders have no Order Details page in the prototype yet.
+// FLAG: hard-coded sample orders (the API would send them).
 
 export type InOrderStatus =
   // Open list
@@ -39103,24 +40818,73 @@ export type InOrder = {
   placedAt: string
   /** Why it was rejected / cancelled / expired / only partly executed. */
   reason?: string
+  // ── From the prod app's order model (30 Nov, the developer's code review) ──
+  /** When it executed, or was cancelled / expired / rejected: "24 Nov, 9:16 AM" (the "Executed at" / "Cancelled at" row). */
+  doneAt?: string
+  /** Each trade the exchange filled it in (the trade history sheet). */
+  fills?: InFill[]
+  /** Why Cancel / Modify can't be used right now: the button is disabled and this shows on the page. */
+  locked?: { cancel?: boolean; modify?: boolean; why: string }
+  /** Where it was placed from, when not the order pad. */
+  source?: 'strategy' | 'chart'
+  /** Margin trading (MTF): the leverage, and Boosted MTF. */
+  mtf?: { x: number; boosted?: boolean }
+  /** Placed by a stock SIP instalment. */
+  sip?: 'regular' | 'boosted'
+  /** TP/SL attached to this order on the pad. */
+  tpsl?: InTpsl
+  /** This order is the TP or SL leg of another order (placed when that one executed). */
+  leg?: { of: 'tp' | 'sl'; parent: string }
+  /** Prototype: the exchange refuses the cancel (the "cancellation failed" toast). */
+  cancelFails?: boolean
 }
+
+/** One trade: shares filled at a price, at a time. */
+export type InFill = { qty: number; price: number }
+
+/** A TP/SL leg on an order: its trigger as % from the entry and as a price, its order type, and where it is. */
+export type InTpslLeg = { pct: number; price: number; type: 'market' | 'limit'; status: 'pending' | 'executed' | 'cancelled' | 'failed' }
+export type InTpsl = { tp?: InTpslLeg; sl?: InTpslLeg & { trailing?: boolean } }
 
 /** Orders still working — the Open list (today is Mon 24 Nov). */
 export const inOpenOrders: InOrder[] = [
   { id: 'in-o1', sym: 'RELIANCE', side: 'buy', type: 'limit', product: 'Delivery', qty: 10, filled: 0, limitPrice: 1172, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:42 AM' },
   { id: 'in-o2', sym: 'HDFCBANK', side: 'buy', type: 'limit', product: 'Delivery', qty: 25, filled: 11, limitPrice: 692.5, avgPrice: 692.35, status: 'partial', validity: 'Day', placedAt: '24 Nov, 9:31 AM' },
   { id: 'in-o3', sym: 'TATASTEEL', side: 'sell', type: 'sl', product: 'Intraday', qty: 100, filled: 0, triggerPrice: 168, limitPrice: 167.5, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 11:05 AM' },
+  // A busy day (30 Nov, the user: "20–30 orders in one day, to test an open day with many"): 22 more on 24 Nov.
+  { id: 'in-o6', sym: 'ITC', side: 'sell', type: 'limit', product: 'Delivery', qty: 40, filled: 0, limitPrice: 262.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 3:12 PM' },
+  { id: 'in-o7', sym: 'SBIN', side: 'buy', type: 'limit', product: 'Intraday', qty: 15, filled: 0, limitPrice: 960.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 2:58 PM' },
+  { id: 'in-o8', sym: 'ICICIBANK', side: 'buy', type: 'sl', product: 'Delivery', qty: 50, filled: 0, triggerPrice: 1427, limitPrice: 1431, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 2:41 PM' },
+  { id: 'in-o9', sym: 'AXISBANK', side: 'sell', type: 'limit', product: 'Delivery', qty: 5, filled: 0, limitPrice: 1243, status: 'open', validity: 'Day', placedAt: '24 Nov, 2:27 PM' },
+  { id: 'in-o10', sym: 'WIPRO', side: 'buy', type: 'limit', product: 'Delivery', qty: 10, filled: 5, limitPrice: 245.0, avgPrice: 245.0, status: 'partial', validity: 'Day', placedAt: '24 Nov, 2:05 PM' },
+  { id: 'in-o11', sym: 'LT', side: 'buy', type: 'limit', product: 'Intraday', qty: 10, filled: 0, limitPrice: 3664, status: 'open', validity: 'Day', placedAt: '24 Nov, 1:49 PM' },
+  { id: 'in-o12', sym: 'MARUTI', side: 'sell', type: 'limit', product: 'Delivery', qty: 40, filled: 0, limitPrice: 11327, status: 'open', validity: 'Day', placedAt: '24 Nov, 1:32 PM' },
+  { id: 'in-o13', sym: 'NTPC', side: 'buy', type: 'sl', product: 'Delivery', qty: 5, filled: 0, triggerPrice: 311.5, limitPrice: 312.5, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 1:10 PM' },
+  { id: 'in-o14', sym: 'TITAN', side: 'buy', type: 'limit', product: 'Delivery', qty: 20, filled: 0, limitPrice: 4283, status: 'open', validity: 'Day', placedAt: '24 Nov, 12:54 PM' },
+  { id: 'in-o15', sym: 'SUNPHARMA', side: 'sell', type: 'limit', product: 'Intraday', qty: 5, filled: 0, limitPrice: 1771, status: 'open', validity: 'Day', placedAt: '24 Nov, 12:31 PM' },
+  { id: 'in-o16', sym: 'BHARTIARTL', side: 'buy', type: 'limit', product: 'Delivery', qty: 10, filled: 5, limitPrice: 1852, avgPrice: 1852, status: 'partial', validity: 'Day', placedAt: '24 Nov, 12:08 PM' },
+  { id: 'in-o17', sym: 'KOTAKBANK', side: 'buy', type: 'limit', product: 'Delivery', qty: 50, filled: 0, limitPrice: 2108, status: 'open', validity: 'Day', placedAt: '24 Nov, 11:52 AM' },
+  { id: 'in-o18', sym: 'ASIANPAINT', side: 'sell', type: 'sl', product: 'Delivery', qty: 50, filled: 0, triggerPrice: 2241, limitPrice: 2234, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 11:38 AM' },
+  { id: 'in-o19', sym: 'ONGC', side: 'buy', type: 'limit', product: 'Intraday', qty: 10, filled: 0, limitPrice: 238.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 11:21 AM' },
+  { id: 'in-o20', sym: 'COALINDIA', side: 'buy', type: 'limit', product: 'Delivery', qty: 20, filled: 0, limitPrice: 375.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:59 AM' },
+  { id: 'in-o21', sym: 'POWERGRID', side: 'sell', type: 'limit', product: 'Delivery', qty: 10, filled: 0, limitPrice: 293.0, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:47 AM' },
+  { id: 'in-o22', sym: 'HCLTECH', side: 'buy', type: 'limit', product: 'Delivery', qty: 50, filled: 25, limitPrice: 1694, avgPrice: 1694, status: 'partial', validity: 'Day', placedAt: '24 Nov, 10:33 AM' },
+  { id: 'in-o23', sym: 'BAJFINANCE', side: 'buy', type: 'sl', product: 'Intraday', qty: 5, filled: 0, triggerPrice: 9105, limitPrice: 9132, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 10:18 AM' },
+  { id: 'in-o24', sym: 'JSWSTEEL', side: 'sell', type: 'limit', product: 'Delivery', qty: 10, filled: 0, limitPrice: 1027, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:01 AM' },
+  { id: 'in-o25', sym: 'HINDALCO', side: 'buy', type: 'limit', product: 'Delivery', qty: 20, filled: 0, limitPrice: 695.0, status: 'open', validity: 'Day', placedAt: '24 Nov, 9:47 AM' },
+  { id: 'in-o26', sym: 'TATASTEEL', side: 'buy', type: 'limit', product: 'Delivery', qty: 5, filled: 0, limitPrice: 166.0, status: 'open', validity: 'Day', placedAt: '24 Nov, 9:36 AM' },
+  { id: 'in-o27', sym: 'IRFC', side: 'sell', type: 'limit', product: 'Intraday', qty: 50, filled: 0, limitPrice: 123.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 9:24 AM' },
   { id: 'in-o4', sym: 'INFY', side: 'buy', type: 'limit', product: 'Delivery', qty: 8, filled: 0, limitPrice: 1140, status: 'amo', validity: 'Day', placedAt: '23 Nov, 8:14 PM' },
   { id: 'in-o5', sym: 'TCS', side: 'buy', type: 'limit', product: 'Delivery', qty: 4, filled: 0, triggerPrice: 2420, limitPrice: 2425, status: 'gtt', validity: 'GTT', placedAt: '18 Nov, 2:20 PM' },
 ]
 
 /** Finished orders — the History list, newest first. */
 export const inHistoryOrders: InOrder[] = [
-  { id: 'in-h1', sym: 'ITC', side: 'buy', type: 'market', product: 'Delivery', qty: 50, filled: 50, avgPrice: 258.65, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:16 AM' },
-  { id: 'in-h2', sym: 'SBIN', side: 'sell', type: 'limit', product: 'Intraday', qty: 20, filled: 20, limitPrice: 975, avgPrice: 975.2, status: 'executed', validity: 'Day', placedAt: '21 Nov, 10:02 AM' },
+  { id: 'in-h1', sym: 'ITC', side: 'buy', type: 'market', product: 'Delivery', qty: 50, filled: 50, avgPrice: 258.65, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:16 AM', doneAt: '24 Nov, 9:16 AM', fills: [{ qty: 30, price: 258.6 }, { qty: 20, price: 258.72 }] },
+  { id: 'in-h2', sym: 'SBIN', side: 'sell', type: 'limit', product: 'Intraday', qty: 20, filled: 20, limitPrice: 975, avgPrice: 975.2, status: 'executed', validity: 'Day', placedAt: '21 Nov, 10:02 AM', doneAt: '21 Nov, 10:04 AM' },
   { id: 'in-h3', sym: 'BHARTIARTL', side: 'buy', type: 'limit', product: 'Delivery', qty: 12, filled: 7, limitPrice: 1880, avgPrice: 1879.4, status: 'partial-executed', validity: 'Day', placedAt: '20 Nov, 1:48 PM', reason: '5 shares didn’t reach ₹1,880.00 before the market closed, so that part was cancelled.' },
   { id: 'in-h4', sym: 'ETERNAL', side: 'buy', type: 'market', product: 'Intraday', qty: 200, filled: 0, status: 'rejected', validity: 'Day', placedAt: '19 Nov, 3:22 PM', reason: 'Intraday orders close at 3:20 PM.' },
-  { id: 'in-h5', sym: 'LT', side: 'sell', type: 'limit', product: 'Delivery', qty: 3, filled: 0, limitPrice: 3720, status: 'cancelled', validity: 'Day', placedAt: '18 Nov, 11:40 AM', reason: 'You cancelled this order.' },
+  { id: 'in-h5', sym: 'LT', side: 'sell', type: 'limit', product: 'Delivery', qty: 3, filled: 0, limitPrice: 3720, status: 'cancelled', validity: 'Day', placedAt: '18 Nov, 11:40 AM', reason: 'You cancelled this order.', doneAt: '18 Nov, 12:05 PM' },
   { id: 'in-h6', sym: 'SUZLON', side: 'buy', type: 'sl-m', product: 'Delivery', qty: 500, filled: 0, triggerPrice: 42, status: 'expired', validity: 'GTT', placedAt: '24 Nov 2025, 10:10 AM', reason: 'The GTT didn’t trigger within a year.' },
 ]
 
@@ -39146,41 +40910,13 @@ export const inSips: InSip[] = [
 
 // ── Filters (24 Nov, the user's call: the Indian side gets the US filter row) ──────────────────────────────────────
 // The picker steps All orders → Delivery → Intraday (the product, as Stocks / ETFs on the US side); the Filters sheet
-// (OrderFilterSheet, given these groups) narrows by side, order type and, on History, status. Empty group = any.
+// (OrderFilterSheet, inFilterGroups) narrows by segment, company, date, side, order type and, on History, status.
 
 export type InProductPick = 'all' | InProduct
 export const IN_PRODUCT_LABEL: Record<InProductPick, string> = { all: 'All orders', Delivery: 'Delivery', Intraday: 'Intraday' }
 export const nextInProduct = (p: InProductPick): InProductPick => (p === 'all' ? 'Delivery' : p === 'Delivery' ? 'Intraday' : 'all')
 export const ofInProduct = (orders: InOrder[], p: InProductPick) => (p === 'all' ? orders : orders.filter((o) => o.product === p))
 
-export type InFilters = { side: string[]; type: string[]; status: string[] }
-export const IN_NO_FILTERS: InFilters = { side: [], type: [], status: [] }
-
-const IN_HISTORY_STATUSES: InOrderStatus[] = ['executed', 'partial-executed', 'rejected', 'cancelled', 'expired']
-
-/** The sheet's groups for a list: Status only on History (every Open order is still working). */
-export function inFilterGroups(list: 'open' | 'history') {
-  return [
-    { key: 'side', title: 'Side', options: [{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }] },
-    { key: 'type', title: 'Order type', options: (Object.keys(IN_TYPE_LABEL) as InOrderType[]).map((v) => ({ value: v, label: IN_TYPE_LABEL[v] })) },
-    ...(list === 'history'
-      ? [{ key: 'status', title: 'Status', options: IN_HISTORY_STATUSES.map((s) => ({ value: s, label: IN_STATUS_TAG[s].label })) }]
-      : []),
-  ]
-}
-
-export function inFilterCount(f: InFilters, list: 'open' | 'history') {
-  return f.side.length + f.type.length + (list === 'history' ? f.status.length : 0)
-}
-
-export function applyInFilters(orders: InOrder[], f: InFilters, list: 'open' | 'history') {
-  return orders.filter(
-    (o) =>
-      (!f.side.length || f.side.includes(o.side)) &&
-      (!f.type.length || f.type.includes(o.type)) &&
-      (list === 'open' || !f.status.length || f.status.includes(o.status)),
-  )
-}
 
 // ── Order Details (24 Nov, the user's call: "we need the details page of the Indian stocks also") ───────────────────
 
@@ -39190,14 +40926,14 @@ export const IN_ORDER_DETAILS = '9001:69'
 /** The exchange's order number, made from the sample id so each order has its own. */
 export const inOrderId = (o: InOrder) => `25112400${String(o.id).replace(/\D/g, '').padStart(2, '0')}${o.side === 'buy' ? '41' : '73'}`
 
-/** One step of the "Order status" timeline: done, or where the order is now. */
-export type InStep = { label: string; time?: string; done: boolean }
+/** One step of the "Order status" timeline: done, or where the order is now. Labels only: prod's stepper
+ * (order_details_stepper.dart) gets the step names, no times (30 Nov, the user). */
+export type InStep = { label: string; done: boolean }
 
-/** The timeline, from the status (the API would send it). Times are the order's own. */
+/** The timeline, from the status (the API would send it). */
 export function inTimeline(o: InOrder): InStep[] {
-  const time = o.placedAt.split(', ').pop()
-  const received = { label: 'Request received', time, done: true }
-  const placed = { label: 'Order placed with NSE', time, done: true }
+  const received = { label: 'Request received', done: true }
+  const placed = { label: 'Order placed with NSE', done: true }
   const price = o.limitPrice ?? o.triggerPrice
   switch (o.status) {
     case 'open': return [received, placed, { label: `Waiting for ₹${price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })} or ${o.side === 'buy' ? 'lower' : 'higher'}`, done: false }]
@@ -39205,10 +40941,10 @@ export function inTimeline(o: InOrder): InStep[] {
     case 'partial': return [received, placed, { label: `${o.filled} of ${o.qty} shares filled, the rest waiting`, done: false }]
     case 'trigger-pending': return [received, placed, { label: `Waiting for the trigger at ₹${o.triggerPrice?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, done: false }]
     case 'gtt': return [received, { label: 'GTT active: placed with NSE when the trigger is hit, for up to a year', done: false }]
-    case 'executed': return [received, placed, { label: 'Executed', time, done: true }]
+    case 'executed': return [received, placed, { label: 'Executed', done: true }]
     case 'partial-executed': return [received, placed, { label: `${o.filled} of ${o.qty} shares executed, the rest cancelled at 3:30 PM`, done: false }]
-    case 'rejected': return [received, { label: 'Rejected', time, done: false }]
-    case 'cancelled': return [received, placed, { label: 'Cancelled by you', done: false }]
+    case 'rejected': return [received, { label: 'Rejected', done: false }]
+    case 'cancelled': return [received, placed, { label: o.leg ? 'Cancelled: the other leg executed first' : 'Cancelled by you', done: false }]
     case 'expired': return [received, { label: 'Expired after a year', done: false }]
   }
 }
@@ -39224,7 +40960,220 @@ export function openInOrder(go: (figma: string) => void, order: InOrder) {
   inOrdersReturn.list = IN_OPEN_STATUSES.includes(order.status) ? 'open' : 'history'
   go(IN_ORDER_DETAILS)
 }
-export const inOrderById = (id: string) => [...inOpenOrders, ...inHistoryOrders].find((o) => o.id === id)
+export const inOrderById = (id: string) => inAllOrders.find((o) => o.id === id)
+
+// ── Every state Order Details can show (30 Nov, the user's call, from the developer's prod code) ─────────────────────
+// Not in the Orders lists: the prototype setting "Order details state" opens Order Details on any of these (and on
+// every list order), so a developer sees each case. Today is Mon 24 Nov.
+const LOCK_SENDING = 'This order is on its way to NSE. You can cancel or modify it once NSE has it, in a few seconds.'
+export const inStateOrders: InOrder[] = [
+  // Cancel / Modify that can't be used
+  { id: 'in-x1', sym: 'ICICIBANK', side: 'buy', type: 'limit', product: 'Delivery', qty: 15, filled: 0, limitPrice: 1385, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:12 AM', source: 'strategy', locked: { modify: true, why: 'A strategy placed this order, so it can only be changed from the strategy. You can still cancel it.' } },
+  { id: 'in-x2', sym: 'AXISBANK', side: 'sell', type: 'limit', product: 'Intraday', qty: 40, filled: 0, limitPrice: 1225, status: 'open', validity: 'Day', placedAt: '24 Nov, 11:20 AM', source: 'chart', locked: { modify: true, why: 'You placed this order from the chart. Drag its line on the chart to modify it.' } },
+  { id: 'in-x3', sym: 'WIPRO', side: 'buy', type: 'market', product: 'Delivery', qty: 60, filled: 0, status: 'open', validity: 'Day', placedAt: '24 Nov, 11:31 AM', locked: { cancel: true, modify: true, why: LOCK_SENDING } },
+  { id: 'in-x4', sym: 'HINDUNILVR', side: 'buy', type: 'limit', product: 'Delivery', qty: 5, filled: 0, limitPrice: 1815, status: 'open', validity: 'Day', placedAt: '24 Nov, 9:48 AM', cancelFails: true },
+  // MTF, SIP, intraday GTT
+  { id: 'in-x5', sym: 'MARUTI', side: 'buy', type: 'market', product: 'Delivery', qty: 4, filled: 4, avgPrice: 11168.25, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:22 AM', doneAt: '24 Nov, 9:22 AM', mtf: { x: 4 }, fills: [{ qty: 3, price: 11167.5 }, { qty: 1, price: 11170.5 }] },
+  { id: 'in-x6', sym: 'NTPC', side: 'buy', type: 'market', product: 'Delivery', qty: 16, filled: 16, avgPrice: 302.45, status: 'executed', validity: 'Day', placedAt: '20 Nov, 9:15 AM', doneAt: '20 Nov, 9:15 AM', sip: 'regular' },
+  { id: 'in-x7', sym: 'TITAN', side: 'buy', type: 'market', product: 'Delivery', qty: 4, filled: 4, avgPrice: 4348.6, status: 'executed', validity: 'Day', placedAt: '15 Nov, 9:15 AM', doneAt: '15 Nov, 9:15 AM', sip: 'boosted', mtf: { x: 4, boosted: true } },
+  { id: 'in-x8', sym: 'SUNPHARMA', side: 'buy', type: 'limit', product: 'Intraday', qty: 10, filled: 0, triggerPrice: 1745, limitPrice: 1748, status: 'gtt', validity: 'GTT', placedAt: '24 Nov, 9:40 AM' },
+  // TP/SL attached to the order
+  { id: 'in-t1', sym: 'RELIANCE', side: 'buy', type: 'limit', product: 'Delivery', qty: 10, filled: 0, limitPrice: 1180, status: 'open', validity: 'Day', placedAt: '24 Nov, 10:05 AM', tpsl: { tp: { pct: 5, price: 1239, type: 'limit', status: 'pending' }, sl: { pct: 3, price: 1144.6, type: 'market', status: 'pending' } } },
+  { id: 'in-t2', sym: 'INFY', side: 'buy', type: 'market', product: 'Delivery', qty: 12, filled: 12, avgPrice: 1151.8, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:30 AM', doneAt: '24 Nov, 9:30 AM', tpsl: { tp: { pct: 6, price: 1220.9, type: 'limit', status: 'pending' }, sl: { pct: 2, price: 1128.75, type: 'market', status: 'failed', trailing: true } } },
+  { id: 'in-t3', sym: 'HDFCBANK', side: 'buy', type: 'market', product: 'Intraday', qty: 30, filled: 30, avgPrice: 681.2, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:18 AM', doneAt: '24 Nov, 9:18 AM', tpsl: { tp: { pct: 2, price: 694.8, type: 'limit', status: 'executed' }, sl: { pct: 1.5, price: 670.95, type: 'market', status: 'cancelled' } } },
+  // TP / SL legs as orders of their own
+  { id: 'in-l1', sym: 'HDFCBANK', side: 'sell', type: 'limit', product: 'Intraday', qty: 30, filled: 30, limitPrice: 694.8, avgPrice: 694.85, status: 'executed', validity: 'Day', placedAt: '24 Nov, 9:18 AM', doneAt: '24 Nov, 1:42 PM', leg: { of: 'tp', parent: 'in-t3' } },
+  { id: 'in-l2', sym: 'HDFCBANK', side: 'sell', type: 'market', product: 'Intraday', qty: 30, filled: 0, triggerPrice: 670.95, status: 'cancelled', validity: 'Day', placedAt: '24 Nov, 9:18 AM', doneAt: '24 Nov, 1:42 PM', leg: { of: 'sl', parent: 'in-t3' }, reason: 'Your target was hit first, so this stop loss was cancelled.' },
+  { id: 'in-l3', sym: 'INFY', side: 'sell', type: 'market', product: 'Delivery', qty: 12, filled: 0, triggerPrice: 1160, status: 'rejected', validity: 'Day', placedAt: '24 Nov, 10:30 AM', doneAt: '24 Nov, 10:30 AM', leg: { of: 'sl', parent: 'in-t2' }, reason: 'Stop loss ₹1,160.00 was above the last price ₹1,153.35.' },
+]
+
+export const inAllOrders: InOrder[] = [...inOpenOrders, ...inHistoryOrders, ...inStateOrders]
+
+/** The status as Order Details shows it: a TP / SL leg says which ("TP executed", "SL cancelled", "SL failed"). */
+export function inStatusLabel(o: InOrder): string {
+  if (!o.leg) return IN_STATUS_TAG[o.status].label
+  const leg = o.leg.of.toUpperCase()
+  if (o.status === 'executed') return `${leg} executed`
+  if (o.status === 'cancelled') return `${leg} cancelled`
+  if (o.status === 'rejected') return `${leg} failed`
+  return `${leg} pending`
+}
+
+/** "TP 5% • SL 3%" (TSL when the stop loss trails). */
+export function inTpslLine(t: InTpsl): string {
+  return [t.tp && `TP ${t.tp.pct}%`, t.sl && `${t.sl.trailing ? 'TSL' : 'SL'} ${t.sl.pct}%`].filter(Boolean).join(' • ')
+}
+
+/** The prototype setting "Order details state": the tapped order, page states, then every sample order. */
+export const IN_DETAILS_STATES: { value: string; label: string }[] = [
+  { value: 'tapped', label: 'The order you tapped' },
+  { value: 'loading', label: 'Page · Loading' },
+  { value: 'error', label: 'Page · Couldn’t load' },
+  ...inAllOrders.map((o) => ({
+    value: o.id,
+    label: `${inStatusLabel(o)} · ${o.sym}${o.leg ? '' : o.tpsl ? ` · ${inTpslLine(o.tpsl)}` : o.mtf ? ` · MTF ${o.mtf.x}x` : o.sip ? ` · ${o.sip === 'boosted' ? 'Boosted SIP' : 'SIP'}` : o.source ? ` · from ${o.source}` : o.locked ? ' · locked' : o.cancelFails ? ' · cancel fails' : ` · ${IN_TYPE_LABEL[o.type]}`}`,
+  })),
+  { value: 'in-t1:tpsl-fails', label: 'TP/SL · saving fails · RELIANCE' },
+]
+```
+
+### `src/flows/us-stocks/screens/trade/DisclosedQty.module.css`
+
+```css
+/* Disclosed quantity (DisclosedQty.tsx). */
+
+/* "Advance options": the TP/SL V2 action pill (Tpsl.module.css .addPill), transparent, grey only on hover / press (L3's
+   state layer). An action pill has a border and fill of its own (L3 gap). */
+.pill[data-action] { --tab-surface: transparent; --tab-border: transparent; }
+
+/* 12 above the pill or the card (27 Nov, user: "keep 12px"). The TP/SL control above is a 0-high row on this pad (its collapsed US-only fractional line) that still takes a 16 gap, so pull up 16 + 4. */
+.tight.tight[data-open] { margin-top: calc(-1 * (var(--l3-spacing-16) + var(--l3-spacing-04))); }
+
+/* The applied card: one PriceField-style row (12 padded), label over the value, Edit · Remove at the right. */
+.row { padding: var(--l3-spacing-12); }
+.text { min-width: 0; }
+.label { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+.value { font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
+.of { font: var(--l3-text-label-14); color: var(--l3-content-secondary); }
+
+
+.help { margin: 0; padding-left: var(--l3-spacing-04); font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+.error { margin: 0; padding: var(--l3-spacing-04) 0 0 var(--l3-spacing-04); font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); }
+.help + .error, .help.error { padding-top: 0; }
+```
+
+### `src/flows/us-stocks/screens/trade/DisclosedQty.tsx`
+
+```tsx
+// Disclosed quantity — the Indian sell pad's "Advance options" (27 Nov, user; the live app's Advanced Options → Disclose
+// Quantity sheet → an "Applied" card, redesigned simpler). Only part of the order shows in the market depth at a time;
+// the rest is shown as each part fills (NSE / BSE: at least 10% of the order).
+//
+// Before: the "Advance options" text pill (the TP/SL V2 pill's look). Tap → the sheet: one PriceField row ("Shares shown
+// to the market", a Stepper typed from the sheet's keypad) and Apply. Applied: the pill gives way to one card row,
+// "Disclosed quantity · 3 of 25 QTY" with an edit icon (opens the sheet) and a delete icon (back to the pill). Both swap with Reveal.
+// FLAG: copy hard-coded like the rest of the pad (no copy.ts in this flow yet).
+import { useEffect, useState } from 'react'
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Icon } from '@l3/components/Icon'
+import { Stack } from '@l3/components/Stack'
+import { Tab } from '@l3/components/Tabs'
+import { msDelete, msEdit, msTune } from '@l3/icons/material'
+import { Reveal } from '../../../../shared/ui/Reveal'
+import { Keyboard } from '../../../../shared/ui/Keyboard'
+import { useSheetLayer } from '../../components/Phone'
+import { PriceField, PriceFieldBox } from './PriceField'
+import styles from './DisclosedQty.module.css'
+
+const qtyText = (n: number) => n.toLocaleString('en-IN')
+/** NSE / BSE: the disclosed part is at least 10% of the order. */
+const minFor = (orderQty: number) => Math.max(1, Math.ceil(orderQty * 0.1))
+
+/** The pill, or the applied card, plus the sheet. `orderQty`: the shares on the pad now. */
+export function DisclosedQtyControl({ orderQty }: { orderQty: number }) {
+  const [disclosed, setDisclosed] = useState<number | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // The order shrank under the disclosed part (or under its 10%): the card says so, and Sell would be refused.
+  const error = disclosed === null ? null
+    : disclosed > orderQty ? `More than your order of ${qtyText(orderQty)}`
+      : disclosed < minFor(orderQty) ? `At least ${qtyText(minFor(orderQty))} (10% of your order)`
+        : null
+  return (
+    <>
+      <Reveal show={disclosed === null} space="16" align="center" className={styles.tight}>
+        <Tab appearance="pill" size="md" emphasis="tertiary" action raised="none" className={styles.pill} iconLeft={<Icon icon={msTune} size={16} />} onClick={() => setSheetOpen(true)}>
+          Advance options
+        </Tab>
+      </Reveal>
+      <Reveal show={disclosed !== null} space="16" className={styles.tight}>
+        <Stack gap="04">
+          <PriceFieldBox error={Boolean(error)}>
+            <Stack direction="horizontal" justify="between" align="center" gap="08" className={styles.row}>
+              <Stack gap="04" className={styles.text}>
+                <span className={styles.label}>Disclosed quantity</span>
+                <span className={styles.value}>
+                  {qtyText(disclosed ?? 0)} <span className={styles.of}>of {qtyText(orderQty)} QTY</span>
+                </span>
+              </Stack>
+              <Stack direction="horizontal" gap="08" align="center" data-button-row>
+                {/* Icons only, neutral primary (27 Nov, user). A button row (data-button-row), so L3 draws each ghost as a full 40 × 40 Medium button and their 48 tap areas no longer overlap. */}
+                <Button variant="ghost" size="md" iconLeft={<Icon icon={msEdit} size={20} />} aria-label="Edit disclosed quantity" onClick={() => setSheetOpen(true)} />
+                <Button variant="ghost" size="md" iconLeft={<Icon icon={msDelete} size={20} />} aria-label="Remove disclosed quantity" onClick={() => setDisclosed(null)} />
+              </Stack>
+            </Stack>
+          </PriceFieldBox>
+          <Reveal show={Boolean(error)}><p className={styles.error}>{error}</p></Reveal>
+        </Stack>
+      </Reveal>
+      {/* Always mounted: L3 BottomSheet animates open from closed. */}
+      <DisclosedQtySheet
+          open={sheetOpen}
+          orderQty={orderQty}
+          start={disclosed ?? minFor(orderQty)}
+          onClose={() => setSheetOpen(false)}
+          onApply={(n) => { setDisclosed(n); setSheetOpen(false) }}
+        />
+    </>
+  )
+}
+
+/** The sheet: what it is in one line, the shares shown (typed or stepped), Apply. */
+function DisclosedQtySheet({ open, orderQty, start, onClose, onApply }: { open: boolean; orderQty: number; start: number; onClose: () => void; onApply: (n: number) => void }) {
+  const layer = useSheetLayer()
+  const [text, setText] = useState(String(start))
+  const [fresh, setFresh] = useState(true) // the first key replaces the prefilled value, as on the pad
+  // Each opening starts from the applied value (or 10% of the order).
+  useEffect(() => { if (open) { setText(String(start)); setFresh(true) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const value = Number(text) || 0
+  const min = minFor(orderQty)
+  const error = value > orderQty ? `Can't be more than your order (${qtyText(orderQty)})`
+    : value > 0 && value < min ? `At least ${qtyText(min)}, 10% of your order`
+      : null
+  const type = (key: string) => {
+    const base = fresh ? '' : text
+    setFresh(false)
+    if (key === 'Backspace') return setText(base.slice(0, -1))
+    if (/^\d$/.test(key) && base.length < 7) setText(base + key)
+  }
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="disclosed-title"
+      header={<BottomSheetHeader size="sm" heading="Disclosed quantity" headingId="disclosed-title" description="Show only part of your order in the market at a time. The rest is shown as each part fills." />}
+      footer={
+        <ButtonGroup aria-label="Disclosed quantity">
+          <Button size="lg" fullWidth disabled={value <= 0 || Boolean(error)} onClick={() => onApply(value)}>Apply</Button>
+        </ButtonGroup>
+      }
+      utility={<Keyboard onKey={type} />}
+    >
+      <Stack gap="08">
+        <PriceFieldBox error={Boolean(error)}>
+          <PriceField
+            label={`Shares shown, of ${qtyText(orderQty)}`}
+            primaryLabel
+            stepper={{
+              label: 'Shares shown to the market',
+              value,
+              onChange: (v) => { setText(String(v)); setFresh(true) },
+              step: 1,
+              min: 1,
+              max: Math.max(1, orderQty),
+              format: qtyText,
+            }}
+          />
+        </PriceFieldBox>
+        {/* The hint gives way to the error, both through Reveal (27 Nov, user: "error should appear animated"). */}
+        <Reveal show={!error} space="08"><p className={styles.help}>At least {qtyText(min)} (10% of your order)</p></Reveal>
+        <Reveal show={Boolean(error)} space="08"><p className={`${styles.help} ${styles.error}`}>{error}</p></Reveal>
+      </Stack>
+    </BottomSheet>
+  )
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/FeeBreakdown.module.css`
@@ -39235,6 +41184,63 @@ export const inOrderById = (id: string) => [...inOpenOrders, ...inHistoryOrders]
   font: var(--l3-text-label-12);
   color: var(--l3-content-accent-discover-default);
 }
+
+/* Fee sheet groups (26 Nov, the live app's Fee Breakdown): a hairline between Brokerage, Charges and Taxes; sub-fees
+   indented 16 under their group's row. L3 gap: KeyValueList has no grouped / nested rows. */
+.group + .group {
+  padding-top: var(--l3-spacing-16);
+  border-top: 1px solid var(--l3-border-light); /* 1px hairline */
+}
+
+.sub {
+  padding-inline-start: var(--l3-spacing-16);
+}
+
+/* The brokerage-margin note under the Brokerage row, full width (live app's Fee Breakdown). */
+.note {
+  margin: 0;
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
+}
+
+/* 26 Nov audit: amounts keep their width (L3's value cell may shrink and wraps anywhere, so beside a long label "₹53.16"
+   broke into one character per line). L3 gap. */
+.fees dd {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Group labels (Brokerage, Charges, Taxes) in primary; sub-fees and notes stay secondary. L3 gap: KeyValueRow's label
+   is always secondary unless it's the total. */
+.head dt > span:first-child {
+  color: var(--l3-content-primary);
+}
+
+/* Charges / Taxes label is its toggle: the text with the chevron right after it, no button box (as Balance details). */
+.toggle[data-variant] {
+  --btn-height: auto;
+  --btn-padding-inline: var(--l3-spacing-00);
+  --btn-padding-block: var(--l3-spacing-00);
+  --btn-label-padding: var(--l3-spacing-00);
+  --btn-gap: var(--l3-spacing-04);
+  --btn-font: inherit;
+  --btn-content: inherit;
+}
+
+.toggle > span:last-child > span {
+  transition: rotate var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+
+.toggle[aria-expanded='true'] > span:last-child > span {
+  rotate: 180deg;
+}
+
+/* The Estimated fee total in heading text (26 Nov, the user): label and amount at Heading/16. L3 gap: the list's total
+   row is Label/14 · Label/16. */
+.fees [data-total] dt > span:first-child,
+.fees [data-total] dd > span > span:first-child {
+  font: var(--l3-text-heading-16);
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/FeeBreakdown.tsx`
@@ -39243,31 +41249,66 @@ export const inOrderById = (id: string) => [...inOpenOrders, ...inHistoryOrders]
 // T11 · Fee Breakdown sheet over the order pad (opened from "View Charges" on the SL order, and "Req." on order pad V2).
 // Built as the app's other breakdowns (Add money's "Charges breakdown"): one L3 KeyValueList — a row per fee with what it
 // is under its name, the estimated total at the foot — the "approximate" note as the header's description, and Got it.
-// Differs from Figma (the user's call, 19 Nov: use the breakdown component): Figma's separate Brokerage / Charges / Taxes
-// groups with "•" sub-rows, hand-drawn dividers, notes and a ✕ are now that one list.
+// 26 Nov (the user, with the live app's full-page Fee Breakdown): every line of the live page, in the sheet — Brokerage
+// (with the live app's brokerage-margin note, on both pads; FLAG: the US refund cap $0.25 is a placeholder — the live
+// note is the Indian ₹20), Charges and Taxes each with its subtotal and its sub-fees under it (L3 KeyValueRow sm, indented),
+// a hairline between the groups, Estimated fee as the list's L3 total at the foot (live: at the top), the "approximate"
+// note as the header's description (live: at the bottom). L3 gap: KeyValueList has no grouped / nested rows.
+// 26 Nov audit (the user): the whole breakdown in an L3 static Card; Charges and Taxes collapsed, a chevron right after
+// the label opens the sub-fees (as Balance details); group labels primary, notes and sub-fees secondary; amounts never
+// wrap (KeyValueRow's value shrank to one character wide beside a long label).
+import { useState } from 'react'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Card } from '@l3/components/Card'
+import { Icon } from '@l3/components/Icon'
 import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { Stack } from '@l3/components/Stack'
+import { msKeyboardArrowDown } from '@l3/icons/material'
 import { useSheetLayer } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { PadAmount, usePadCurrency } from './padMoney'
-import { TwoLineLabel } from '../money/components/TwoLineLabel'
 import { useSheetClose } from '../money/useSheetClose'
 import { OrderPad } from './OrderPad'
 import { tradeIds } from './ids'
 import { orderPads } from './orderPads'
+import styles from './FeeBreakdown.module.css'
 
-const FEES = { total: 1.13, brokerage: 0.94, charges: 0.02, taxes: 0.17 }
+/** The T11 screen's Figma total ($1.13), as an order value at the pads' 0.3% (CHARGE_FACTOR). */
+const FIGMA_ORDER = 1.13 / 0.003
 
-/** The fees on an order of `orderUsd` — the 0.3% the pads add to "Req." (CHARGE_FACTOR), split: brokerage 0.25%, GST 18%
- * of it (0.045%), IFSCA turnover fee 0.005%. */
-export function feesFor(orderUsd: number) {
+/** The fees on an order of `orderUsd` — the 0.3% the pads add to "Req." (CHARGE_FACTOR), split as the live app's Fee
+ * Breakdown: Brokerage, Charges (its sub-fees), Taxes (its sub-fees). US: brokerage 0.25%, IFSCA turnover fee 0.005%,
+ * GST 18% of brokerage. Indian (sample rates): exchange 0.00297%, SEBI 0.0001%, IPFT 0.0001%, STT 0.1%, stamp duty
+ * 0.015%, GST 18% on brokerage + exchange + SEBI; brokerage is what's left of the 0.3%, so the total still matches Req. */
+export function feesFor(orderUsd: number, market: 'usd' | 'inr' = 'usd') {
+  const total = orderUsd * 0.003
+  if (market === 'inr') {
+    const exchange = orderUsd * 0.0000297
+    const sebi = orderUsd * 0.000001
+    const ipft = orderUsd * 0.000001
+    const stt = orderUsd * 0.001
+    const stamp = orderUsd * 0.00015
+    const brokerage = (total - exchange - sebi - ipft - stt - stamp - 0.18 * (exchange + sebi)) / 1.18
+    const gst = 0.18 * (brokerage + exchange + sebi)
+    return {
+      total,
+      brokerage,
+      charges: [{ label: 'Exchange charges', value: exchange }, { label: 'SEBI turnover charges', value: sebi }, { label: 'IPFT charges', value: ipft }],
+      taxes: [{ label: 'GST', value: gst }, { label: 'STT / CTT', value: stt }, { label: 'State stamp duty', value: stamp }],
+    }
+  }
   const brokerage = orderUsd * 0.0025
-  const taxes = brokerage * 0.18
-  const charges = orderUsd * 0.00005
-  return { total: brokerage + taxes + charges, brokerage, charges, taxes }
+  return {
+    total,
+    brokerage,
+    charges: [{ label: 'IFSCA turnover fee', value: orderUsd * 0.00005 }],
+    taxes: [{ label: 'GST', value: brokerage * 0.18 }],
+  }
 }
+
+const sum = (rows: { value: number }[]) => rows.reduce((a, r) => a + r.value, 0)
 
 /** The SL order pad drawn behind (its own screen, us-stocks-41, stays put: this is a sheet over it), with the fee sheet on top. */
 export function FeeBreakdownScreen({ backdrop }: { backdrop?: boolean }) {
@@ -39275,13 +41316,42 @@ export function FeeBreakdownScreen({ backdrop }: { backdrop?: boolean }) {
   return <OrderPad config={orderPads[tradeIds.T08]} backdrop sheet={backdrop ? undefined : <FeeBreakdownSheet onClose={() => back(tradeIds.T08)} />} />
 }
 
-/** Fee Breakdown: fixed Figma amounts (the SL screen), or the fees on `orderUsd` (order pad V2's "Req." link). */
+/** Fee Breakdown: the T11 Figma total (the SL screen), or the fees on `orderUsd` (order pad V2's "Req." link). */
 export function FeeBreakdownSheet({ onClose, orderUsd }: { onClose: () => void; orderUsd?: number }) {
-  const fees = orderUsd === undefined ? FEES : feesFor(orderUsd)
-  // On the Indian pad (₹, padMoney.tsx) the last fee is the exchange's, not IFSCA's.
-  const exchangeFee = usePadCurrency() === 'inr' ? 'Exchange transaction fee' : 'IFSCA turnover fee'
+  const market = usePadCurrency() === 'inr' ? 'inr' : 'usd'
+  const fees = feesFor(orderUsd ?? FIGMA_ORDER, market)
   const layer = useSheetLayer()
   const { open, close } = useSheetClose(onClose)
+  // Charges and Taxes start collapsed (26 Nov, the user): the chevron right after the label opens the sub-fees.
+  const [shown, setShown] = useState<Record<'Charges' | 'Taxes', boolean>>({ Charges: false, Taxes: false })
+  const group = (title: 'Charges' | 'Taxes', rows: { label: string; value: number }[], total?: number) => (
+    <KeyValueList
+      aria-label={title}
+      className={styles.group}
+      total={total === undefined ? undefined : { label: 'Estimated fee', value: <PadAmount value={total} /> }}
+    >
+      <KeyValueRow
+        className={styles.head}
+        label={
+          // As Balance details: the label and its chevron are one tap target (L3 ghost sm, its box cleared).
+          <Button
+            variant="ghost"
+            size="sm"
+            className={styles.toggle}
+            iconRight={<Icon icon={msKeyboardArrowDown} size={16} />}
+            aria-label={`${shown[title] ? 'Hide' : 'Show'} ${title.toLowerCase()} breakdown`}
+            aria-expanded={shown[title]}
+            onClick={() => setShown((now) => ({ ...now, [title]: !now[title] }))}
+          >
+            {title}
+          </Button>
+        }
+        value={<PadAmount value={sum(rows)} />}
+      />
+      {shown[title] &&
+        rows.map((r) => <KeyValueRow key={r.label} size="sm" className={styles.sub} label={r.label} value={<PadAmount value={r.value} />} />)}
+    </KeyValueList>
+  )
   return (
     <BottomSheet
       open={open}
@@ -39292,7 +41362,7 @@ export function FeeBreakdownSheet({ onClose, orderUsd }: { onClose: () => void; 
         <BottomSheetHeader
           heading="Fee breakdown"
           headingId="fee-title"
-          description="Approximate — the final fee may vary slightly at the time of execution."
+          description="The amounts are approximate and may vary slightly at the time of execution."
         />
       }
       footer={
@@ -39301,11 +41371,26 @@ export function FeeBreakdownSheet({ onClose, orderUsd }: { onClose: () => void; 
         </ButtonGroup>
       }
     >
-      <KeyValueList aria-label="Fee breakdown" total={{ label: 'Estimated fee', value: <PadAmount value={fees.total} /> }}>
-        <KeyValueRow label={<TwoLineLabel top="Brokerage" sub="(0.25% of the order value)" />} value={<PadAmount value={fees.brokerage} />} />
-        <KeyValueRow label={<TwoLineLabel top="GST" sub="(18% on brokerage)" />} value={<PadAmount value={fees.taxes} />} />
-        <KeyValueRow label={exchangeFee} value={<PadAmount value={fees.charges} />} />
-      </KeyValueList>
+      <Card className={styles.fees}>
+        <Stack gap="16">
+          <Stack gap="04" className={styles.group}>
+            <KeyValueList aria-label="Brokerage">
+              <KeyValueRow
+                className={styles.head}
+                label={market === 'inr' ? 'Brokerage' : 'Brokerage (0.25%)'}
+                value={<PadAmount value={fees.brokerage} />}
+              />
+            </KeyValueList>
+            <p className={styles.note}>
+              {market === 'inr'
+                ? 'Note: We will block 2.5% of the order value as brokerage margin. However, any brokerage amount greater than ₹20 per order will be refunded at the end of the day.'
+                : 'Note: We will block 2.5% of the order value as brokerage margin. However, any brokerage amount greater than $0.25 per order will be refunded at the end of the day.'}
+            </p>
+          </Stack>
+          {group('Charges', fees.charges)}
+          {group('Taxes', fees.taxes, fees.total)}
+        </Stack>
+      </Card>
     </BottomSheet>
   )
 }
@@ -39393,7 +41478,8 @@ export function LeverageCard() {
           <div className={padCard.head} onPointerDown={(e) => e.preventDefault()} onClick={toggle}>
             <PadCardTile icon={msBoltFill} tone="success" />
             <p id={titleId} className={padCard.title}>
-              Boost returns by <span className={styles.chosen}>{LEVERAGE}x</span>
+              {/* 30 Nov, the user: once it's on, the title says so. */}
+              {on ? 'Returns will be boosted by' : 'Boost returns by'} <span className={styles.chosen}>{LEVERAGE}x</span>
             </p>
             <Switch size="sm" checked={on} onChange={toggle} onClick={(e) => e.stopPropagation()} aria-labelledby={titleId} />
           </div>
@@ -39409,6 +41495,7 @@ export function LeverageCard() {
           </div>
       </PadCard>
       <LeverageSheet
+        multiplier={LEVERAGE}
         open={sheet}
         onClose={() => setSheet(false)}
         onConfirm={() => {
@@ -39416,7 +41503,7 @@ export function LeverageCard() {
           setOn(true)
         }}
       />
-      <LeverageSheet mode="explain" open={explainer} onClose={() => setExplainer(false)} onConfirm={() => setExplainer(false)} />
+      <LeverageSheet mode="explain" multiplier={LEVERAGE} open={explainer} onClose={() => setExplainer(false)} onConfirm={() => setExplainer(false)} />
     </>
   )
 }
@@ -39448,6 +41535,13 @@ export function LeverageCard() {
 .up { color: var(--l3-content-accent-success-default); }
 .down { color: var(--l3-content-accent-error-default); }
 
+/* Under the example: Boost is MTF under its terms. */
+.mtf { margin: 0; font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+
+/* "By proceeding you agree to the Terms & Conditions": a full row of its own in the dock, under the button. */
+.terms { margin: 0; font: var(--l3-text-description-12); color: var(--l3-content-secondary); text-align: center; }
+.link { padding: 0; border: 0; background: none; font: var(--l3-text-label-12); color: var(--l3-content-accent-discover-default); cursor: pointer; }
+
 /* In the dock above Confirm (24 Nov, the user's call): the row is 24 tall, the box's own height, so it sits the dock's 12
    gap above the button (a 48 row read as extra space), plus 8: 20 to Confirm (24 Nov, user). The checkbox's 48 tap
    target still reaches past the row. */
@@ -39474,6 +41568,9 @@ export function LeverageCard() {
 // ~/minted reference, "Combined asset page: Activate leverage confirmation sheet"). It explains leverage with a
 // $100 example at 1x and 3x, warns about liquidation, and has "Don't show this again" (ticked, as in Minted) +
 // Confirm. Confirm switches the card on; closing the sheet (backdrop, drag) leaves it off.
+// 26 Nov (the user's call, from production's "About Boost"): the card says Boost, so the sheet does too; the example's
+// second row is the card's multiplier (was 3x against the card's 4x); a line that Boost is a simplified MTF under its
+// terms; "By proceeding you agree to the Terms & Conditions" under the button. Indian pad only (US stocks have no Boost).
 // FLAG: copy hard-coded like the rest of the pad (no copy.ts in this flow yet).
 // FLAG: the example table is hand-laid (LeverageSheet.module.css) — L3 has no table.
 import { useId, useState } from 'react'
@@ -39498,17 +41595,13 @@ export function leverageSheetSeen(): boolean {
   }
 }
 
-const EXAMPLE = [
-  { leverage: 1, move: 1 },
-  { leverage: 3, move: 3 },
-]
-
 /**
  * `activate` (the first switch-on): Confirm + "Don't show this again". `explain` (a tap on the card's info strip, 19 Nov,
  * the user's call): the same explainer, read-only — "Got it" closes it, no checkbox.
  */
-export function LeverageSheet({ open, onClose, onConfirm, mode = 'activate' }: { open: boolean; onClose: () => void; onConfirm: () => void; mode?: 'activate' | 'explain' }) {
+export function LeverageSheet({ open, onClose, onConfirm, mode = 'activate', multiplier }: { open: boolean; onClose: () => void; onConfirm: () => void; mode?: 'activate' | 'explain'; multiplier: number }) {
   const explain = mode === 'explain'
+  const example = [1, multiplier]
   // The example's investment: $100 on the US pad, ₹10,000 on the Indian pad (padMoney.tsx); a 1% move scales with it.
   const invest = usePadCurrency() === 'inr' ? 10000 : 100
   const money = usePadMoney()
@@ -39531,7 +41624,7 @@ export function LeverageSheet({ open, onClose, onConfirm, mode = 'activate' }: {
       onClose={onClose}
       container={layer}
       aria-labelledby={headingId}
-      header={<BottomSheetHeader size="sm" heading={explain ? 'How leverage works' : 'Activate leverage'} headingId={headingId} description="Leverage multiplies your gains and your losses." />}
+      header={<BottomSheetHeader size="sm" heading={explain ? 'How Boost works' : 'Activate Boost'} headingId={headingId} description="Boost multiplies your gains and your losses." />}
       footer={
         <ButtonGroup aria-label="Leverage">
           {/* In the dock, just above Confirm (24 Nov, the user's call): a non-button child takes a full row of its own. */}
@@ -39542,6 +41635,12 @@ export function LeverageSheet({ open, onClose, onConfirm, mode = 'activate' }: {
           {explain
             ? <Button size="lg" onClick={onClose}>Got it</Button>
             : <Button size="lg" onClick={confirm}>Confirm</Button>}
+          {/* Under the button (26 Nov, the user's call). */}
+          <p className={styles.terms}>
+            By proceeding you agree to the{' '}
+            {/* The terms themselves (not in the prototype). */}
+            <button type="button" className={styles.link}>Terms & Conditions</button>
+          </p>
         </ButtonGroup>
       }
     >
@@ -39549,19 +41648,20 @@ export function LeverageSheet({ open, onClose, onConfirm, mode = 'activate' }: {
         <div className={styles.table} role="table" aria-label={`Example with ${money(invest, { decimals: 0 })}`}>
           <Grid columns={4} gap="00" className={`${styles.row} ${styles.head}`} role="row">
             <span role="columnheader">Investment</span>
-            <span role="columnheader">Leverage</span>
+            <span role="columnheader">Boost</span>
             <span role="columnheader">Price +1%</span>
             <span role="columnheader">Price −1%</span>
           </Grid>
-          {EXAMPLE.map(({ leverage, move }) => (
+          {example.map((leverage) => (
             <Grid key={leverage} columns={4} gap="00" className={styles.row} role="row">
               <span role="cell"><PadAmount value={invest} decimals={0} /></span>
               <span role="cell">{leverage}x</span>
-              <span role="cell" className={styles.up}><PadAmount value={(move * invest) / 100} decimals={0} sign /></span>
-              <span role="cell" className={styles.down}><PadAmount value={(-move * invest) / 100} decimals={0} /></span>
+              <span role="cell" className={styles.up}><PadAmount value={(leverage * invest) / 100} decimals={0} sign /></span>
+              <span role="cell" className={styles.down}><PadAmount value={(-leverage * invest) / 100} decimals={0} /></span>
             </Grid>
           ))}
         </div>
+        <p className={styles.mtf}>Boost is a simplified version of MTF. The risks are the same, and all Boost orders follow the MTF terms.</p>
       </Stack>
     </BottomSheet>
   )
@@ -40032,7 +42132,7 @@ function GlassRing({ frozen }: { frozen: boolean }) {
 .error { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); }
 
 /* Dock: optional note, then Avail. · Req. and the action. */
-.dock { --app-dock-surface: var(--l3-surface-primary); background: var(--app-dock-surface); }
+.dock { --app-dock-surface: var(--l3-surface-default); background: var(--app-dock-surface); }
 .note { margin: 0; padding: var(--l3-spacing-12) var(--l3-spacing-16); font: var(--l3-text-label-12); color: var(--l3-content-secondary); text-align: center; }
 .dockBody { display: flex; flex-direction: column; gap: var(--l3-spacing-12); padding: var(--l3-spacing-12) var(--l3-spacing-16) var(--l3-spacing-16); border-top: 1px solid var(--l3-border-light); }
 .funds { display: flex; justify-content: space-between; font: var(--l3-text-label-12); }
@@ -40324,13 +42424,14 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 
 .helper { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-secondary); text-align: center; white-space: nowrap; }
 .helperLine + .helperLine { margin-left: var(--l3-spacing-08); }
+.netPositions { margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-secondary); text-align: center; }
 .error { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); text-align: center; }
 
 /* Limit / trigger price cards: PriceField.tsx (one component for every price card, 19 Nov). */
 
 /* Dock: the note strip, Balance · Approx. req., the main button, then the keypad. The note sits above the dock's
    hairline (on the page, outside the button dock); the hairline opens the dock itself. */
-.dock { --app-dock-surface: var(--l3-surface-primary); background: var(--app-dock-surface); }
+.dock { --app-dock-surface: var(--l3-surface-default); background: var(--app-dock-surface); }
 .note { margin: 0; padding: var(--l3-spacing-08) var(--l3-spacing-16); font: var(--l3-text-label-12); color: var(--l3-content-secondary); text-align: center; }
 .dockBody { padding: var(--l3-spacing-12) var(--l3-spacing-16); border-top: 1px solid var(--l3-border-light); }
 .funds { font: var(--l3-text-label-12); }
@@ -40359,6 +42460,8 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
    round like the tab track, border only, no fill (23 Nov, the user's call; L3 gap: no outline-only icon button). */
 .tpslSettings.tpslSettings { --btn-surface: transparent; --btn-radius: var(--l3-radius-full); }
 .ctaInr { font: var(--l3-text-heading-14); white-space: pre; } /* 2 smaller than the label (Heading/16), same weight */
+/* "QTY" after the share count, smaller than the label (30 Nov, user: "make QTY small"). */
+.qty { font: var(--l3-text-heading-12); white-space: pre; }
 
 /* "Req." opens the fee sheet: secondary text, underlined like a link (L3 gap: no link-style Button). */
 .reqLink.reqLink { color: var(--l3-content-secondary); text-decoration: underline; text-underline-offset: var(--l3-spacing-02); }
@@ -40434,6 +42537,15 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
   user-select: none;
 }
 .slToggle:active { background: var(--l3-surface-secondary); }
+/* V7: a hairline between Share and the TP/SL switch (26 Nov, user), 20 tall, 12 from the icon and from "TP/SL" (the
+   actions' 8 gap + 4). L3 gap: Actionbar has no divider between actions. */
+.barDivider {
+  flex: none;
+  width: 1px; /* 1px hairline */
+  height: var(--l3-size-20);
+  margin-inline: var(--l3-spacing-04);
+  background: var(--l3-border-light);
+}
 
 /* V8: the amount card's left label ("Quantity"), over the Amount / Shares switch. */
 .qtyLabel { font: var(--l3-text-label-14); color: var(--l3-content-primary); }
@@ -40454,6 +42566,45 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 .cardChips.cardChips { gap: calc(var(--l3-spacing-08) - 2px); }
 /* V8 chips at least 40 wide, not L3's 48 pill minimum (24 Nov, user). L3 gap: no smaller pill minimum. */
 .cardChips.cardChips [role='tab'][data-appearance='pill']:not([data-icon-only]) { min-width: var(--l3-size-40); }
+/* Indian pad: "Quantity" above the big share count (27 Nov, user: the number had no label). */
+/* "QTY" in front of the Indian pad's share count (27 Nov, user), 8 off the number. */
+/* Out of the flow, so the number stays centred (27 Nov, user: "keep the number center aligned"). */
+.amountRow:has(.qtyPrefix) { position: relative; }
+.qtyPrefix { position: absolute; right: calc(100% + var(--l3-spacing-08)); top: 50%; transform: translateY(-50%); white-space: nowrap; font: var(--l3-text-label-14); color: var(--l3-content-secondary); }
+
+/* The dock's button row: one button, or Buy (secondary) + Add money side by side when the balance is short. The second
+   column grows from 0 so the Buy button shrinks into its half rather than jumping; colours cross over meanwhile. */
+.ctaRow {
+  display: grid;
+  grid-template-columns: 1fr 0fr;
+  column-gap: 0;
+  transition:
+    grid-template-columns var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    column-gap var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+.ctaRow[data-split] { grid-template-columns: 1fr 1fr; column-gap: var(--l3-spacing-12); }
+.ctaMain { min-width: 0; white-space: nowrap; transition: background-color var(--l3-motion-duration-medium) var(--l3-motion-easing-standard), color var(--l3-motion-duration-medium) var(--l3-motion-easing-standard), box-shadow var(--l3-motion-duration-medium) var(--l3-motion-easing-standard), border-color var(--l3-motion-duration-medium) var(--l3-motion-easing-standard); }
+.ctaSecond {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+.ctaRow[data-split] .ctaSecond { opacity: 1; transition-delay: 60ms; }
+.ctaSecond > * { min-width: max-content; }
+@media (prefers-reduced-motion: reduce) {
+  .ctaRow, .ctaMain { transition: none; }
+}
+
+/* The disabled main button's line, stronger than L3's border/disabled (5%): 8% in light, 10% in dark (30 Nov, user).
+   FLAG (L3 gap): border/disabled at 5% reads too faint here; L3 has no stronger disabled border token. */
+.ctaMain { --btn-border-disabled: var(--app-cta-border-disabled); --btn-sell-border-disabled: var(--app-cta-border-disabled); } /* local token, src/local-tokens.css; Sell reads its own hook */
+/* Disabled Sell looks exactly like disabled Buy (30 Nov, user: "same as the buy button disable state, copy all styles"):
+   Brand's disabled fill and text instead of Secondary's clear fill, through L3 Button's Sell hooks. */
+.ctaMain {
+  --btn-sell-surface-disabled: var(--l3-button-brand-surface-disabled);
+  --btn-sell-content-disabled: var(--l3-button-brand-content-disabled);
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/OrderPadV2.tsx`
@@ -40474,19 +42625,20 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 // FLAG: duplicates the app's Indian order pad (src/flows/stocks) for US stocks.
 // Flow option "Order pad" = india (20 Nov, the user's call): the same screens as an Indian stock's pad — RELIANCE, in ₹
 // (indianPad.ts) — with the production Indian pad's controls in this layout: NSE / BSE in the header, Delivery / Intraday
-// / MTF tabs under it (no MTF on BSE), a validity at the right of Market / Limit / SL (Market: Day / Instant; Limit: Day → Instant → Year, cycled; SL: Day / Year; not on Intraday), SL's second
+// / MTF tabs under it (no MTF on BSE), a validity at the right of Market / Limit / SL (Market: Day / Instant; Limit: Day → Instant → Year, cycled; SL: Day / Year; Intraday: Day / Instant on all three), SL's second
 // price Limit ⇄ Market ("At market"), Intraday's "Margin (5x)" in place of Req.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
 import { Avatar } from '@l3/components/Avatar'
 import { Button } from '@l3/components/Button'
+import { Grid } from '@l3/components/Grid'
 import { PriceChange } from '@l3/components/PriceChange'
 import { Select } from '@l3/components/Select'
 import { Stack } from '@l3/components/Stack'
 import { Icon } from '@l3/components/Icon'
 import { Switch } from '@l3/components/Switch'
 import { Tab, Tabs } from '@l3/components/Tabs'
-import { msAdd } from '@l3/icons/material'
+import { msAdd, msShare } from '@l3/icons/material'
 import { Tooltip } from '@l3/components/Tooltip'
 import { lmAutoTpSl, lmSwitchArrowVertical } from '@l3/icons/lemonnade' // lmAutoTpSl: the V3 / V4 TP/SL button, not a gear (23 Nov, user)
 import { SlGuide } from './SlGuide'
@@ -40501,15 +42653,23 @@ import { usShortName } from '../../../../shared/data/usShortNames'
 import { inShortName } from '../../../../shared/data/inShortNames'
 import { al, forCurrentStock } from './format'
 import type { Derived, OrderPadConfig, OrderType, PadChip, PadMode } from './types'
-import { usePadVersion, usePriceCards, useTpslCard, useAmountBox, useAmountCard, useAmountCardStacked, useAmountGlow, useAmountSize, useOrderTypesLeft, useValidityPlace } from './version'
+import { usePadVersion, usePriceCards, useTpslCard, useAmountBox, useAmountCard, useAmountCardStacked, useAmountGlow, useAmountSize, useOrderTypesLeft, useValidityPlace, useIntradayPosition, useShareIcon } from './version'
 import { LeverageCard } from './LeverageCard'
+import { tradeIds } from './ids'
 import { TPSL_INDIA, TPSL_US, TpslControl } from './Tpsl'
+import { DisclosedQtyControl } from './DisclosedQty'
+import { SELL_TPSL, useSellTpsl } from './SellTpsl'
 import { FeeBreakdownSheet } from './FeeBreakdown'
 import { CHARGE_FACTOR } from './orderPads'
 import { PriceField, PriceFieldBox } from './PriceField'
 import { PadAmount, PadCurrencyProvider, usePadMoney, usePadSymbol } from './padMoney'
+import { marketPadNote, usePadMarket } from './marketNotes'
 import { LIMIT_VALIDITY_LABELS, NEXT_LIMIT_VALIDITY, PRODUCT_LABELS, indianPadFor, productsOn, requiredFor, setIndianPad, useIndianPad, validityPrefix, type Product } from './indianPad'
 import styles from './OrderPadV2.module.css'
+import { Reveal } from '../../../../shared/ui/Reveal'
+
+/** The "QTY" in front of the Indian pad's share count — hidden for now (27 Nov, user). */
+const QTY_PREFIX = false
 
 /** Buy, shares mode: +1 / +5 / +10 / +20 shares (the amount's +$10 … row, in shares). */
 const SHARE_CHIPS: PadChip[] = [1, 5, 10, 20].map((n) => ({ label: `+${n}`, apply: (value: number) => value + n }))
@@ -40575,6 +42735,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const symbol = usePadSymbol()
   const india = config.currency === 'inr'
   const indian = useIndianPad()
+  // The prototype's Market setting: pre-open / closed / holiday change the note (marketNotes.ts).
+  const padMarket = usePadMarket()
   // The US pad always shows what the order is worth in ₹ (in the Buy button), whatever the app's ₹ setting: you pay in
   // from an Indian bank, so the ₹ figure is part of deciding the order. The Indian pad is in ₹ already.
   const rate = useUsdInrRate()
@@ -40589,26 +42751,38 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     : usShortName(config.stock.symbol, usStock.sym === config.stock.symbol ? usStock.name : config.stock.symbol)
   // Indian pad: SL's second price at market (no limit price).
   const slAtMarket = india && config.type === 'sl' && indian.slAtMarket
-  // Indian pad: the validity (Delivery and MTF; Intraday orders end with the day). Market: Day ⇄ Instant (Day by
+  // Indian pad: the validity (Intraday: Day ⇄ Instant on every type, below). Market: Day ⇄ Instant (Day by
   // default); SL: Day ⇄ Year (Year by default); Limit: Day / Instant / Year, picked in a sheet (Year by default).
-  const validity = india && indian.product !== 'intraday'
+  // Indian sell pad (27 Nov, user; the live app): its SL tab is TP/SL — a take profit / stop loss on the shares held
+  // (SellTpsl.tsx) in place of the amount, chips, validity and prices. Its top bar has no TP/SL switch.
+  const sellTpslPad = india && config.side === 'sell'
+  const sellTpslTab = sellTpslPad && config.type === 'sl'
+  const [tpslAvg] = useState(() => Math.round(config.stock.price * 0.95 * 20) / 20) // prototype: the average buy price, 5% under the LTP
+  const sellTpsl = useSellTpsl({ ltp: config.stock.price, avg: tpslAvg, held: sellTpslPad ? Number(config.avail) || 0 : 0 })
+  // Intraday (27 Nov, user): Day ⇄ Instant on every order type (the order ends with the day either way, no Year).
+  const intraday = indian.product === 'intraday'
+  const validity = india && !sellTpslTab
   const validityPlace = useValidityPlace()
   const validityLabel =
-    config.type === 'market' ? (indian.marketValidity === 'instant' ? 'Instant' : 'Day')
-      : config.type === 'limit' ? LIMIT_VALIDITY_LABELS[indian.limitValidity]
-        : indian.validity === 'day' ? 'Day' : 'Year'
+    intraday ? (indian.intradayValidity === 'instant' ? 'Instant' : 'Day')
+      : config.type === 'market' ? (indian.marketValidity === 'instant' ? 'Instant' : 'Day')
+        : config.type === 'limit' ? LIMIT_VALIDITY_LABELS[indian.limitValidity]
+          : indian.validity === 'day' ? 'Day' : 'Year'
   const validityNext =
-    config.type === 'market' ? (indian.marketValidity === 'instant' ? 'Day' : 'Instant')
-      : config.type === 'limit' ? LIMIT_VALIDITY_LABELS[NEXT_LIMIT_VALIDITY[indian.limitValidity]]
-        : indian.validity === 'day' ? 'Year' : 'Day'
+    intraday ? (indian.intradayValidity === 'instant' ? 'Day' : 'Instant')
+      : config.type === 'market' ? (indian.marketValidity === 'instant' ? 'Day' : 'Instant')
+        : config.type === 'limit' ? LIMIT_VALIDITY_LABELS[NEXT_LIMIT_VALIDITY[indian.limitValidity]]
+          : indian.validity === 'day' ? 'Year' : 'Day'
   const onValidity = () =>
-    setIndianPad(config.type === 'market' ? { marketValidity: indian.marketValidity === 'day' ? 'instant' : 'day' }
-      : config.type === 'limit' ? { limitValidity: NEXT_LIMIT_VALIDITY[indian.limitValidity] }
-        : { validity: indian.validity === 'day' ? 'year' : 'day' })
+    setIndianPad(intraday ? { intradayValidity: indian.intradayValidity === 'day' ? 'instant' : 'day' }
+      : config.type === 'market' ? { marketValidity: indian.marketValidity === 'day' ? 'instant' : 'day' }
+        : config.type === 'limit' ? { limitValidity: NEXT_LIMIT_VALIDITY[indian.limitValidity] }
+          : { validity: indian.validity === 'day' ? 'year' : 'day' })
   const priceCards = usePriceCards()
   // TP/SL card V3 (flow option "TP/SL card", 23 Nov, the user's call): Market / Limit / SL centred, with a settings
   // button at the row's right edge that opens the TP/SL sheet (TpslControl, through tpslOpen).
   const tpslCard = useTpslCard()
+  const shareIcon = useShareIcon()
   const amountBox = useAmountBox() // V5 / V6: the amount section in a bounding box
   const amountCard = useAmountCard() // V8: the amount in a card, its label and switch at the left
   const amountCardStacked = useAmountCardStacked() // V9: the same card, label on top, the amount under it
@@ -40695,6 +42869,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
           : [...(india ? [1000, 5000, 10000] : [10, 50, 100]).map(addAmountChip), { label: 'Max', apply: () => balance / required(1) }]
   const ctaInr = !india && orderValue > 0 && !short ? formatInr(orderValue * rate, { decimals: 0 }) : undefined
   const ctaLabel = short ? 'Add money' : config.cta.label
+  // Indian pad: the button says how many shares it places, "Buy 22 QTY" (27 Nov, user: the number typed had no label).
+  const ctaQty = india && !short && mode === 'shares' && Number(amountText) > 0 ? Number(amountText).toLocaleString('en-IN') : undefined
   // Nothing entered (amount or shares at 0): Buy / Sell is disabled until there is (20 Nov, the user's call). Only the
   // button that places the order: Add money (an empty wallet) stays live.
   const placesOrder = config.cta.label === 'Buy' || config.cta.label === 'Sell'
@@ -40703,6 +42879,19 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     : (placesOrder && !(value > 0)) || (typeof config.cta.disabled === 'function' ? config.cta.disabled(derived) : config.cta.disabled)
   const goTo = (key: keyof NonNullable<OrderPadConfig['to']>) => (config.to?.[key] ? () => go(config.to![key]!) : undefined)
   const onCta = short ? () => go(ADD_MONEY) : goTo('cta')
+  // Buying more than the balance covers, with some balance (27 Nov, user; the live Indian pad): the dock splits into
+  // "Buy <what the balance buys>" (secondary, places that smaller order) and Add money (brand). Shares on the Indian pad
+  // and in the shares mode ("Buy 356 qty"); the amount in the amount mode ("Buy $412.30"). Nothing affordable → Add money alone.
+  const affordableShares = unitPrice > 0 ? (india ? Math.floor(balance / required(unitPrice)) : Math.floor((balance / required(unitPrice)) * 10000) / 10000) : 0
+  const affordableAmount = Math.floor((balance / required(1)) * 100) / 100
+  const partial = short && balance > 0 && (mode === 'shares' ? affordableShares > 0 : affordableAmount > 0)
+  // 30 Nov, the user: "QTY" smaller than the count (styles.qty).
+  const partialLabel = mode === 'shares' ? <>Buy {affordableShares.toLocaleString('en-IN')}<span className={styles.qty}> QTY</span></> : `Buy ${money(affordableAmount)}`
+  const onPartial = () => {
+    setValue(config.mode === 'amount' ? (mode === 'shares' ? affordableShares * unitPrice : affordableAmount) : mode === 'shares' ? affordableShares : affordableAmount / unitPrice)
+    // The pad's own order target; a pad whose button is always Add money (T04 Short of money) places it via Order processing.
+    go(config.cta.label === 'Buy' && config.to?.cta ? config.to.cta : tradeIds.T12)
+  }
   // "Req." is always a link (19 Nov, the user's call): a pad with its own target goes there (SL → the Fee Breakdown
   // screen); every other pad opens the same Fee Breakdown sheet over itself, with the fees on this order.
   const [feesOpen, setFeesOpen] = useState(false)
@@ -40839,11 +43028,29 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         tpslCard === 'v7' ? (
           // V7 (23 Nov, user): V4's top bar with a labelled L3 Switch in place of the settings button.
           <>
-            {/* The whole pill (text, switch and the room round them) is the tap target (24 Nov, user). */}
-            <label className={styles.slToggle}>
-              <span>{(padVersion === 'india' ? TPSL_INDIA : TPSL_US).title}</span>
-              <Switch size="sm" checked={slOn} onChange={(e) => turnSl(e.target.checked)} />
-            </label>
+            {/* Share, as the live app's pad (26 Nov, user): an L3 ghost action, then a hairline, then the TP/SL switch.
+                EDGE CASE: in the live app it shows only on some (internal staff) accounts, not for a normal user; the
+                condition and what it shares are unknown (maybe internal testing). Developers: confirm with product and
+                show it only when that condition holds. The prototype hides it by default: Settings → Trade → "Share icon (edge case)". */}
+            {shareIcon && (
+              <>
+                <ActionbarAction
+                  variant="ghost"
+                  icon={msShare}
+                  label={`Share ${stockName}`}
+                  onClick={() => { navigator.share?.({ title: stockName, url: window.location.href }).catch(() => {}) }}
+                />
+                <span className={styles.barDivider} aria-hidden="true" />
+              </>
+            )}
+            {/* The whole pill (text, switch and the room round them) is the tap target (24 Nov, user). Not on the
+                Indian sell pad: its TP/SL is a tab (27 Nov, user). */}
+            {!sellTpslPad && (
+              <label className={styles.slToggle}>
+                <span>{(padVersion === 'india' ? TPSL_INDIA : TPSL_US).title}</span>
+                <Switch size="sm" checked={slOn} onChange={(e) => turnSl(e.target.checked)} />
+              </label>
+            )}
           </>
         ) : tpslCard === 'v4' ? (
           // First-time hint (23 Nov, user): a blue L3 Tooltip with ✕ under the settings button, until it's closed or the
@@ -40887,20 +43094,54 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   // Day is the only validity for US orders: Limit / SL notes say so. The Indian pad's say the validity picked.
   // A Market order says nothing unless it's Instant.
   const notePrefix = india ? validityPrefix(indian, config.type) : config.type === 'market' ? '' : 'Day order · '
-  const note = derived.note ? `${notePrefix}${forCurrentStock(derived.note)}` : undefined
-  const footer = (
+  const marketNote = marketPadNote(padMarket, config.type, config.side, derived.note)
+  const note = marketNote ? `${notePrefix}${forCurrentStock(marketNote)}` : undefined
+  // Indian sell pad, TP/SL tab: TP/SL Qty · Est. P/L, and Apply (not a money button: it places no trade now). Apply goes
+  // back to the stock page (prototype; the live app confirms there).
+  const footer = sellTpslTab ? (
     <div className={styles.dock}>
-      {note && <p className={styles.note}>{note}</p>}
+      <Stack gap="12" className={styles.dockBody}>
+        {sellTpsl.funds}
+        <Button size="lg" fullWidth disabled={!sellTpsl.valid} onClick={() => back(config.back)}>{SELL_TPSL.apply}</Button>
+      </Stack>
+      <KeypadSlide open={sellTpsl.typing}>
+        <Keyboard onKey={sellTpsl.onKey} decimal />
+      </KeypadSlide>
+    </div>
+  ) : (
+    <div className={styles.dock}>
+      <Reveal show={Boolean(note)}><p className={styles.note}>{note}</p></Reveal>
       <Stack gap="12" className={styles.dockBody}>
         <Stack direction="horizontal" justify="between" align="center" className={styles.funds}>
           <span><span className={styles.muted}>{config.availLabel === 'Avail.' ? 'Balance:' : config.availLabel}</span> <strong><PadAmount text={config.avail} /></strong></span>
           <Stack direction="horizontal" gap="04" align="center">{reqLabel}{derived.req && <strong>{derived.req}</strong>}</Stack>
         </Stack>
-        <Button variant={config.side === 'buy' ? 'brand' : 'sell'} size="lg" fullWidth disabled={ctaDisabled} onClick={onCta}>
-          {ctaLabel}
-          {/* The order's value in ₹ after the label ("Buy · ₹9,345"), same weight as the label, 2 smaller. */}
-          {ctaInr && <span className={styles.ctaInr}> · {ctaInr}</span>}
-        </Button>
+        {/* One row for both states (27 Nov, user: animate it): not enough balance for the shares → the Buy button shrinks to
+            the left half and turns secondary ("Buy 42 QTY", what the balance covers) while Add money grows in on the
+            right; back again when there's enough. FLAG: an even 2-up row of Large buttons in the pad's own dock (L3
+            ButtonGroup would add a second bar); the widths move with L3's motion tokens (no L3 split-button motion: L3 gap). */}
+        <div className={styles.ctaRow} data-split={partial || undefined}>
+          <Button
+            variant={partial ? 'secondary' : config.side === 'buy' ? 'brand' : 'sell'}
+            size="lg"
+            fullWidth
+            disabled={!partial && ctaDisabled}
+            onClick={partial ? onPartial : onCta}
+            className={styles.ctaMain}
+          >
+            {partial ? partialLabel : (
+              <>
+                {ctaLabel}
+                {ctaQty && <>{` ${ctaQty}`}<span className={styles.qty}> QTY</span></>}
+                {/* The order's value in ₹ after the label ("Buy · ₹9,345"), same weight as the label, 2 smaller. */}
+                {ctaInr && <span className={styles.ctaInr}> · {ctaInr}</span>}
+              </>
+            )}
+          </Button>
+          <div className={styles.ctaSecond} aria-hidden={!partial || undefined} inert={!partial || undefined}>
+            <Button variant="brand" size="lg" fullWidth onClick={onCta}>Add money</Button>
+          </div>
+        </div>
       </Stack>
       <KeypadSlide open={keypad}>
         <Keyboard onKey={onKey} decimal={decimals > 0} />
@@ -41031,7 +43272,14 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     />
     )
 
-  const fieldError = typeof config.fieldError === 'function' ? config.fieldError(derived) : config.fieldError
+  // Indian pad, Intraday tab only, with an open intraday position in this stock (developer feedback, 26 Nov): the current
+  // pad's "Net Positions: +1" under the quantity. Selling into a long intraday position is allowed, so the "no shares to
+  // sell" error doesn't apply there.
+  const intradayPosition = useIntradayPosition()
+  const netPositions = india && indian.product === 'intraday' && intradayPosition !== 0 ? intradayPosition : null
+  const coversPosition = netPositions !== null && netPositions > 0 && config.side === 'sell'
+  const noSharesError = coversPosition && !!derived.error && /no shares/i.test(derived.error)
+  const fieldError = noSharesError ? false : typeof config.fieldError === 'function' ? config.fieldError(derived) : config.fieldError
   const unitLabel = mode === 'amount' ? 'Amount' : 'Shares'
   const switchLabel = `${unitLabel}. Switch to ${mode === 'amount' ? 'shares' : 'amount'}`
 
@@ -41045,7 +43293,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       width={validityPlace === 'v3' ? 'hug' : 'fill'}
       className={styles.orderTypes}
       aria-label="Order type"
-      items={ORDER_TYPES}
+      items={sellTpslPad ? ORDER_TYPES.map((type) => (type.value === 'sl' ? { ...type, label: SELL_TPSL.tab } : type)) : ORDER_TYPES}
       value={tabValue}
       onChange={(type) => {
         const target = config.to?.[type]
@@ -41065,6 +43313,9 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       style={amountSize === '36' ? undefined : ({ '--pad-amount': `var(--app-orderpad-amount-${amountSize})` } as CSSProperties)}
     >
       {mode === 'amount' && <span className={styles.prefix}>{symbol}</span>}
+      {/* Indian pad (27 Nov, user): the big number is a share count — "QTY" in front of it, like the ₹ of an amount. */}
+      {/* Hidden for now (27 Nov, user: "keep it hidden for now"): set QTY_PREFIX to true to bring it back. */}
+      {QTY_PREFIX && india && mode !== 'amount' && <span className={styles.qtyPrefix} aria-hidden="true">QTY</span>}
       <input
         className={styles.amount}
         {...keypadFieldProps()}
@@ -41087,7 +43338,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     <Stack gap="08" align="center">
       {/* V3: Amount / Shares and the validity sit together above the amount, each hugging its label (20 Nov, the user's
           call); when a label changes size the row re-centres with a slide (switchRowRef). */}
-      {validityPlace === 'v3' && ((config.toggle && !india) || validity) && (
+      {/* Appears / leaves with the order (the sell pad's TP/SL tab has no validity): it makes room for itself (Reveal, 27 Nov, user). */}
+      <Reveal show={validityPlace === 'v3' && ((config.toggle && !india) || validity)} space="08" align="center">
         <Stack direction="horizontal" align="center" gap="12" className={styles.switchRow} ref={switchRowRef}>
           {config.toggle && !india && ( /* Indian stocks: shares only, no switch (24 Nov, user) */
             <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel}>
@@ -41101,8 +43353,11 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             </Select>
           )}
         </Stack>
-      )}
+      </Reveal>
       {amountField}
+      <Reveal show={netPositions !== null} space="08" align="center">
+        <p className={styles.netPositions}>Net Positions: {netPositions !== null && netPositions > 0 ? '+' : ''}{netPositions}</p>
+      </Reveal>
       {config.toggle && !india && validityPlace !== 'v3' && (
         <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel}>
           {unitLabel}
@@ -41190,6 +43445,9 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             </>
           )}
         </Stack>
+        {sellTpslTab ? (
+          <Stack gap="16" align="stretch" className={styles.fields} ref={fields}>{sellTpsl.body}</Stack>
+        ) : (
         <Stack gap="16" align="center" className={styles.fields}>
           {/* The amount is the same on every order type: it stays put while the part under it dissolves. V5 (23 Nov,
               user): the amount and its chips sit in one bounding box (the pad's price-card box). */}
@@ -41267,10 +43525,15 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
           <Stack gap="16" align="center" className={styles.fields} ref={fields}>
           {!amountBox && !amountCard && chipTabs}
           {/* No helper line under the amount: the order's ₹ value is in the Buy / Sell button. Only an error shows here. */}
-          {derived.error && <p className={styles.error}>{forCurrentStock(derived.error)}</p>}
+          {/* Errors and cards that come and go with a value or a toggle make room for themselves (Reveal, 27 Nov, user). */}
+          <Reveal show={Boolean(derived.error) && !noSharesError} space="16" align="center">
+            <p className={styles.error}>{derived.error ? forCurrentStock(derived.error) : null}</p>
+          </Reveal>
           {/* Indian pad, Delivery Market on NSE only (production: "Boost returns by 4X"; leverage is MTF, which BSE doesn't
               have): Minted's leverage card (Enable leverage upto 2x / 3x / 4x). */}
-          {india && indian.product === 'delivery' && indian.exchange === 'NSE' && config.type === 'market' && <LeverageCard />}
+          <Reveal show={india && indian.product === 'delivery' && indian.exchange === 'NSE' && config.type === 'market'} space="16" align="center">
+            <LeverageCard />
+          </Reveal>
           {/* Price cards (flow option "Price cards"): one card holding every price, a line between (merged, the default),
               or a card per price (separate, the earlier design, kept for A/B). */}
           {priceCards === 'merged' ? (
@@ -41291,8 +43554,12 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             blockRef={tpslBlock}
             onSetChange={setTpslSet}
           />
+          {/* Indian sell pad: "Advance options" at the far bottom, under the prices and TP/SL (27 Nov, user) → Disclosed
+              quantity (DisclosedQty.tsx): the sheet, then an applied card in the pill's place. */}
+          {sellTpslPad && <DisclosedQtyControl orderQty={Number(amountText) || 0} />}
         </Stack>
           </Stack>
+        )}
       </Stack>
       {sheet}
       {feesOpen && <FeeBreakdownSheet orderUsd={orderValue} onClose={() => setFeesOpen(false)} />}
@@ -41601,7 +43868,8 @@ import { forCurrentStock } from './format'
 import { tradeIds } from './ids'
 import { OrderLoader, ResultBadge, type LoaderPhase } from './OrderLoader'
 import { orderResults } from './orderResults'
-import { useProcessingAnimation } from './version'
+import { useOrderRejected, useProcessingAnimation } from './version'
+import { marketResultNote, usePadMarket } from './marketNotes'
 import type { OrderResultConfig } from './types'
 import styles from './OrderResultV2.module.css'
 
@@ -41619,8 +43887,11 @@ const headingOf = (title: string) => forCurrentStock(title).replace(/^(Yay!|Oops
 const orderScreens = new Set<string>(Object.entries(tradeIds).filter(([k]) => !k.startsWith('stock')).map(([, f]) => f))
 const isOrderScreen = (figma: string) => orderScreens.has(figma)
 
-/** Where processing goes: the buy order executed (T14). */
-const NEXT = tradeIds.T14
+/** Where processing goes: the buy order executed (T14), created (T13) while the pad's market isn't open (Market setting),
+ *  or not placed (T15) when the "Order result" setting is Rejected. */
+const EXECUTED = tradeIds.T14
+const CREATED = tradeIds.T13
+const REJECTED = tradeIds.T15
 /** The non-glass loaders' rotating step lines (Minted's). */
 const STEPS = ['Placing your order', 'Confirming with the exchange', 'Almost done']
 
@@ -41649,6 +43920,9 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
   const variant = useProcessingAnimation()
   const glass = variant === 'glass'
   const stock = currentStock()
+  const queued = usePadMarket().queued
+  const rejected = useOrderRejected()
+  const NEXT = rejected ? REJECTED : queued ? CREATED : EXECUTED
   const result = orderResults[NEXT]
   const [phase, setPhase] = useState<LoaderPhase>('run')
   const [step, setStep] = useState(0)
@@ -41676,7 +43950,7 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
       <div className={styles.page}>
         <Stack className={styles.centre} align="center" justify="center" role="status">
           <Stack align="center" gap="16">
-            <OrderLoader variant={variant} phase={phase} outcome="success" symbol={stock.sym} side="Buy" amount={amount} />
+            <OrderLoader variant={variant} phase={phase} outcome={rejected ? 'error' : 'success'} symbol={stock.sym} side="Buy" amount={amount} />
             {glass ? (
               <Stack align="center" gap="08" className={styles.lines}>
                 <p className={styles.side}>{side}</p>
@@ -41704,6 +43978,9 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
 }
 
 export function OrderResultV2({ config }: { config: OrderResultConfig }) {
+  // Order created (T13) names the market it waits on (Indian or US, and how: pre-open, closed, holiday).
+  const market = usePadMarket()
+  const note = config === orderResults[CREATED] ? (marketResultNote(market) ?? config.note) : config.note
   const { leave, go } = useUsNav()
   // Back leaves the whole order (pad, processing, result): to the page the order was started from (the stock or ETF
   // page), or the stock page when the result was opened straight from the list (19 Nov, the user's call).
@@ -41780,7 +44057,7 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
               <KeyValueRow key={label} label={label} value={<Usd text={value} align="end" />} />
             ))}
           </KeyValueList>
-          {config.note && <p className={styles.note}>{forCurrentStock(config.note)}</p>}
+          {note && <p className={styles.note}>{forCurrentStock(note)}</p>}
         </Section>
       </div>
     </Phone>
@@ -41912,6 +44189,7 @@ export const padCard = { head: styles.head, title: styles.title }
 .text { flex: 1; min-width: 0; align-self: stretch; margin: calc(-1 * var(--pf-pad)) 0 calc(-1 * var(--pf-pad)) calc(-1 * var(--pf-pad)); padding: var(--pf-pad) 0 var(--pf-pad) var(--pf-pad); cursor: text; }
 .label { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
 .hint { font: var(--l3-text-description-14); color: var(--l3-content-secondary); }
+.hintPrimary { color: var(--l3-content-primary); }
 .value { display: flex; align-items: center; font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
 /* A raw input sized to its text; the native caret is hidden and drawn instead (it only paints while the page has
    focus and hides in captures), as L3 TextField's Typing state. */
@@ -41925,6 +44203,8 @@ export const padCard = { head: styles.head, title: styles.title }
 /* On the Stepper's grey pill, L3's light-blue Small buttons blur into it: the enabled ± are white with the blue icon.
    L3 gap: Stepper has no on-grey button option. */
 .stepper.stepper[data-size] button:not(:disabled) { background: var(--l3-surface-primary); color: var(--l3-content-accent-discover-default); }
+/* A row that comes and goes in a Reveal (Tpsl LMT): its hairline sits on the row, inside the collapse. */
+.row + .revealRow .row { border-top: 1px solid var(--l3-border-light); } /* 1px hairline */
 ```
 
 ### `src/flows/us-stocks/screens/trade/PriceField.tsx`
@@ -41993,9 +44273,11 @@ export type PriceFieldProps = {
   stepper?: Omit<StepperProps, 'size'>
   /** A value that can't be typed ("At market", use 4): shown in place of the price; no Stepper. */
   fixed?: string
+  /** A label-only row's label in primary instead of secondary (sell pad TP/SL's Quantity, 27 Nov, user). */
+  primaryLabel?: boolean
 }
 
-export function PriceField({ label, unit, price, stepper, fixed }: PriceFieldProps) {
+export function PriceField({ label, unit, price, stepper, fixed, primaryLabel = false }: PriceFieldProps) {
   // $ on the US pad, ₹ on the Indian pad (padMoney.tsx).
   const symbol = usePadSymbol()
   const stepperEl = stepper && <Stepper {...stepper} size="sm" className={[styles.stepper, stepper.className].filter(Boolean).join(' ')} />
@@ -42017,7 +44299,7 @@ export function PriceField({ label, unit, price, stepper, fixed }: PriceFieldPro
     return (
       <Stack direction="horizontal" justify="between" align="center" gap="12" className={styles.row}>
         <Stack gap="04">
-          <span className={styles.hint}>{label}</span>
+          <span className={primaryLabel ? `${styles.hint} ${styles.hintPrimary}` : styles.hint}>{label}</span>
           {unit && <Select size="md" icon="swap" onClick={unit.onSwitch} aria-label={unit['aria-label']}>{unit.label}</Select>}
         </Stack>
         {stepperEl}
@@ -42060,6 +44342,300 @@ export function PriceField({ label, unit, price, stepper, fixed }: PriceFieldPro
       {stepperEl}
     </Stack>
   )
+}
+```
+
+### `src/flows/us-stocks/screens/trade/SellTpsl.module.css`
+
+```css
+/* Sell pad · TP/SL tab — the F&O TPSL sheet's look (fno/order-pad/screens/TpslSheet.module.css), copied. */
+
+.orderTitle { font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
+.muted { font: var(--l3-text-label-12); color: var(--l3-content-secondary); }
+
+/* The card's 1px edge is border/intense, as on the F&O sheet. An error's red still wins (PriceField's .boxError). */
+.card { --card-border: inset 0 0 0 1px var(--l3-border-intense); }
+
+/* Under the card: Est. profit / loss or the error, and Clear. */
+.estRow { min-height: var(--l3-size-24); padding: var(--l3-spacing-08) 0 0 var(--l3-spacing-04); }
+.est { margin: 0; font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+.error { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); }
+.up { color: var(--l3-content-accent-success-default); }
+.down { color: var(--l3-content-accent-error-default); }
+.est .up, .est .down { font: var(--l3-text-label-12); }
+/* Clear: a ghost Button in the discover blue. L3 gap: no link-style Button. */
+.link.link { flex-shrink: 0; color: var(--l3-content-accent-discover-default); } /* never truncates to "Cle…" */
+
+.trailing { display: flex; align-items: center; gap: var(--l3-spacing-08); font: var(--l3-text-label-14); color: var(--l3-content-primary); cursor: pointer; }
+
+/* The dock's top row, as the pad's Balance · Req. row. */
+.funds { font: var(--l3-text-label-12); }
+.funds strong { font: var(--l3-text-heading-12); color: var(--l3-content-primary); }
+.funds .muted { color: var(--l3-content-secondary); }
+
+/* The order card: radius 14 (local token, L3 gap). Doubled class beats the Card module. */
+.order.order { border-radius: var(--app-sell-tpsl-order-radius); }
+```
+
+### `src/flows/us-stocks/screens/trade/SellTpsl.tsx`
+
+```tsx
+// Sell pad · TP/SL tab (Indian pad, 27 Nov, the user's call: "the SL tab will become TP/SL same as screenshot" — the
+// live app's sell pad). Selling shares you hold: a take profit and / or a stop loss on them, set per quantity. The
+// editor is the F&O TPSL sheet's (fno/order-pad/screens/TpslSheet.tsx, copied — a flow never imports another flow's
+// code), in whole shares instead of lots, laid out in the pad's body rather than a sheet:
+//  - "Order 1 (Avg. Buy: ₹…)" in a bordered panel (L3 Card static): Quantity (a stepper), Take profit, Stop loss — each leg
+//    one price card (name · Market ⇄ Limit, the typed ₹ price, a % Stepper from the average price), then Est. profit /
+//    loss and Clear under it, or the error (TP must be above the LTP, SL below it).
+//  - "Add new TP/SL" splits the holding into another order; together they can't cover more than is held.
+//  - Trailing stop loss (checkbox + ⓘ).
+//  - The dock: "TP/SL Qty: 0/25" (shares with a TP or SL set / held) · "Est. P/L: +₹… / −₹…", and Apply (disabled until
+//    every order has a valid TP or SL and the quantity fits). Prices are typed from the app keypad, which slides up in the dock.
+// The pad hides its own amount, chips, validity, trigger / limit prices and the top bar's TP/SL switch on this tab.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from '@l3/components/Button'
+import { Card } from '@l3/components/Card'
+import { Checkbox } from '@l3/components/Checkbox'
+import { Icon } from '@l3/components/Icon'
+import { Stack } from '@l3/components/Stack'
+import { Tooltip } from '@l3/components/Tooltip'
+import { msAdd, msDelete, msInfo } from '@l3/icons/material'
+import { formatInr } from '../../../../shared/money'
+import { typeKey } from '../../../../shared/ui/Keyboard'
+import { PriceField, PriceFieldBox } from './PriceField'
+import styles from './SellTpsl.module.css'
+import { Reveal } from '../../../../shared/ui/Reveal'
+
+type Leg = 'tp' | 'sl'
+const LEGS: Leg[] = ['tp', 'sl']
+type TpslLeg = { at: 'mkt' | 'lmt'; price: number | null }
+type TpslOrder = { id: number; qty: number; tp: TpslLeg; sl: TpslLeg }
+type Typing = { orderId: number; leg: Leg; text: string | null; fresh: boolean }
+
+/** Every string on the tab (the flow keeps its trade copy in the screens, as Tpsl.tsx does). */
+export const SELL_TPSL = {
+  tab: 'TP/SL',
+  orderN: (n: number) => `Order ${n}`,
+  avg: (price: string) => `(Avg. Buy: ${price})`,
+  quantity: 'Quantity',
+  leg: { tp: 'Take profit', sl: 'Stop loss' },
+  at: { mkt: 'Market', lmt: 'Limit' },
+  atSwitch: (leg: string, at: string) => `${leg} at ${at}. Switch to ${at === 'Market' ? 'a limit price' : 'market'}`,
+  enterPrice: 'Enter price',
+  none: '--',
+  estProfit: 'Est. profit',
+  estLoss: 'Est. loss',
+  tpLow: (ltp: string) => `Take profit must be above the last price (${ltp})`,
+  slHigh: (ltp: string) => `Stop loss must be below the last price (${ltp})`,
+  over: (total: number, held: number) => `Total quantity ${total} is more than the ${held} shares you hold`,
+  clear: 'Clear',
+  remove: 'Remove',
+  removeLabel: (n: number) => `Remove order ${n}`,
+  add: 'Add new TP/SL',
+  trailing: 'Trailing stop loss',
+  trailingInfo: 'About trailing stop loss',
+  trailingHint: 'The stop loss moves up as the price rises, by the same amount, and never moves down.',
+  qty: 'TP/SL Qty:',
+  estPl: 'Est. P/L:',
+  apply: 'Apply',
+}
+
+const TICK = 0.05
+/** NSE equity prices move in ₹0.05 ticks. */
+const toTick = (n: number) => Math.max(TICK, Math.round(n / TICK) * TICK)
+
+export type SellTpsl = {
+  /** The editor, for the pad's body. */
+  body: ReactNode
+  /** The dock's top row: TP/SL Qty · Est. P/L. */
+  funds: ReactNode
+  valid: boolean
+  /** A price is being typed: the pad's keypad is up and types here. */
+  typing: boolean
+  onKey: (key: string) => void
+}
+
+/** The TP/SL tab's state and parts. `ltp`: the last price; `avg`: the average buy price; `held`: shares held. */
+export function useSellTpsl({ ltp, avg, held }: { ltp: number; avg: number; held: number }): SellTpsl {
+  const [orders, setOrders] = useState<TpslOrder[]>([{ id: 1, qty: Math.max(held, 1), tp: { at: 'mkt', price: null }, sl: { at: 'mkt', price: null } }])
+  const [trailing, setTrailing] = useState(false)
+  const [typing, setTyping] = useState<Typing | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  const update = (orderId: number, change: Partial<TpslOrder>) => setOrders((all) => all.map((o) => (o.id === orderId ? { ...o, ...change } : o)))
+  const setLeg = (o: TpslOrder, leg: Leg, change: Partial<TpslLeg>) => update(o.id, { [leg]: { ...o[leg], ...change } })
+  // Remove: the card closes first (Reveal, ~300ms), then the order leaves the list.
+  const [removing, setRemoving] = useState<number[]>([])
+  const remove = (id: number) => {
+    setRemoving((r) => [...r, id])
+    if (typing?.orderId === id) setTyping(null)
+    window.setTimeout(() => { setOrders((all) => all.filter((x) => x.id !== id)); setRemoving((r) => r.filter((x) => x !== id)) }, 300)
+  }
+  const add = () => setOrders([...orders, { id: Math.max(...orders.map((o) => o.id)) + 1, qty: 1, tp: { at: 'mkt', price: null }, sl: { at: 'mkt', price: null } }])
+
+  const total = orders.reduce((sum, o) => sum + o.qty, 0)
+  const over = total > held
+  const legError = (leg: Leg, l: TpslLeg) =>
+    l.price === null ? undefined
+      : leg === 'tp' ? (l.price <= ltp ? SELL_TPSL.tpLow(formatInr(ltp)) : undefined)
+        : l.price >= ltp ? SELL_TPSL.slHigh(formatInr(ltp)) : undefined
+  const isSet = (o: TpslOrder) => LEGS.some((leg) => o[leg].price !== null)
+  const valid = held > 0 && !over && orders.every((o) => isSet(o) && LEGS.every((leg) => !legError(leg, o[leg])))
+  // The dock counts only the shares that have a TP or SL on them (the live app: "TP/SL Qty: 0/2" before any price).
+  const covered = orders.filter(isSet).reduce((sum, o) => sum + o.qty, 0)
+  const estOf = (leg: Leg) => {
+    const set = orders.filter((o) => o[leg].price !== null)
+    return set.length ? set.reduce((sum, o) => sum + (o[leg].price! - avg) * o.qty, 0) : null
+  }
+  const profit = estOf('tp')
+  const loss = estOf('sl')
+
+  // A tap on the page outside a price, the keypad and the dock closes the keypad (as the F&O sheet).
+  const typingOn = typing !== null
+  useEffect(() => {
+    if (!typingOn) return
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement
+      const screen = rootRef.current?.closest('section')
+      if (!screen?.contains(target) || target.closest('[data-price-field], footer')) return
+      setTyping(null)
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [typingOn])
+
+  // One key into the typed price: up to 2 decimals.
+  const onKey = (key: string) => {
+    if (!typing) return
+    const o = orders.find((x) => x.id === typing.orderId)
+    if (!o) return
+    const base = typing.fresh ? '' : (typing.text ?? '')
+    let text: string | undefined
+    if (key === '.') text = base.includes('.') ? undefined : (base || '0') + '.'
+    else if (/^\d$/.test(key) && base.includes('.') && (base.split('.')[1]?.length ?? 0) >= 2) text = undefined
+    else text = typeKey(base, key, 8).replace(/^0+(?=\d)/, '')
+    if (text === undefined) return
+    setTyping({ ...typing, text, fresh: false })
+    const price = Number(text) || 0
+    setLeg(o, typing.leg, { price: price > 0 ? price : null })
+  }
+
+  const legCard = (o: TpslOrder, leg: Leg) => {
+    const l = o[leg]
+    const name = SELL_TPSL.leg[leg]
+    const error = legError(leg, l)
+    const est = l.price === null ? undefined : (l.price - avg) * o.qty
+    // TP counts up from the average price, SL down from it.
+    const pct = l.price === null ? null : Math.round(((leg === 'tp' ? l.price - avg : avg - l.price) / avg) * 1000) / 10
+    const active = typing?.orderId === o.id && typing.leg === leg ? typing : null
+    return (
+      <Stack key={leg}>
+        <PriceFieldBox error={Boolean(error)} surface="primary" className={styles.card}>
+          <PriceField
+            label={name}
+            unit={{ label: SELL_TPSL.at[l.at], onSwitch: () => setLeg(o, leg, { at: l.at === 'mkt' ? 'lmt' : 'mkt' }), 'aria-label': SELL_TPSL.atSwitch(name, SELL_TPSL.at[l.at]) }}
+            price={{
+              text: active && active.text !== null ? active.text : l.price === null ? '' : l.price.toFixed(2),
+              placeholder: SELL_TPSL.enterPrice,
+              typing: active !== null,
+              'aria-label': `${name} price`,
+              onPick: () => { if (!active) setTyping({ orderId: o.id, leg, text: null, fresh: true }) },
+            }}
+            stepper={{
+              label: `${name} % from the average price`,
+              value: pct ?? 0,
+              min: 0, max: leg === 'sl' ? 99.5 : 500, step: 0.5,
+              format: (n) => (pct === null ? SELL_TPSL.none : `${n.toFixed(1)}%`),
+              onChange: (n) => {
+                setLeg(o, leg, { price: toTick(avg * (leg === 'tp' ? 1 + n / 100 : 1 - n / 100)) })
+                if (active) setTyping({ ...active, text: null, fresh: true })
+              },
+            }}
+          />
+        </PriceFieldBox>
+        {/* Est. P/L or the error, and Clear: appear once there's a price, making room for themselves (Reveal, 27 Nov, user). */}
+        <Reveal show={l.price !== null || Boolean(error)}>
+          <Stack direction="horizontal" justify="between" align="center" gap="08" className={styles.estRow}>
+            {error ? (
+              <p className={styles.error} role="alert">{error}</p>
+            ) : (
+              <p className={styles.est}>
+                {leg === 'tp' ? SELL_TPSL.estProfit : SELL_TPSL.estLoss}{' '}
+                <span className={(est ?? 0) >= 0 ? styles.up : styles.down}>{est === undefined ? SELL_TPSL.none : formatInr(est, { sign: true })}</span>
+              </p>
+            )}
+            <Button variant="ghost" size="sm" className={styles.link} onClick={() => { setLeg(o, leg, { price: null }); if (active) setTyping(null) }}>{SELL_TPSL.clear}</Button>
+          </Stack>
+        </Reveal>
+      </Stack>
+    )
+  }
+
+  const body = (
+    <Stack gap="16" ref={rootRef}>
+      {orders.map((o, i) => (
+        // Each order is one bordered panel (L3 Card static: 1px border/light, 27 Nov, user: "use border instead of gray bg").
+        // Added and removed orders slide in and out (Reveal, 27 Nov, user): Remove closes the card, then drops it.
+        <Reveal key={o.id} show={!removing.includes(o.id)} appear={i > 0} space="16">
+        <Card className={styles.order}>
+          <Stack gap="16">
+            <Stack direction="horizontal" align="center" justify="between" gap="08">
+              <Stack direction="horizontal" align="center" gap="08">
+                <span className={styles.orderTitle}>{SELL_TPSL.orderN(i + 1)}</span>
+                <span className={styles.muted}>{SELL_TPSL.avg(formatInr(avg))}</span>
+              </Stack>
+              {i > 0 && (
+                <Button variant="ghost" size="sm" aria-label={SELL_TPSL.removeLabel(i + 1)} iconLeft={<Icon icon={msDelete} size={16} />} onClick={() => remove(o.id)}>
+                  {SELL_TPSL.remove}
+                </Button>
+              )}
+            </Stack>
+            <Stack>
+              <PriceFieldBox error={over && i === orders.length - 1} surface="primary" className={styles.card}>
+                <PriceField
+                  label={SELL_TPSL.quantity}
+                  primaryLabel
+                  stepper={{ label: SELL_TPSL.quantity, value: o.qty, min: 1, max: Math.max(held, 1), step: 1, onChange: (n) => update(o.id, { qty: n }) }}
+                />
+              </PriceFieldBox>
+              <Reveal show={over && i === orders.length - 1}>
+                <p className={`${styles.error} ${styles.estRow}`} role="alert">{SELL_TPSL.over(total, held)}</p>
+              </Reveal>
+            </Stack>
+            {LEGS.map((leg) => legCard(o, leg))}
+          </Stack>
+        </Card>
+        </Reveal>
+      ))}
+      <Button variant="secondary" size="lg" fullWidth iconLeft={<Icon icon={msAdd} />} onClick={add}>{SELL_TPSL.add}</Button>
+      <Stack direction="horizontal" align="center" gap="04">
+        <label className={styles.trailing}>
+          <Checkbox checked={trailing} onChange={(e) => setTrailing(e.target.checked)} />
+          {SELL_TPSL.trailing}
+        </label>
+        <Tooltip content={SELL_TPSL.trailingHint} placement="top">
+          <Button variant="ghost" size="sm" aria-label={SELL_TPSL.trailingInfo} iconLeft={<Icon icon={msInfo} size={16} />} />
+        </Tooltip>
+      </Stack>
+    </Stack>
+  )
+
+  const funds = (
+    <Stack direction="horizontal" justify="between" align="center" className={styles.funds}>
+      <span><span className={styles.muted}>{SELL_TPSL.qty}</span> <strong>{covered}/{held}</strong></span>
+      <span>
+        <span className={styles.muted}>{SELL_TPSL.estPl}</span>{' '}
+        <strong>
+          {profit === null ? SELL_TPSL.none : <span className={profit >= 0 ? styles.up : styles.down}>{formatInr(profit, { sign: true })}</span>}
+          /
+          {loss === null ? SELL_TPSL.none : <span className={loss >= 0 ? styles.up : styles.down}>{formatInr(loss, { sign: true })}</span>}
+        </strong>
+      </span>
+    </Stack>
+  )
+
+  return { body, funds, valid, typing: typingOn, onKey }
 }
 ```
 
@@ -42377,6 +44953,8 @@ import { PriceField, PriceFieldBox } from './PriceField'
 import styles from './Tpsl.module.css'
 import { TpslSheetB } from './TpslSheetB'
 import { useTpslCard, useTpslSheet } from './version'
+import { Reveal } from '../../../../shared/ui/Reveal'
+import priceField from './PriceField.module.css'
 
 export type Side = 'tp' | 'sl'
 export type Unit = 'points' | 'percent'
@@ -42801,7 +45379,7 @@ function TpslSheet({ open, order, features, start, blocked, onClose, onSave }: {
         utility={<KeypadSlide open={typing !== null}><Keyboard decimal onKey={onKey} /></KeypadSlide>}
       >
         <Stack gap="08">
-          {blocked && <p className={styles.error} role="alert">{blocked}</p>}
+          <Reveal show={Boolean(blocked)} space="08"><p className={styles.error} role="alert">{blocked}</p></Reveal>
           <Stack gap="16" className={styles.legs} inert={blocked ? true : undefined} data-disabled={blocked ? '' : undefined}>
             {features.legs.map((side) => (
               <LegCard
@@ -42910,9 +45488,10 @@ function LegCard({ side, leg, ltp, entry, qty, error, typing, trailing, onPick, 
               <Stack gap="04">
                 <PriceFieldBox error={Boolean(error)}>
                   {row('trigger')}
-                  {leg.limit && row('limitAt')}
+                  {/* LMT adds the limit row: it makes room for itself (Reveal, 27 Nov, user); the hairline rides inside. */}
+                  <Reveal show={leg.limit} className={priceField.revealRow}>{row('limitAt')}</Reveal>
                 </PriceFieldBox>
-                {error && <p className={styles.error} role={leg.on ? 'alert' : undefined}>{error}</p>}
+                <Reveal show={Boolean(error)} space="04"><p className={styles.error} role={leg.on ? 'alert' : undefined}>{error}</p></Reveal>
               </Stack>
               {trailing && <div className={styles.trailRow}>
                 <label className={styles.check}>
@@ -43510,6 +46089,10 @@ export const tradeIds = {
   H05: '5837:95447',
   /** H11 · Sell · Open buy order */
   H11: '5837:95391',
+  /** H12 · Sell · Limit (not in Figma, 26 Nov: the sell pad's Limit tab) */
+  H12: '9001:70',
+  /** H13 · Sell · SL (not in Figma, 26 Nov: the sell pad's SL tab) */
+  H13: '9001:71',
   /** H06 · Sell order executed */
   H06: '5837:95371',
   /** H07 · Sell order rejected */
@@ -43552,6 +46135,8 @@ export const screens: UsScreenMap = {
   [ids.H04]: padScreen(ids.H04), // Sell · No shares
   [ids.H05]: padScreen(ids.H05), // Sell · More than you hold
   [ids.H11]: padScreen(ids.H11), // Sell · Open buy order
+  [ids.H12]: padScreen(ids.H12), // Sell · Limit
+  [ids.H13]: padScreen(ids.H13), // Sell · SL
   [ids.T11]: FeeBreakdownScreen, // Fee Breakdown sheet
   [ids.T12]: OrderProcessing, // Order processing (moves on to T14 after 2 s)
   [ids.T13]: resultScreen(ids.T13), // Buy order created
@@ -43600,11 +46185,13 @@ export type IndianPadState = {
   limitValidity: LimitValidity
   /** Delivery and MTF Market orders: Day (production's default) or Instant. */
   marketValidity: MarketValidity
+  /** Intraday orders, every type: Day (the default) or Instant (27 Nov, user: Intraday has the Day / Instant switch too). */
+  intradayValidity: MarketValidity
   /** SL's second price: false = a Limit price, true = at market (SL-M). */
   slAtMarket: boolean
 }
 
-let state: IndianPadState = { product: 'delivery', exchange: 'NSE', validity: 'year', limitValidity: 'year', marketValidity: 'day', slAtMarket: false }
+let state: IndianPadState = { product: 'delivery', exchange: 'NSE', validity: 'year', limitValidity: 'year', marketValidity: 'day', intradayValidity: 'day', slAtMarket: false }
 const listeners = new Set<() => void>()
 
 export function setIndianPad(patch: Partial<IndianPadState>) {
@@ -43640,9 +46227,9 @@ export const NEXT_LIMIT_VALIDITY: Record<LimitValidity, LimitValidity> = { day: 
 const PREFIX: Record<LimitValidity, string> = { year: 'Valid for 1 year · ', day: 'Day order · ', instant: 'Instant order · ' }
 
 /** The text before a note: the order's validity (a Market Day order says nothing). */
-export const validityPrefix = ({ product, validity, limitValidity, marketValidity }: IndianPadState, type: 'market' | 'limit' | 'sl') =>
+export const validityPrefix = ({ product, validity, limitValidity, marketValidity, intradayValidity }: IndianPadState, type: 'market' | 'limit' | 'sl') =>
   product === 'intraday'
-    ? (type === 'market' ? '' : 'Intraday · ')
+    ? (intradayValidity === 'instant' ? PREFIX.instant : type === 'market' ? '' : 'Intraday · ')
     : type === 'market'
       ? (marketValidity === 'instant' ? PREFIX.instant : '')
       : PREFIX[type === 'limit' ? limitValidity : validity]
@@ -43715,7 +46302,9 @@ function indianPad(id: string, us: OrderPadConfig): OrderPadConfig {
       }
 
       const required = requiredFor(order, product)
-      const error = !usDerived.error ? undefined : balance <= 0 ? 'Your wallet is empty. Add money to buy.' : required > balance ? 'Available amount is not enough' : undefined
+      // Whole shares the balance buys at this price (the split dock's "Buy 356 qty").
+      const enoughFor = unit > 0 ? Math.floor(balance / requiredFor(unit, product)) : 0
+      const error = !usDerived.error ? undefined : balance <= 0 ? 'Your wallet is empty. Add money to buy.' : required > balance ? (enoughFor > 0 ? `Available amount is enough only for ${enoughFor} share${enoughFor === 1 ? '' : 's'}` : 'Available amount is not enough') : undefined
       const note =
         us.type === 'market'
           ? (CLOSED_NOTES[id] ?? (product === 'intraday'
@@ -43742,6 +46331,72 @@ const indianPads = new Map(Object.entries(orderPads).map(([id, config]) => [conf
 
 /** The Indian pad for a US pad state (the same screen, as RELIANCE in ₹). */
 export const indianPadFor = (config: OrderPadConfig) => indianPads.get(config) ?? config
+```
+
+### `src/flows/us-stocks/screens/trade/marketNotes.ts`
+
+```ts
+// The order pads and the order result follow the prototype's Market setting (src/shared/marketStatus.ts, 27 Nov, user:
+// "I'm not able to test the complete flow … give this thing in the prototype setting, before market, after market").
+// Open / Live: the pads' own notes and the order executes (T14). Anything else: a Market buy's note says when the order
+// goes in, Limit / SL / sell notes start with what kind of order it is, and placing it ends on "Order created" (T13),
+// queued for the open. The fixed market-closed screens (T09, T10) keep their own notes while the market is open.
+import { useNseMarket, useUsMarket, type NseMarket, type UsMarket } from '../../../../shared/marketStatus'
+import { usePadVersion } from './version'
+
+const NSE_MARKET_NOTES: Record<Exclude<NseMarket, 'open'>, string> = {
+  preOpen: 'NSE pre-open. Your order joins the opening auction and is placed at the opening price at 9:15 AM.',
+  closed: 'NSE is closed. Your order will be placed when it opens at 9:15 AM on Monday, Nov 23, at the opening price.',
+  holiday: 'NSE is closed on Tuesday, Nov 24 for Guru Nanak Jayanti. Your order will be placed when it opens at 9:15 AM on Wednesday, Nov 25.',
+}
+const NSE_PREFIX: Record<Exclude<NseMarket, 'open'>, string> = {
+  preOpen: 'Pre-open order · ',
+  closed: 'After-market order · ',
+  holiday: 'After-market order · ',
+}
+const NSE_RESULT_NOTES: Record<Exclude<NseMarket, 'open'>, string> = {
+  preOpen: 'NSE is in pre-open. Your order will be placed at the opening price at 9:15 AM.',
+  closed: 'NSE is closed. Your order will be sent when it opens at 9:15 AM.',
+  holiday: 'NSE is closed today for a holiday. Your order will be sent when it opens at 9:15 AM on Wednesday, Nov 25.',
+}
+
+const US_MARKET_NOTES: Record<'closed' | 'holiday', string> = {
+  closed: 'Order will be placed once the US market opens at 8:00 PM IST. Shares are worked out at the opening price.',
+  holiday: 'US markets are closed today for Thanksgiving. Order will be placed once the market opens at 8:00 PM IST on Friday, Nov 27. Shares are worked out at the opening price.',
+}
+const US_RESULT_NOTES: Record<'closed' | 'holiday', string> = {
+  closed: 'The US market is closed. Your order will be sent when it opens at 8:00 PM IST.',
+  holiday: 'US markets are closed today for a holiday. Your order will be sent when they open at 8:00 PM IST on Friday, Nov 27.',
+}
+
+/** The pad's market (Indian or US, from the page it was opened on) and whether an order now waits for the open. */
+export function usePadMarket() {
+  const india = usePadVersion() === 'india'
+  const nse = useNseMarket()
+  const us = useUsMarket()
+  const usShut = (us === 'closed' || us === 'holiday') ? us : undefined
+  const nseShut = nse === 'open' ? undefined : nse
+  return { india, nse: nseShut, us: usShut, queued: india ? nseShut !== undefined : usShut !== undefined }
+}
+
+type PadMarket = ReturnType<typeof usePadMarket>
+
+/** The pad's note with the market applied: a Market buy says when it goes in; other orders get a prefix. */
+export function marketPadNote(market: PadMarket, type: 'market' | 'limit' | 'sl', side: 'buy' | 'sell', note: string | undefined): string | undefined {
+  if (!market.queued) return note
+  if (market.india) {
+    const nse = market.nse!
+    return type === 'market' && side === 'buy' ? NSE_MARKET_NOTES[nse] : note && `${NSE_PREFIX[nse]}${note}`
+  }
+  const us = market.us!
+  return type === 'market' && side === 'buy' ? US_MARKET_NOTES[us] : note && `After-market order · ${note}`
+}
+
+/** The "Order created" result's note for the market the order waits on. */
+export function marketResultNote(market: PadMarket): string | undefined {
+  if (!market.queued) return undefined
+  return market.india ? NSE_RESULT_NOTES[market.nse!] : US_RESULT_NOTES[market.us!]
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/orderPads.tsx`
@@ -43956,7 +46611,7 @@ export const orderPads: Record<string, OrderPadConfig> = {
     reqLabel: 'Proceeds',
     chips: heldChips,
     derive: (value, _prices, mode, { usd }) => ({ left: heldHint(value, mode), right: usd(476.84), req: usd(value * 187.865), error: sellLimitError(value), note: SELL_NOTE }),
-    to: { cta: ids.H06 },
+    to: { limit: ids.H12, sl: ids.H13, cta: ids.H06 },
   }),
   [ids.H04]: sell({
     label: 'Sell NVDA · No shares',
@@ -43965,6 +46620,7 @@ export const orderPads: Record<string, OrderPadConfig> = {
     fieldError: true,
     derive: () => ({ error: 'Your account has no shares to sell', note: SELL_NOTE }),
     cta: { label: 'Sell', disabled: true },
+    to: { limit: ids.H12, sl: ids.H13 },
   }),
   [ids.H05]: sell({
     label: 'Sell NVDA · More than you hold',
@@ -43973,6 +46629,7 @@ export const orderPads: Record<string, OrderPadConfig> = {
     fieldError: (derived) => !!derived.error,
     chips: heldChips,
     derive: (value, _prices, mode, { usd }) => ({ left: heldHint(value, mode), right: usd(476.84), error: sellLimitError(value), note: SELL_NOTE }),
+    to: { limit: ids.H12, sl: ids.H13 },
   }),
   [ids.H11]: sell({
     label: 'Sell NVDA · Open buy order',
@@ -43986,7 +46643,45 @@ export const orderPads: Record<string, OrderPadConfig> = {
       note: SELL_NOTE,
     }),
     cta: { label: 'Sell', disabled: true },
-    to: { cta: ids.H06 },
+    to: { limit: ids.H12, sl: ids.H13, cta: ids.H06 },
+  }),
+  // Sell · Limit and Sell · SL (26 Nov, not in Figma): the sell pad's order type tabs had nowhere to go. Same holding as
+  // H03; Limit sells only at the limit price or higher, SL places a sell limit once the price falls to the trigger.
+  [ids.H12]: sell({
+    label: 'Sell NVDA · Limit',
+    type: 'limit',
+    value: HELD_SHARES,
+    avail: il(HELD_SHARES),
+    reqLabel: 'Proceeds',
+    chips: heldChips,
+    prices: [{ label: 'Limit', pct: 1 }],
+    fieldError: (derived) => !!derived.error,
+    derive: (value, [limit], mode, { usd }) => ({
+      left: heldHint(value, mode),
+      right: usd(value * limit),
+      req: usd(value * limit),
+      error: sellLimitError(value),
+      note: `Sells only if NVDA trades at ${usd(limit)} or higher today`,
+    }),
+    to: { market: ids.H03, sl: ids.H13, cta: ids.H06 },
+  }),
+  [ids.H13]: sell({
+    label: 'Sell NVDA · SL',
+    type: 'sl',
+    value: HELD_SHARES,
+    avail: il(HELD_SHARES),
+    reqLabel: 'Proceeds',
+    chips: heldChips,
+    prices: [{ label: 'Trigger Price', pct: -3.5 }, { label: 'Limit', pct: -4 }],
+    fieldError: (derived) => !!derived.error,
+    derive: (value, [trigger, limit], mode, { usd }) => ({
+      left: heldHint(value, mode),
+      right: usd(value * limit),
+      req: usd(value * limit),
+      error: sellLimitError(value),
+      note: `Sells at ${usd(limit)} or more once NVDA falls to ${usd(trigger)}`,
+    }),
+    to: { market: ids.H03, limit: ids.H12, cta: ids.H06 },
   }),
 }
 ```
@@ -44267,6 +46962,21 @@ export const useTpslSheet = (): TpslSheetVersion => 'b'
 export type ValidityPlace = 'v1' | 'v2' | 'v3'
 // Archived 23 Nov (the user's call): V3 only, the setting is gone. V1 / V2's code stays in OrderPadV2, unused.
 export const useValidityPlace = (): ValidityPlace => 'v3'
+
+// An open intraday position in the stock (flow option "Open intraday position", group Trade, 26 Nov, developer feedback):
+// the Indian pad's Intraday tab shows "Net Positions: +1" under the quantity. 0 · none (the line is hidden).
+export const useIntradayPosition = (): number => {
+  const value = Number(useFlowOption('us-stocks', 'intradayPos', '1'))
+  return Number.isFinite(value) ? value : 0
+}
+
+// The order pad's Share icon (flow option "Share icon", group Trade, 26 Nov, the user): an edge case — the live app shows
+// it only on some (internal staff) accounts; the condition is unknown. Hidden by default.
+export const useShareIcon = (): boolean => useFlowOption('us-stocks', 'shareIcon', 'off') === 'on'
+
+// What the exchange does with the order (flow option "Order result", group Trade, 28 Nov, the user): ok · executed (or
+// created while the market is closed); rejected · processing ends on the alert and goes to Buy order not placed (T15).
+export const useOrderRejected = (): boolean => useFlowOption('us-stocks', 'orderOutcome', 'ok') === 'rejected'
 ```
 
 ### `src/flows/us-stocks/screens/types.ts`
@@ -45692,8 +48402,9 @@ export function GrowNudge() {
 ### `src/flows/us-stocks/screens/wallet/HelpScreen.module.css`
 
 ```css
+/* 24 under the top bar's line (26 Nov, user; was 8). */
 .body {
-  padding: var(--l3-spacing-08) var(--l3-spacing-16) var(--l3-spacing-00);
+  padding: var(--l3-spacing-24) var(--l3-spacing-16) var(--l3-spacing-00);
 }
 
 /* A hairline between topics, as in the live app. */
@@ -45711,6 +48422,12 @@ export function GrowNudge() {
 .heading h2 {
   font: var(--l3-text-heading-16);
 }
+
+/* Help → Search: the empty state fills the page under the bar, centred (as global search). */
+.fill {
+  flex: 1;
+  min-height: 100%;
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/HelpScreen.tsx`
@@ -45721,13 +48438,13 @@ export function GrowNudge() {
 // is "Help" (live: "Lemonn"), every topic has a real icon (live: some show a letter), the typos are fixed
 // ("regarding", "Margin Trading Facility"), "Understand Investing & Trading Basics" is shortened to fit one line, US Stocks is added first, and Logout is left out (not a help action).
 // Topics are grouped into sections (Trading, Money & charges, …); the live app has one flat list.
-// The topics' article pages aren't built.
-import { Actionbar } from '@l3/components/Actionbar'
+// The topics' article pages aren't built. The top bar's search icon (26 Nov) opens Help → Search (HelpSearchScreen).
+import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
 import { Icon } from '@l3/components/Icon'
 import { ListCell } from '@l3/components/ListCell'
 import { SectionHeader } from '@l3/components/SectionHeader'
 import { Stack } from '@l3/components/Stack'
-import { msPerson } from '@l3/icons/material'
+import { msPerson, msSearch } from '@l3/icons/material'
 import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { emailSupport } from '../../../../shared/support'
@@ -45738,14 +48455,15 @@ import { chevronRightIcon } from './lib/icons'
 import styles from './HelpScreen.module.css'
 
 export function HelpScreen() {
-  const { back } = useUsNav()
+  const { back, open } = useUsNav()
   const chevron = <Icon icon={chevronRightIcon} size={20} />
 
   return (
     <Phone
       label={t('help.title')}
       gesture="none"
-      header={<Actionbar title={t('help.title')} onBack={() => back(FIGMA.balanceDetails)} />}
+      topLine
+      header={<Actionbar title={t('help.title')} onBack={() => back(FIGMA.balanceDetails)} actions={<ActionbarAction icon={msSearch} label={t('help.search.open')} onClick={() => open(FIGMA.helpSearch)} />} />}
     >
       <Stack gap="32" className={styles.body}>
         {HELP_GROUPS.map((group) => (
@@ -45782,6 +48500,96 @@ export function HelpScreen() {
           />
         </Stack>
       </Stack>
+    </Phone>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/HelpSearchScreen.tsx`
+
+```tsx
+// Help → Search (26 Nov, the user): the Help page's search icon opens this page. It looks like the app's global search
+// (flows/search): the top bar IS the search field (back · field · ✕ once something is typed), the phone keyboard stays
+// up, the field is focused. Content as the live app's help search: "Search articles" in the field and, before typing,
+// a "Search articles" empty state (live: binoculars art; L3 EmptyState's own art here). Typing filters the help topics
+// (label and description) — the live app searches articles, which aren't built. No match: an empty state with Clear
+// search. Live "Cancel" is our back arrow + ✕ (L3 search bar).
+import { useState } from 'react'
+import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
+import { Button } from '@l3/components/Button'
+import { EmptyState } from '@l3/components/EmptyState'
+import { Icon } from '@l3/components/Icon'
+import { ListCell } from '@l3/components/ListCell'
+import { SectionHeader } from '@l3/components/SectionHeader'
+import { Stack } from '@l3/components/Stack'
+import { msClose, msDeleteForever } from '@l3/icons/material'
+import { usePreview } from '../../../../shared/prototype'
+import { TextKeyboard, typeText } from '../../../../shared/ui/TextKeyboard'
+import { Phone } from '../../components/Phone'
+import { useUsNav } from '../../nav'
+import { t } from '../money/copy'
+import { FIGMA } from './data'
+import { HELP_GROUPS } from './helpTopics'
+import { chevronRightIcon } from './lib/icons'
+import styles from './HelpScreen.module.css'
+
+type Topic = (typeof HELP_GROUPS)[number]['topics'][number]
+const TOPICS: Topic[] = HELP_GROUPS.flatMap((group): Topic[] => [...group.topics])
+
+export function HelpSearchScreen() {
+  const { back } = useUsNav()
+  const { interactive } = usePreview()
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = TOPICS.filter(({ id }) => `${t(`help.topic.${id}.label`)} ${t(`help.topic.${id}.description`)}`.toLowerCase().includes(q))
+  const chevron = <Icon icon={chevronRightIcon} size={20} />
+
+  return (
+    <Phone
+      label={t('help.search.title')}
+      gesture="none"
+      header={
+        <Actionbar
+          onBack={() => back(FIGMA.help)}
+          search={{ value: query, onChange: setQuery, placeholder: t('help.search.placeholder'), label: t('help.search.placeholder'), autoFocus: interactive }}
+          actions={query ? <ActionbarAction variant="ghost" icon={msClose} label={t('help.search.clear')} onClick={() => setQuery('')} /> : undefined}
+        />
+      }
+      footer={<TextKeyboard onKey={(k) => setQuery((v) => typeText(v, k))} />}
+    >
+      {!q ? (
+        <Stack direction="horizontal" className={styles.fill}>
+          <EmptyState title={t('help.search.placeholder')} />
+        </Stack>
+      ) : shown.length > 0 ? (
+        <Stack gap="04" className={styles.body}>
+          <SectionHeader className={styles.heading} title={t('help.search.results', { count: shown.length })} />
+          <div role="list" aria-label={t('help.search.results', { count: shown.length })}>
+            {shown.map(({ id, icon }) => (
+              <div role="listitem" key={id} className={styles.topic}>
+                <ListCell
+                  as="button"
+                  size="sm"
+                  iconLeft={<Icon icon={icon} />}
+                  label={t(`help.topic.${id}.label`)}
+                  description={t(`help.topic.${id}.description`)}
+                  multiline
+                  iconRight={chevron}
+                  onClick={() => {}}
+                />
+              </div>
+            ))}
+          </div>
+        </Stack>
+      ) : (
+        <Stack direction="horizontal" className={styles.fill}>
+          <EmptyState
+            title={t('help.search.emptyTitle')}
+            description={t('help.search.emptyBody')}
+            action={<Button size="sm" iconLeft={<Icon icon={msDeleteForever} />} onClick={() => setQuery('')}>{t('help.search.emptyClear')}</Button>}
+          />
+        </Stack>
+      )}
     </Phone>
   )
 }
@@ -46092,6 +48900,9 @@ export type WalletScreenProps = {
   /** Show the "Grow Wealth in Dollars" nudge. */
   nudge?: boolean
   pending?: PendingBannerProps
+  /** The INR tab's own status bar and sheet (an INR withdrawal that failed); otherwise the INR tab has none. */
+  inrPending?: PendingBannerProps
+  inrSheet?: ReactNode
 }
 
 /** The INR view's data: what every wallet screen shows on its INR tab. */
@@ -46099,7 +48910,8 @@ export const INR_VIEW = {
   inr: true,
   total: '₹1,100.00',
   withdrawable: '₹10.00',
-  dock: { primary: 'Deposit', primaryTo: 'deposit-09' } as WalletDock,
+  // Withdraw → the INR Withdraw (26 Nov, user: it went nowhere).
+  dock: { primary: 'Deposit', primaryTo: 'deposit-09', withdrawTo: moneyIds.inr } as WalletDock,
   children: undefined,
 } as const
 
@@ -46108,7 +48920,7 @@ export function WalletScreen(props: WalletScreenProps) {
   const { tab = 'usd', backdrop } = props
   const [active, setActive] = useState<WalletTab>(tab)
   const { label, total, withdrawable, children, dock, backTo, sheet, noteFlow, inr, nudge, pending } =
-    active === 'usd' ? props : { ...props, ...INR_VIEW, nudge: false, sheet: undefined, noteFlow: false, pending: undefined }
+    active === 'usd' ? props : { ...props, ...INR_VIEW, nudge: false, sheet: props.inrSheet, noteFlow: false, pending: props.inrPending }
 
   const bigAmounts = useBigAmounts()
   const rawTotal = bigAmounts ? bigAmount(total, 'total') : total
@@ -46292,13 +49104,21 @@ export function WalletScreen(props: WalletScreenProps) {
 // The wallet's Figma frames. Each one is the shared WalletScreen with different data.
 import { useState } from 'react'
 import { useUsNav } from '../../nav'
-import { Usd } from '../../../../shared/money'
+import { Usd, formatInr, formatUsd } from '../../../../shared/money'
 import { FIGMA, WITHDRAWAL_REQUESTS } from './data'
 import { WalletScreen, type WalletDock, type WalletScreenProps, type WalletTab } from './WalletScreen'
 import { DepositProgressSheet } from './sheets/DepositProgressSheet'
 import { depositOnTheWay, depositsTotal, REFUND_DAYS, useDepositsOnTheWay } from '../../../../shared/data/usDeposit'
 import { CancelWithdrawalSheet } from './sheets/CancelWithdrawalSheet'
 import { WithdrawalRequestsSheet } from './sheets/WithdrawalRequestsSheet'
+import { WithdrawFailedSheet } from './sheets/WithdrawFailedSheet'
+import { WithdrawReturnedSheet } from './sheets/WithdrawReturnedSheet'
+import { useLinkedBanks } from '../../../../shared/userStatus'
+import { bankLine } from '../../../../shared/ui/BankPicker'
+import { isUsSupported } from '../../../../shared/data/usBanks'
+import { moneyIds } from '../money/ids'
+import { AFTER_TRADES_USD, FAILED_WITHDRAWAL_USD, WITHDRAWABLE_INR } from '../money/amounts'
+import { t } from '../money/copy'
 
 /** `openOn`: the tab the wallet opens on (INR for W0 · Indian tab); the other tab flips in place. */
 type ScreenProps = { backdrop?: boolean; openOn?: WalletTab }
@@ -46425,7 +49245,7 @@ export function WalletMoneySentScreen(props: ScreenProps) {
   return <WalletTransferInProgressScreen {...props} sent />
 }
 
-/** W3 · Withdrawing · in progress (Cancel asks to confirm, then the banner goes). */
+/** W3 · Wallet · US tab · Withdrawal · in progress (Cancel asks to confirm, then the banner goes). */
 export function WalletWithdrawalInProgressScreen({ backdrop, openOn }: ScreenProps) {
   const [asking, setAsking] = useState(false)
   const [cancelled, setCancelled] = useState(false)
@@ -46518,6 +49338,169 @@ export function WalletWithdrawalDelayedScreen({ backdrop, openOn }: ScreenProps)
     />
   )
 }
+
+/**
+ * Withdrawal failed (26 Nov, user; not in Figma): a $100 withdrawal placed, then shares bought with the money before
+ * it was processed. The wallet is down to $40.40, the withdrawal didn't go through and nothing left the wallet. A red bar
+ * says so; tapping it opens the sheet (why, what's withdrawable now, Withdraw $40.40 → Withdraw prefilled with it).
+ * `open`: the sheet is up on arrival (us-stocks-110).
+ */
+export function WalletWithdrawalFailedScreen({ backdrop, openOn, open }: ScreenProps & { open?: boolean }) {
+  const { go } = useUsNav()
+  const [showing, setShowing] = useState(!!open && !backdrop)
+  const balance = formatUsd(AFTER_TRADES_USD)
+  return (
+    <WalletScreen
+      label="Wallet, USD, withdrawal failed"
+      backdrop={backdrop}
+      tab={openOn}
+      total={balance}
+      withdrawable={balance}
+      details
+      dock={{ primary: 'Deposit', primaryTo: FIGMA.addMoney, withdrawTo: FIGMA.withdrawRetry }}
+      pending={{
+        title: <><Usd value={FAILED_WITHDRAWAL_USD} layout="inline" /> withdrawal didn&apos;t go through</>,
+        sub: t('withdrawFailed.bar'),
+        onOpen: () => !backdrop && setShowing(true),
+        failed: true,
+      }}
+      sheet={showing && <WithdrawFailedSheet requested={FAILED_WITHDRAWAL_USD} withdrawable={AFTER_TRADES_USD} onClose={() => setShowing(false)} onRetry={() => go(FIGMA.withdrawRetry)} />}
+    />
+  )
+}
+
+/** The withdrawal the bank sent back: $100 (USD wallet) / ₹10 (INR wallet). */
+const RETURNED_USD = 100
+const RETURNED_INR = 10
+/** Where it went: the first linked bank the wallet can send to, as the Withdraw screen picks it. */
+function useReturnedTo(inr: boolean) {
+  const banks = useLinkedBanks()
+  const bank = (inr ? banks : banks.filter(isUsSupported))[0] ?? banks[0]
+  return bank ? bankLine(bank) : 'HDFC Bank ••4321'
+}
+
+/**
+ * Withdrawal sent back by the bank (not in Figma, 27 Nov, user): the $100 left the wallet, the bank didn't accept
+ * it and it came back. Red bar → the sheet; Withdraw again → Withdraw. `open`: the sheet shows on arrival.
+ */
+export function WalletWithdrawalReturnedScreen({ backdrop, openOn, open }: ScreenProps & { open?: boolean }) {
+  const { go } = useUsNav()
+  const [showing, setShowing] = useState(!!open && !backdrop)
+  const to = useReturnedTo(false)
+  return (
+    <WalletScreen
+      label="Wallet, USD, withdrawal sent back"
+      backdrop={backdrop}
+      tab={openOn}
+      {...WITH_BALANCE}
+      dock={{ primary: 'Deposit', primaryTo: FIGMA.addMoney, withdrawTo: FIGMA.withdraw }}
+      pending={{
+        title: <><Usd value={RETURNED_USD} layout="inline" /> withdrawal didn&apos;t go through</>,
+        sub: t('withdrawReturned.bar'),
+        onOpen: () => !backdrop && setShowing(true),
+        failed: true,
+      }}
+      sheet={showing && <WithdrawReturnedSheet amount={formatUsd(RETURNED_USD)} to={to} wallet={t('withdrawReturned.usdWallet')} onClose={() => setShowing(false)} onRetry={() => go(FIGMA.withdraw)} />}
+    />
+  )
+}
+
+/**
+ * INR withdrawal failed (not in Figma, 27 Nov, user): the INR wallet's ₹10 withdrawal came back from the bank.
+ * Opens on the INR tab with the red bar (the USD tab is the plain funded wallet); bar → the sheet; Withdraw again →
+ * the INR Withdraw (us-stocks-112).
+ */
+export function WalletInrWithdrawalFailedScreen({ backdrop, open }: ScreenProps & { open?: boolean }) {
+  const { go } = useUsNav()
+  const [showing, setShowing] = useState(!!open && !backdrop)
+  const to = useReturnedTo(true)
+  const amount = formatInr(RETURNED_INR, { decimals: 2 })
+  return (
+    <WalletScreen
+      label="Wallet, INR, withdrawal failed"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      dock={{ primary: 'Deposit', primaryTo: FIGMA.addMoney, withdrawTo: FIGMA.withdraw }}
+      inrPending={{
+        title: t('withdrawReturned.title', { amount }),
+        sub: t('withdrawReturned.bar'),
+        onOpen: () => !backdrop && setShowing(true),
+        failed: true,
+      }}
+      inrSheet={showing && <WithdrawReturnedSheet amount={amount} to={to} wallet={t('withdrawReturned.inrWallet')} onClose={() => setShowing(false)} onRetry={() => go(moneyIds.inr)} />}
+    />
+  )
+}
+
+/**
+ * INR wallet: payment pending (not in Figma, 27 Nov, user): an add money approved in the UPI app that the bank
+ * hasn't confirmed yet (deposit-18 → Done). The INR tab's bar says so until the bank answers; nothing to tap.
+ */
+export function WalletInrPaymentPendingScreen({ backdrop }: ScreenProps) {
+  return (
+    <WalletScreen
+      label="Wallet, INR, payment pending"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrPending={{ title: t('inrWallet.paymentPending', { amount: formatInr(1000, { decimals: 2 }) }), sub: t('inrWallet.paymentPendingSub') }}
+    />
+  )
+}
+
+/** The INR withdrawal that the trades cut short: ₹500 asked for, ₹10 withdrawable once the shares were bought. */
+const INR_FAILED_REQUESTED = 500
+const INR_AFTER_TRADES = 10
+
+/**
+ * INR wallet: withdrawal failed, the money went into trades (not in Figma, 27 Nov, user). The INR version of
+ * us-stocks-109: ₹500 asked for, shares bought before it was processed, ₹10 left. Red bar → the sheet (₹); Withdraw ₹10
+ * → the INR Withdraw. `open`: the sheet shows on arrival.
+ */
+export function WalletInrWithdrawalUsedScreen({ backdrop, open }: ScreenProps & { open?: boolean }) {
+  const { go } = useUsNav()
+  const [showing, setShowing] = useState(!!open && !backdrop)
+  return (
+    <WalletScreen
+      label="Wallet, INR, withdrawal failed, used for trades"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrPending={{
+        title: t('withdrawFailed.title', { amount: formatInr(INR_FAILED_REQUESTED, { decimals: 2 }) }),
+        sub: t('withdrawFailed.bar'),
+        onOpen: () => !backdrop && setShowing(true),
+        failed: true,
+      }}
+      inrSheet={showing && <WithdrawFailedSheet inr requested={INR_FAILED_REQUESTED} withdrawable={INR_AFTER_TRADES} onClose={() => setShowing(false)} onRetry={() => go(moneyIds.inr)} />}
+    />
+  )
+}
+
+/**
+ * INR wallet: withdrawal in progress (not in Figma, 27 Nov, user): after the INR request is placed (us-stocks-113 →
+ * Continue). The INR tab's bar shows it until the money reaches the bank, with Cancel (the confirm sheet, in ₹).
+ */
+export function WalletInrWithdrawalPendingScreen({ backdrop }: ScreenProps) {
+  const [asking, setAsking] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
+  const amount = WITHDRAWABLE_INR
+  return (
+    <WalletScreen
+      label="Wallet, INR, withdrawal in progress"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrPending={cancelled ? undefined : {
+        title: t('inrWallet.withdrawPending', { amount: formatInr(amount, { decimals: 2 }) }),
+        sub: t('inrWallet.withdrawPendingSub'),
+        action: { label: t('inrWallet.cancel'), onClick: () => !backdrop && setAsking(true) },
+      }}
+      inrSheet={asking ? <CancelWithdrawalSheet inr amount={amount} onNo={() => setAsking(false)} onYes={() => { setAsking(false); setCancelled(true) }} /> : undefined}
+    />
+  )
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/data.ts`
@@ -46542,6 +49525,8 @@ export const FIGMA = {
   /** The same, every group open. */
   balanceDetailsInrExpanded: '9001:67',
   help: '9001:68',
+  /** Help → Search (not in Figma: the global search's look over the help topics). */
+  helpSearch: '9001:72',
   /** W0 · Wallet · Indian tab. */
   walletInr: '5852:99084',
   /** M01 · Add money · enter ₹. */
@@ -46556,6 +49541,28 @@ export const FIGMA = {
   twoWithdrawals: '5852:98614',
   /** W3c · Withdrawal requests sheet. */
   withdrawalRequests: '5852:98522',
+  /** Withdrawal failed: used for trades before it was processed (not in Figma, 26 Nov). */
+  withdrawalFailed: '9001:73',
+  /** The same with its sheet open. */
+  withdrawalFailedSheet: '9001:74',
+  /** Withdraw again after it failed: what is withdrawable now, prefilled. */
+  withdrawRetry: '9001:75',
+  /** Withdrawal sent back by the bank (not in Figma, 27 Nov). */
+  withdrawalReturned: '9001:78',
+  /** The same with its sheet open. */
+  withdrawalReturnedSheet: '9001:79',
+  /** INR wallet: withdrawal failed, sent back by the bank (not in Figma, 27 Nov). */
+  inrWithdrawalFailed: '9001:80',
+  /** The same with its sheet open. */
+  inrWithdrawalFailedSheet: '9001:81',
+  /** INR wallet: an add money the bank hasn't confirmed yet (not in Figma, 27 Nov). */
+  inrPaymentPending: '9001:82',
+  /** INR wallet: withdrawal failed, the money went into trades (not in Figma, 27 Nov). */
+  inrWithdrawalUsed: '9001:83',
+  /** The same with its sheet open. */
+  inrWithdrawalUsedSheet: '9001:84',
+  /** INR wallet: withdrawal in progress, after the request is placed (not in Figma, 27 Nov). */
+  inrWithdrawalPending: '9001:85',
   /** All transactions, opened on the INR tab (no Figma frame of ours; design: Kuber Spot → V2, 5219:109907). */
   transactionsInr: '9001:64',
   /** All transactions, opened on the USD tab. */
@@ -46700,6 +49707,7 @@ import type { UsScreenMap } from '../types'
 import { AllTransactionsScreen } from './AllTransactions'
 import { BalanceDetails } from './BalanceDetails'
 import { HelpScreen } from './HelpScreen'
+import { HelpSearchScreen } from './HelpSearchScreen'
 import { FIGMA } from './data'
 import {
   WalletActivationFailedScreen,
@@ -46713,6 +49721,12 @@ import {
   WalletUsActivateScreen,
   WalletWithdrawalCreditedScreen,
   WalletWithdrawalDelayedScreen,
+  WalletWithdrawalFailedScreen,
+  WalletWithdrawalReturnedScreen,
+  WalletInrWithdrawalFailedScreen,
+  WalletInrPaymentPendingScreen,
+  WalletInrWithdrawalUsedScreen,
+  WalletInrWithdrawalPendingScreen,
   WalletWithdrawalInProgressScreen,
   WalletWithdrawalRequestsScreen,
   WalletWithdrawalSentScreen,
@@ -46753,6 +49767,7 @@ export const screens: UsScreenMap = {
   [FIGMA.balanceDetailsInr]: () => <BalanceDetails wallet="inr" />,
   [FIGMA.balanceDetailsInrExpanded]: () => <BalanceDetails wallet="inr" expanded />,
   [FIGMA.help]: () => <HelpScreen />,
+  [FIGMA.helpSearch]: () => <HelpSearchScreen />,
   '5776:84195': WalletTransferInProgressScreen,
   '9001:22': WalletMoneySentScreen,
   '5852:98799': WalletWithdrawalInProgressScreen,
@@ -46761,6 +49776,16 @@ export const screens: UsScreenMap = {
   '5852:98614': WalletTwoWithdrawalsScreen,
   '5852:98522': WalletWithdrawalRequestsScreen,
   '5852:98459': WalletWithdrawalDelayedScreen,
+  [FIGMA.withdrawalFailed]: WalletWithdrawalFailedScreen,
+  [FIGMA.withdrawalFailedSheet]: (props) => <WalletWithdrawalFailedScreen {...props} open />,
+  [FIGMA.withdrawalReturned]: WalletWithdrawalReturnedScreen,
+  [FIGMA.withdrawalReturnedSheet]: (props) => <WalletWithdrawalReturnedScreen {...props} open />,
+  [FIGMA.inrWithdrawalFailed]: WalletInrWithdrawalFailedScreen,
+  [FIGMA.inrWithdrawalFailedSheet]: (props) => <WalletInrWithdrawalFailedScreen {...props} open />,
+  [FIGMA.inrPaymentPending]: WalletInrPaymentPendingScreen,
+  [FIGMA.inrWithdrawalUsed]: WalletInrWithdrawalUsedScreen,
+  [FIGMA.inrWithdrawalUsedSheet]: (props) => <WalletInrWithdrawalUsedScreen {...props} open />,
+  [FIGMA.inrWithdrawalPending]: WalletInrWithdrawalPendingScreen,
   [FIGMA.transactionsInr]: (props) => <AllTransactionsScreen {...props} tab="inr" />,
   [FIGMA.transactionsUsd]: (props) => <AllTransactionsScreen {...props} tab="usd" />,
 }
@@ -47056,10 +50081,10 @@ import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
 import { useSheetLayer } from '../../../components/Phone'
-import { Usd } from '../../../../../shared/money'
+import { Usd, formatInr } from '../../../../../shared/money'
 import styles from './Sheets.module.css'
 
-export function CancelWithdrawalSheet({ amount, all, onNo, onYes }: { amount: number; all?: boolean; onNo: () => void; onYes: () => void }) {
+export function CancelWithdrawalSheet({ amount, all, inr, onNo, onYes }: { amount: number; all?: boolean; /** ₹ (the INR wallet) instead of $. */ inr?: boolean; onNo: () => void; onYes: () => void }) {
   const layer = useSheetLayer()
   return (
     <BottomSheet
@@ -47086,7 +50111,7 @@ export function CancelWithdrawalSheet({ amount, all, onNo, onYes }: { amount: nu
     >
       <div className={styles.cancelAmount}>
         <span>Total amount</span>
-        <b><Usd value={amount} align="end" /></b>
+        <b>{inr ? formatInr(amount, { decimals: 2 }) : <Usd value={amount} align="end" />}</b>
       </div>
     </BottomSheet>
   )
@@ -47307,6 +50332,118 @@ export function TransactionSheet({ transaction: tx, onClose }: { transaction: Tr
         </KeyValueList>
         {message && <Aerobar floating placement="inline" type={message.type} paragraph={message.text} />}
       </Section>
+    </BottomSheet>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/sheets/WithdrawFailedSheet.tsx`
+
+```tsx
+// Withdrawal failed (26 Nov, user; the INR wallet's too since 27 Nov, `inr`): the user placed a withdrawal, then bought shares with the same money before it was
+// processed, so the wallet held less than the amount asked for and the withdrawal didn't go through. Opened from the red
+// bar on the wallet. Says why, that nothing left the wallet, and offers to withdraw what is there now (a money button:
+// brand). Under the $1 minimum there's nothing to retry: one Got it.
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { msErrorFill } from '@l3/icons/material'
+import { useSheetLayer } from '../../../components/Phone'
+import { formatInr, formatUsd } from '../../../../../shared/money'
+import { Spot } from '../../../../../shared/ui/Spot'
+import { MIN_WITHDRAW_USD } from '../../money/amounts'
+import { t } from '../../money/copy'
+
+const HEADING_ID = 'withdraw-failed-title'
+
+/** `inr`: the INR wallet's withdrawal (₹ amounts, "INR wallet"); otherwise the USD wallet's. */
+export function WithdrawFailedSheet({ requested, withdrawable, inr, onRetry, onClose }: { requested: number; withdrawable: number; inr?: boolean; onRetry: () => void; onClose: () => void }) {
+  const layer = useSheetLayer()
+  const money = (value: number) => (inr ? formatInr(value, { decimals: 2 }) : formatUsd(value))
+  const title = t('withdrawFailed.title', { amount: money(requested) })
+  const canRetry = withdrawable >= MIN_WITHDRAW_USD
+  return (
+    <BottomSheet
+      open
+      onClose={onClose}
+      container={layer}
+      aria-labelledby={HEADING_ID}
+      header={<BottomSheetHeader size="lg" headingId={HEADING_ID} icon={<Spot icon={msErrorFill} tone="error" size="md" />} heading={title} description={t('withdrawFailed.body', { wallet: t(inr ? 'withdrawReturned.inrWallet' : 'withdrawReturned.usdWallet') })} />}
+      footer={
+        <ButtonGroup aria-label={title}>
+          {canRetry ? (
+            <>
+              <Button variant="brand" size="lg" fullWidth onClick={onRetry}>{t('withdrawFailed.retry', { amount: money(withdrawable) })}</Button>
+              <Button variant="secondary" size="lg" fullWidth onClick={onClose}>{t('withdrawFailed.notNow')}</Button>
+            </>
+          ) : (
+            <Button variant="primary" size="lg" fullWidth onClick={onClose}>{t('withdrawFailed.gotIt')}</Button>
+          )}
+        </ButtonGroup>
+      }
+    >
+      <KeyValueList variant="card" aria-label={title}>
+        <KeyValueRow label={t('withdrawFailed.requested')} value={money(requested)} />
+        <KeyValueRow label={t('withdrawFailed.now')} value={money(withdrawable)} />
+      </KeyValueList>
+    </BottomSheet>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/sheets/WithdrawReturnedSheet.tsx`
+
+```tsx
+// Withdrawal sent back by the bank (27 Nov, user: "failed state of deposit/withdraw"). The money left the wallet, the
+// bank didn't accept it (closed account, name mismatch…) and it came back. Opened from the red bar on the wallet, on
+// either tab: the USD wallet ($, the US transfer) or the INR wallet (₹). Says what happened, that the money is back,
+// and offers to withdraw again (a money button: brand) or to email support.
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { msErrorFill } from '@l3/icons/material'
+import { useSheetLayer } from '../../../components/Phone'
+import { emailSupport } from '../../../../../shared/support'
+import { Spot } from '../../../../../shared/ui/Spot'
+import { t } from '../../money/copy'
+
+const HEADING_ID = 'withdraw-returned-title'
+
+export type WithdrawReturnedProps = {
+  /** The amount as written: "$100.00" or "₹10.00". */
+  amount: string
+  /** The bank it was sent to: "HDFC Bank ••4321". */
+  to: string
+  /** "USD wallet" / "INR wallet". */
+  wallet: string
+  onRetry: () => void
+  onClose: () => void
+}
+
+export function WithdrawReturnedSheet({ amount, to, wallet, onRetry, onClose }: WithdrawReturnedProps) {
+  const layer = useSheetLayer()
+  const title = t('withdrawReturned.title', { amount })
+  return (
+    <BottomSheet
+      open
+      onClose={onClose}
+      container={layer}
+      aria-labelledby={HEADING_ID}
+      header={<BottomSheetHeader size="lg" headingId={HEADING_ID} icon={<Spot icon={msErrorFill} tone="error" size="md" />} heading={title} description={t('withdrawReturned.body', { wallet })} />}
+      footer={
+        <ButtonGroup aria-label={title}>
+          <Button variant="brand" size="lg" fullWidth onClick={onRetry}>{t('withdrawReturned.retry')}</Button>
+          <Button variant="secondary" size="lg" fullWidth onClick={() => emailSupport(t('withdrawReturned.supportSubject', { amount }))}>{t('withdrawReturned.support')}</Button>
+        </ButtonGroup>
+      }
+    >
+      <KeyValueList variant="card" aria-label={title}>
+        <KeyValueRow label={t('withdrawReturned.amount')} value={amount} />
+        <KeyValueRow label={t('withdrawReturned.to')} value={to} />
+        <KeyValueRow label={t('withdrawReturned.status')} value={t('withdrawReturned.back', { wallet })} />
+      </KeyValueList>
     </BottomSheet>
   )
 }
@@ -63032,6 +66169,38 @@ export function useLiveQuote(key: string, price: number, changePct: number): Liv
 }
 ```
 
+### `src/shared/data/marketHandoff.ts`
+
+```ts
+/**
+ * What another screen asks the Market page to open on — e.g. Home's "View all" on Top Movers opens Market on the US
+ * list, Top gainers, with the cap picked on Home. The caller sets it right before going to Market; Market reads it once
+ * when it opens (and clears it), so going back to Market later shows its defaults again. In a real app this is the
+ * navigation argument of the Market route.
+ */
+export type MarketHandoff = {
+  market: 'in' | 'us'
+  /** A Market list tab id ('all', 'gainers', 'losers', 'under-100', 'under-500'). */
+  tab?: string
+  /** Market filters, by group: 'sort' and 'index' take one id, the others a list (see src/flows/market/data.ts). */
+  filters?: Partial<{ sort: string; index: string; quick: string[]; cap: string[]; sector: string[] }>
+}
+
+let pending: MarketHandoff | null = null
+
+/** Ask the Market page to open on this market / tab / filters (call it right before going to Market). */
+export function handToMarket(handoff: MarketHandoff) {
+  pending = handoff
+}
+
+/** The Market page: what was handed to it, once (then it's cleared). */
+export function takeMarketHandoff(): MarketHandoff | null {
+  const handoff = pending
+  pending = null
+  return handoff
+}
+```
+
 ### `src/shared/data/openStock.ts`
 
 ```ts
@@ -72253,6 +75422,62 @@ export const otherBank: LinkedBank = { id: 'sbi', bank: 'State Bank of India', a
 export const INSTANT_BALANCE = 149
 ```
 
+### `src/shared/marketStatus.ts`
+
+```ts
+// Market status — app-level prototype settings ("Market" in the User status panel), 27 Nov, user: "give this thing in the
+// prototype setting, what the status of the market is, before market, after market, because this is just a prototype".
+// Nothing here follows the clock: whoever tests picks the state and every screen that depends on it follows — the order
+// pads' notes, the order result (placed now vs. queued for the open), the US Markets banner on the F&O home.
+// In a real app these come from the exchange calendar and the time of day.
+import type { FlowOption } from '../flows/types'
+import { useFlowOption } from './prototype'
+import { USER_STATUS } from './userStatus'
+
+/** NSE / BSE (Indian stocks). Pre-open: 9:00–9:15 AM, orders go into the opening auction. */
+export type NseMarket = 'open' | 'preOpen' | 'closed' | 'holiday'
+/** The US market (US Stocks), and the US Markets banner. Coming soon: US Stocks isn't launched yet (banner only). */
+export type UsMarket = 'live' | 'closed' | 'holiday' | 'soon'
+
+/** Where the setting floats beside the phone: the F&O home (banner), the stock pages and the order pads. */
+const MARKET_SCREENS = ['fno-01', 'fno-02', 'fno-03', 'fno-04', 'us-stocks-13', 'us-stocks-33', 'us-stocks-34', 'us-stocks-37', 'us-stocks-38', 'us-stocks-40', 'us-stocks-41', 'us-stocks-47', 'us-stocks-106', 'us-stocks-107']
+
+export const marketStatusOptions: FlowOption[] = [
+  {
+    id: 'nseMarket',
+    group: 'Market',
+    label: 'Indian market (NSE)',
+    values: [
+      { value: 'open', label: 'Open' },
+      { value: 'preOpen', label: 'Pre-open' },
+      { value: 'closed', label: 'Closed (after market)' },
+      { value: 'holiday', label: 'Holiday' },
+    ],
+    default: 'open',
+    floatOn: MARKET_SCREENS,
+  },
+  {
+    id: 'usMarket',
+    group: 'Market',
+    label: 'US market',
+    values: [
+      { value: 'live', label: 'Live' },
+      { value: 'closed', label: 'Closed' },
+      { value: 'holiday', label: 'Holiday' },
+      { value: 'soon', label: 'Coming soon' },
+    ],
+    default: 'live',
+    floatOn: MARKET_SCREENS,
+  },
+]
+
+const option = (id: string) => marketStatusOptions.find((o) => o.id === id)!
+const useMarket = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
+
+export const useNseMarket = () => useMarket('nseMarket') as NseMarket
+export const useUsMarket = () => useMarket('usMarket') as UsMarket
+```
+
 ### `src/shared/money.module.css`
 
 ```css
@@ -72598,6 +75823,8 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
   const key = optionKey(flow, option, fallback)
   try { localStorage.setItem(key, value) } catch { /* storage off: this visit only */ }
   memory.set(key, value)
+  // A link's `o=` value is only where the visit starts: once someone picks in the settings panel, their pick wins.
+  linkOptions.delete(`${flow}.${option}`)
   optionListeners.forEach((l) => l())
 }
 
@@ -72617,6 +75844,21 @@ export const linkParams = (() => {
   } catch { return new URLSearchParams() }
 })()
 export const SHOWCASE = linkParams.has('showcase')
+/**
+ * A presentation link: `?present=<flow>.<option>` (e.g. `?present=fno.expiringVersion`) shows the app with only that
+ * setting's switch — no panel, no settings button, no install prompt, no other floating settings. On a phone it's the
+ * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
+ * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
+ */
+export const PRESENT = (() => {
+  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+  return flow && option ? { flow, option } : null
+})()
+/** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
+export function presentIncludes(flow: string, option: { id: string }) {
+  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+}
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
   const focus = HTMLElement.prototype.focus
@@ -72626,10 +75868,18 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
   const [key, value = ''] = pair.split(':')
   return [key, value] as const
 }))
+/**
+ * A screen's state link (the preview's Link chip): `?exact&o=…#/<screen-id>`. `exact` = the settings not in `o=` are at
+ * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
+ */
+export const EXACT = linkParams.has('exact')
 const picked = (flow: string, option: string, fallback: string) => {
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? readOption(key)
+  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
 }
+
+/** An option's value right now, outside React (the preview's state link). */
+export const optionValue = (flow: string, option: string, fallback: string) => picked(flow, option, fallback) ?? fallback
 
 /** A flow's prototype option: the picked value, or `fallback` (the option's default) when none is picked. */
 export function useFlowOption(flow: string, option: string, fallback: string) {
@@ -72853,7 +76103,7 @@ export function AmountEntry({ amount, currency, error = false, below, chips }: {
 
 /**
  * The bottom of the amount screen: the payment method row (a ListCell), the keypad and the button (a ButtonGroup).
- * `data-surface="primary"` so the OS navigation bar under it takes the same colour.
+ * `data-surface="default"` so the OS navigation bar under it takes the same colour.
  */
 export function AmountDock({ method, decimal = false, onKey, action }: {
   method?: ReactNode
@@ -72863,7 +76113,7 @@ export function AmountDock({ method, decimal = false, onKey, action }: {
   action: ReactNode
 }) {
   return (
-    <div className={styles.dock} data-surface="primary">
+    <div className={styles.dock} data-surface="default">
       {method && <div className={styles.method}>{method}</div>}
       <AmountKeypad decimal={decimal} onKey={onKey} />
       {action}
@@ -73636,8 +76886,6 @@ export const Flag = ({ code }: { code: FlagCode }) => (
 ```tsx
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MaskIcon } from '@l3/components/MaskIcon'
-import { useFlowOption } from '../prototype'
-import { USER_STATUS } from '../userStatus'
 import stocksIcon from './assets/floating-nav/stocks.svg'
 import marketIcon from './assets/floating-nav/market.svg'
 import marketSelectedIcon from './assets/floating-nav/market-selected.svg'
@@ -73647,10 +76895,13 @@ import fnoIcon from './assets/floating-nav/fno.svg'
 import fnoSelectedIcon from './assets/floating-nav/fno-selected.svg'
 import styles from './FloatingNav.module.css'
 
-/** App setting "Bottom navbar" (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating, the default at launch (20 Nov) ·
- * V3 V2's floating nav with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov, user). */
-export const BOTTOM_NAV_OPTION = 'bottomNav'
-const useBottomNavVersion = () => useFlowOption(USER_STATUS, BOTTOM_NAV_OPTION, 'v2') // V2 by default (20 Nov, user)
+/** Bottom navbar, was an app setting (A/B, 20 Nov): V1 docked (L3 Bottom Navbar) · V2 floating · V3 V2's floating nav
+ * with L3's coloured icon on the chosen tab and the glow under it, not over it (23 Nov). 26 Nov, the user: "keep version 3
+ * default, archive other" — V3 is fixed and the setting is gone; V1 / V2 stay in code here: change this value to bring
+ * one back. */
+type BottomNavVersion = 'v1' | 'v2' | 'v3'
+const BOTTOM_NAV_VERSION = 'v3' as BottomNavVersion
+const useBottomNavVersion = (): BottomNavVersion => BOTTOM_NAV_VERSION
 /** V2 and V3: the floating nav (this frame and its own Figma icons). */
 export const useFloatingNav = () => useBottomNavVersion() !== 'v1'
 /** V3: the chosen tab shows L3's coloured (two-tone brand) icon instead of the black-and-white one. */
@@ -73758,7 +77009,7 @@ export function FloatingNav({ children }: { children: ReactNode }) {
   padding: var(--l3-spacing-12) var(--l3-spacing-12) var(--l3-spacing-24);
   /* On a real phone, clear the home indicator (like the L3 button dock does). */
   padding-bottom: calc(var(--l3-spacing-24) + env(safe-area-inset-bottom, var(--l3-spacing-00)));
-  /* The dock above sets --app-dock-surface when it isn't on surface-default (the order pads' dock is surface-primary). */
+  /* The dock above sets --app-dock-surface when it isn't on surface-default (page docks are surface-default since 28 Nov; a sheet dock is surface-primary). */
   background: var(--app-dock-surface, var(--l3-surface-default));
 }
 
@@ -74077,6 +77328,134 @@ export function Rail({ children, label, visible, rows = 1, snap = 'start', class
 }
 ```
 
+### `src/shared/ui/Reveal.module.css`
+
+```css
+/* Reveal (Reveal.tsx): the space grows with --l3-motion-duration-medium; the content fades and drops 8 into place. */
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  align-self: stretch;
+  min-width: 0;
+  margin-top: calc(-1 * var(--reveal-space));
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--l3-spacing-08)));
+  transition:
+    grid-template-rows var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    margin-top var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    opacity var(--l3-motion-duration-short) var(--l3-motion-easing-standard),
+    transform var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+.reveal[data-open] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+  transform: none;
+}
+/* Content first, then the space: on the way in the fade trails the growth a little, on the way out it leads. */
+.reveal[data-open] { transition-delay: 0s, 0s, 60ms, 0s; }
+
+.inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.reveal[data-align="center"] .inner { align-items: center; }
+.reveal[data-settled] .inner { overflow: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { transition: opacity var(--l3-motion-duration-short) linear; transform: none; }
+}
+```
+
+### `src/shared/ui/Reveal.tsx`
+
+```tsx
+// Reveal: something that appears or leaves because of a tap or a value (an error, a note, a card, a field) makes room
+// for itself instead of popping in (27 Nov, user: "it should be animated, like maybe it's sliding down or making space
+// for itself, so that it don't feel random. Same for appearance and disappearance").
+//
+// Opening: the space grows (height 0 → its own height) while the content fades in and drops 8 into place. Closing: the
+// reverse, then it unmounts. What's on screen when the page first draws doesn't animate.
+//
+// Inside a Stack, pass the Stack's gap as `space`: a closed Reveal also takes back the gap in front of it, so the
+// layout moves as one smooth step rather than a jump of the gap and then a slide. L3 has no reveal / collapse
+// component (L3 gap); the motion uses L3's motion tokens.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import styles from './Reveal.module.css'
+
+type Space = '00' | '04' | '08' | '12' | '16' | '20' | '24'
+
+const CLOSE_MS = 300 // --l3-motion-duration-medium (250) + a frame or two, then unmount
+
+export function Reveal({ show, appear = false, space = '00', align = 'stretch', className, children }: {
+  /** Shown or not. Changing it animates; the first render doesn't. */
+  show: boolean
+  /** Animate in on mount too (something added to a list, e.g. a new order card). */
+  appear?: boolean
+  /** The gap of the Stack it sits in, taken back while closed. */
+  space?: Space
+  /** How the content sits across: like the Stack around it (centred or full width). */
+  align?: 'center' | 'stretch'
+  className?: string
+  children: ReactNode
+}) {
+  const [mounted, setMounted] = useState(show)
+  const [open, setOpen] = useState(show && !appear)
+  const [settled, setSettled] = useState(show) // open and done: no clipping (focus rings, raised shadows)
+  // While closing, keep drawing what was there (the condition is already false, so `children` may be empty).
+  const last = useRef(children)
+  if (show) last.current = children
+
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    setSettled(false)
+    if (show) setMounted(true)
+    else setOpen(false)
+  }, [show])
+  // Opening: the closed state is drawn first (reading the height makes the browser compute it), then it opens, so
+  // the open state transitions from it. No requestAnimationFrame: it doesn't run in a background tab.
+  useLayoutEffect(() => {
+    if (show && mounted && !open && ref.current) {
+      void ref.current.offsetHeight
+      setOpen(true)
+    }
+  }, [show, mounted, open])
+
+  useEffect(() => {
+    if (!mounted) return undefined
+    if (show && open) {
+      const t = window.setTimeout(() => setSettled(true), CLOSE_MS)
+      return () => window.clearTimeout(t)
+    }
+    if (!show) {
+      const t = window.setTimeout(() => setMounted(false), CLOSE_MS)
+      return () => window.clearTimeout(t)
+    }
+    return undefined
+  }, [show, open, mounted])
+
+  if (!mounted) return null
+  return (
+    <div
+      ref={ref}
+      className={[styles.reveal, className].filter(Boolean).join(' ')}
+      data-open={open || undefined}
+      data-settled={settled || undefined}
+      data-align={align}
+      aria-hidden={!show || undefined}
+      inert={!show || undefined}
+      style={{ '--reveal-space': `var(--l3-spacing-${space})` } as CSSProperties}
+    >
+      <div className={styles.inner}>{show ? children : last.current}</div>
+    </div>
+  )
+}
+```
+
 ### `src/shared/ui/Sheet.module.css`
 
 ```css
@@ -74128,6 +77507,8 @@ type SheetProps = {
   className?: string
   /** 'top' (L3 isBottom=False): drops from the top of the screen, for menus tied to the top (a market or sort picker). */
   placement?: 'bottom' | 'top'
+  /** Under the footer, inside the sheet: the app keypad (<KeypadSlide><Keyboard/></KeypadSlide>) for typed prices. */
+  utility?: ReactNode
 }
 
 type Publish = (id: string, sheet: SheetProps | null) => void
@@ -74193,11 +77574,90 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           aria-label={shown.sheet.label}
           className={shown.sheet.className}
           placement={shown.sheet.placement}
+          utility={shown.sheet.utility}
         >
           {shown.sheet.children}
         </BottomSheet>
       )}
     </SheetHostContext.Provider>
+  )
+}
+```
+
+### `src/shared/ui/Spot.module.css`
+
+```css
+/*
+ * Illustration slot: a large icon on a soft accent disc with a faint outer ring. Stands in for artwork L3 doesn't have
+ * yet (lemon mascot, PAN card, bank, coin …) — swap the whole <Spot> for the illustration when it exists.
+ */
+.spot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--l3-radius-full);
+  background: var(--spot-surface);
+  color: var(--spot-content);
+}
+
+.spot[data-size='md'] {
+  width: var(--l3-size-64);
+  height: var(--l3-size-64);
+}
+
+.spot[data-size='lg'] {
+  width: var(--l3-size-96);
+  height: var(--l3-size-96);
+}
+
+/* The halo: one hairline ring 12 outside the disc, in the same accent (lg only — the hero moments). */
+.spot[data-size='lg']::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--l3-spacing-12));
+  border: 1px solid var(--spot-surface);
+  border-radius: var(--l3-radius-full);
+}
+
+.glyph {
+  width: var(--l3-size-32);
+  height: var(--l3-size-32);
+}
+
+.spot[data-size='lg'] .glyph {
+  width: var(--l3-size-48);
+  height: var(--l3-size-48);
+}
+
+.spot[data-tone='brand'] { --spot-surface: var(--l3-surface-accent-brand-light); --spot-content: var(--l3-content-primary); }
+.spot[data-tone='discover'] { --spot-surface: var(--l3-surface-accent-discover-light); --spot-content: var(--l3-content-accent-discover-default); }
+.spot[data-tone='success'] { --spot-surface: var(--l3-surface-accent-success-light); --spot-content: var(--l3-content-accent-success-default); }
+.spot[data-tone='warning'] { --spot-surface: var(--l3-surface-accent-warning-light); --spot-content: var(--l3-content-accent-warning-default); }
+.spot[data-tone='error'] { --spot-surface: var(--l3-surface-accent-error-light); --spot-content: var(--l3-content-accent-error-default); }
+.spot[data-tone='plain'] { --spot-surface: var(--l3-surface-default); --spot-content: var(--l3-content-primary); }
+.spot[data-tone='neutral'] { --spot-surface: var(--l3-surface-secondary); --spot-content: var(--l3-content-primary); }
+```
+
+### `src/shared/ui/Spot.tsx`
+
+```tsx
+import { Icon } from '@l3/components/Icon'
+import styles from './Spot.module.css'
+
+export type SpotTone = 'brand' | 'discover' | 'success' | 'warning' | 'error' | 'neutral' | 'plain'
+
+/**
+ * ILLUSTRATION SLOT — a large icon on a soft accent disc (md 64 / lg 96 with a halo). Used where the app has artwork
+ * (mascot, PAN card, bank, coin) until L3 has an illustration set; replace the <Spot> with the artwork 1:1.
+ * Tone by meaning: brand = welcome moments, plain = on a brand panel, discover = info / in progress, success / warning / error = outcomes.
+ */
+export function Spot({ icon, tone = 'brand', size = 'lg' }: { icon: string; tone?: SpotTone; size?: 'md' | 'lg' }) {
+  return (
+    <span className={styles.spot} data-tone={tone} data-size={size} aria-hidden="true" data-illustration-slot="">
+      <Icon icon={icon} className={styles.glyph} />
+    </span>
   )
 }
 ```
@@ -74365,6 +77825,224 @@ export function SupportedBanks({ label }: { /** The list's accessible name, "Sup
 }
 ```
 
+### `src/shared/ui/TextKeyboard.module.css`
+
+```css
+/* OS text keyboard mock (Figma "L3: System keyboard", 260 tall at 360): 5 rows of 40 tall keys on a grey tray. */
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l3-spacing-08);
+  padding: var(--l3-spacing-12) var(--l3-spacing-06) var(--l3-spacing-16);
+  /* On a real phone, clear the home indicator (like the L3 button dock does). */
+  padding-bottom: calc(var(--l3-spacing-16) + env(safe-area-inset-bottom, var(--l3-spacing-00)));
+  background: var(--l3-surface-secondary);
+}
+
+.row {
+  display: flex;
+  gap: var(--l3-spacing-04);
+}
+
+/* The A–L row is inset by about half a key, like a phone keyboard. */
+.row[data-row='2'] {
+  padding-inline: var(--l3-spacing-16);
+}
+
+.key {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--l3-size-40);
+  padding: 0;
+  border: 0;
+  border-radius: var(--l3-radius-08);
+  background: var(--l3-surface-primary);
+  color: var(--l3-content-primary);
+  font: var(--l3-text-description-18);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key[data-wide] {
+  flex-grow: 1.5;
+}
+
+.key[data-kind='space'] {
+  flex-grow: 5;
+  font: var(--l3-text-label-12);
+}
+
+.key[data-kind='fn'] {
+  background: var(--l3-surface-tertiary);
+  font: var(--l3-text-label-14);
+}
+
+/* The keyboard's action key (Search) — the phone's own accent, not an app colour. */
+.key[data-kind='go'] {
+  background: var(--l3-surface-accent-discover-default);
+  color: var(--l3-content-inverted);
+}
+
+.key :is(svg, span):not(.popup) {
+  width: var(--l3-icon-size-20);
+  height: var(--l3-icon-size-20);
+}
+
+/* Function keys (Shift, Delete, ?123, Space, Enter): pressed, they darken and give a little. */
+.key:not([data-kind='letter'])[data-held] {
+  background-image: linear-gradient(var(--l3-state-layer-dark-pressed), var(--l3-state-layer-dark-pressed));
+  transform: scale(var(--l3-motion-scale-press-default));
+}
+
+/*
+ * Letter keys: while held, a magnified bubble of the key pops up above it (Gboard / iPhone): the key's width plus a
+ * little, two keys tall, the character large near its top; it grows out of the key (120 ms). The key itself dims under
+ * it. Keys at a row's ends keep the bubble inside the keyboard's edge.
+ */
+.key {
+  position: relative;
+}
+
+.key[data-kind='letter'][data-held] {
+  background: var(--l3-surface-tertiary);
+}
+
+.popup {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: calc(100% + var(--l3-spacing-12));
+  height: calc(var(--l3-size-40) * 2 + var(--l3-spacing-08));
+  padding-top: var(--l3-spacing-06);
+  border-radius: var(--l3-radius-12);
+  background: var(--l3-surface-primary);
+  box-shadow: var(--l3-shadow-elevation-high);
+  color: var(--l3-content-primary);
+  font: var(--l3-text-heading-28);
+  pointer-events: none;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  animation: key-pop var(--l3-motion-duration-short) var(--l3-motion-easing-decelerate) both;
+}
+
+.key[data-edge='start'] .popup {
+  left: 0;
+  transform: none;
+  transform-origin: 0 100%;
+}
+
+.key[data-edge='end'] .popup {
+  right: 0;
+  left: auto;
+  transform: none;
+  transform-origin: 100% 100%;
+}
+
+@keyframes key-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key:not([data-kind='letter'])[data-held] {
+    transform: none;
+  }
+
+  .popup {
+    animation: none;
+  }
+}
+```
+
+### `src/shared/ui/TextKeyboard.tsx`
+
+```tsx
+import { useState, type PointerEvent } from 'react'
+import { Icon } from '@l3/components/Icon'
+import { msArrowUpward, msBackspace, msKeyboardTab } from '@l3/icons/material'
+import styles from './TextKeyboard.module.css'
+
+type Key = { key: string; label?: string; kind?: 'letter' | 'fn' | 'space' | 'go'; wide?: boolean }
+
+const ROWS: Key[][] = [
+  '1234567890'.split('').map((k) => ({ key: k })),
+  'QWERTYUIOP'.split('').map((k) => ({ key: k })),
+  'ASDFGHJKL'.split('').map((k) => ({ key: k })),
+  [{ key: 'Shift', kind: 'fn', wide: true }, ...'ZXCVBNM'.split('').map((k) => ({ key: k })), { key: 'Backspace', kind: 'fn', wide: true }],
+  [{ key: '?123', kind: 'fn', wide: true }, { key: ',' }, { key: ' ', label: 'EN • LV', kind: 'space' }, { key: '.' }, { key: 'Enter', kind: 'go', wide: true }],
+]
+
+/**
+ * The phone's own text keyboard (OS chrome, NOT part of the app or L3 — Figma "L3: System keyboard", isNumeric =
+ * False). Drawn so search screens read like the phone; in the prototype the keys type into the screen. Real apps get the
+ * system keyboard by focusing the text field (search: `enterKeyHint="search"`). `data-surface` tells the OS navigation
+ * bar below it to take the keyboard's grey.
+ */
+export function TextKeyboard({ onKey }: { onKey?: (key: string) => void }) {
+  // The key being held: a letter / digit / punctuation key shows its pop-up (a magnified bubble above it, like Gboard and
+  // the iPhone keyboard) until the finger lifts; function keys just darken.
+  const [held, setHeld] = useState<string | null>(null)
+  const release = () => setHeld(null)
+  return (
+    <div className={styles.keyboard} role="group" aria-label="Keyboard" data-surface="secondary">
+      {ROWS.map((row, i) => (
+        <div key={i} className={styles.row} data-row={i}>
+          {row.map((k, j) => (
+            <button
+              key={k.key}
+              type="button"
+              className={styles.key}
+              data-kind={k.kind ?? 'letter'}
+              data-wide={k.wide || undefined}
+              data-held={held === k.key || undefined}
+              data-edge={j === 0 ? 'start' : j === row.length - 1 ? 'end' : undefined}
+              aria-label={label(k)}
+              onPointerDown={(e) => {
+                keepFocus(e)
+                setHeld(k.key)
+              }}
+              onPointerUp={release}
+              onPointerLeave={release}
+              onPointerCancel={release}
+              onClick={() => onKey?.(k.key)}
+            >
+              {k.key === 'Shift' ? <Icon icon={msArrowUpward} /> : k.key === 'Backspace' ? <Icon icon={msBackspace} /> : k.key === 'Enter' ? <Icon icon={msKeyboardTab} /> : (k.label ?? k.key)}
+              {(k.kind ?? 'letter') === 'letter' && held === k.key && (
+                <span className={styles.popup} aria-hidden="true">{k.label ?? k.key}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const label = (k: Key) =>
+  ({ Shift: 'Shift', Backspace: 'Delete', Enter: 'Search', ' ': 'Space', '?123': 'Numbers and symbols' } as Record<string, string>)[k.key]
+
+/** Like the OS keyboard, a key press doesn't take focus: the field being typed into keeps its Typing state. */
+const keepFocus = (e: PointerEvent) => e.preventDefault()
+
+/** Apply a keyboard key to a text value: letters, digits, space, comma, full stop and delete (Shift / ?123 do nothing here). */
+export const typeText = (value: string, key: string) => {
+  if (key === 'Backspace') return value.slice(0, -1)
+  if (key.length !== 1) return value
+  // Like a phone keyboard: the first letter is a capital, the rest lower case.
+  return value + (value === '' ? key.toUpperCase() : key.toLowerCase())
+}
+```
+
 ### `src/shared/ui/TopBarAction.module.css`
 
 ```css
@@ -74390,8 +78068,13 @@ export function SupportedBanks({ label }: { /** The list's accessible name, "Sup
 import { Button } from '@l3/components/Button'
 import { Icon } from '@l3/components/Icon'
 import { Stack } from '@l3/components/Stack'
-import { msAccountBalanceWallet, msSearch } from '@l3/icons/material'
+import { msSearch } from '@l3/icons/material'
+import walletSvg from './assets/top-bar/wallet.svg'
 import styles from './TopBarAction.module.css'
+
+/** The top bar's wallet icon (30 Nov, the user's own SVG, in place of Material's account_balance_wallet). Masked, so it
+ * takes the button's colour. Every top-bar wallet button uses it. */
+export const walletIcon = walletSvg
 
 /**
  * The app's icon button in a top bar (Actionbar `actions`): the same round button as Home's top bar — a 38 circle with
@@ -74423,7 +78106,7 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
   return (
     <Stack direction="horizontal" align="center" gap="08">
       <TopBarAction icon={msSearch} label={searchLabel} onClick={onSearch} />
-      <TopBarAction icon={msAccountBalanceWallet} label={walletLabel} onClick={onWallet} />
+      <TopBarAction icon={walletIcon} label={walletLabel} onClick={onWallet} />
     </Stack>
   )
 }
@@ -74519,12 +78202,7 @@ export function TransactionListCard({ title, icon, status, amount, when, onOpen,
 
 ```tsx
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Options Botton Nav Icon 2">
-<g id="Vector">
-<path d="M19.9999 7.09802C19.9999 7.65031 19.5522 8.09802 18.9999 8.09802L15.7095 8.09802C15.3453 8.09802 15.0098 8.29607 14.8339 8.615L9.83879 17.6699C9.66285 17.9888 9.32742 18.1869 8.96318 18.1869H4.99989C4.44761 18.1869 3.9999 17.7392 3.9999 17.1869V17.1049C3.9999 16.5526 4.44761 16.1049 4.9999 16.1049H7.84407C8.20829 16.1049 8.54372 15.9068 8.71966 15.5879L13.7147 6.53392C13.8906 6.215 14.2261 6.01697 14.5903 6.01697H18.9999C19.5522 6.01697 19.9999 6.46469 19.9999 7.01697V7.09802ZM19.9286 16.9867C19.9286 17.539 19.4809 17.9867 18.9286 17.9867L14.9999 17.9867C14.4476 17.9867 13.9999 17.539 13.9999 16.9867V16.9047C13.9999 16.3524 14.4476 15.9047 14.9999 15.9047L18.9286 15.9047C19.4809 15.9047 19.9286 16.3524 19.9286 16.9047V16.9867Z" fill="#000" />
-<path d="M3.9999 7.09882C3.9999 7.65116 4.44771 8.0989 5.00005 8.09882L9.00005 8.09818C9.55228 8.0981 9.9999 7.65041 9.9999 7.09818V7.01697C9.9999 6.46468 9.55218 6.01697 8.99989 6.01697L4.99989 6.01697C4.44761 6.01697 3.9999 6.46469 3.9999 7.01697V7.09882Z" fill="#000" />
-</g>
-</g>
+<path d="M6.46154 20.1V18.6H5.11262C4.79733 18.6 4.53313 18.496 4.32 18.288C4.10667 18.0802 4 17.8226 4 17.5152V6.4893C4 6.1769 4.10667 5.9173 4.32 5.7105C4.53313 5.5035 4.79733 5.4 5.11262 5.4H6.46154V3.9C6.46154 3.645 6.55005 3.4313 6.72708 3.2589C6.9041 3.0863 7.12338 3 7.38492 3C7.64667 3 7.86585 3.0863 8.04246 3.2589C8.21928 3.4313 8.30769 3.645 8.30769 3.9V5.4H9.65692C9.972 5.4 10.2362 5.504 10.4495 5.712C10.6627 5.9198 10.7692 6.1774 10.7692 6.4848V17.5107C10.7692 17.8231 10.6627 18.0827 10.4495 18.2895C10.2362 18.4965 9.972 18.6 9.65692 18.6H8.30769V20.1C8.30769 20.355 8.21918 20.5687 8.04215 20.7411C7.86513 20.9137 7.64585 21 7.38431 21C7.12256 21 6.90338 20.9137 6.72677 20.7411C6.54995 20.5687 6.46154 20.355 6.46154 20.1ZM5.84615 16.8H8.92308V7.2H5.84615V16.8ZM15.6923 20.1V15.2307H14.3431C14.028 15.2307 13.7638 15.1268 13.5505 14.919C13.3373 14.711 13.2308 14.4534 13.2308 14.1462V8.7693C13.2308 8.4619 13.3373 8.2043 13.5505 7.9965C13.7638 7.7887 14.028 7.6848 14.3431 7.6848H15.6923V3.9C15.6923 3.645 15.7808 3.4313 15.9578 3.2589C16.1349 3.0863 16.3542 3 16.6157 3C16.8774 3 17.0966 3.0863 17.2732 3.2589C17.4501 3.4313 17.5385 3.645 17.5385 3.9V7.6848H18.8874C19.2027 7.6848 19.4669 7.7887 19.68 7.9965C19.8933 8.2043 20 8.4619 20 8.7693V14.1462C20 14.4534 19.8933 14.711 19.68 14.919C19.4669 15.1268 19.2027 15.2307 18.8874 15.2307H17.5385V20.1C17.5385 20.355 17.4499 20.5687 17.2729 20.7411C17.0959 20.9137 16.8766 21 16.6151 21C16.3533 21 16.1342 20.9137 15.9575 20.7411C15.7807 20.5687 15.6923 20.355 15.6923 20.1ZM15.0769 13.4307H18.1538V9.4845H15.0769V13.4307Z" fill="#000"/>
 </svg>
 ```
 
@@ -74585,6 +78263,147 @@ export function TransactionListCard({ title, icon, status, amount, when, onOpen,
 <path id="Vector" d="M10.45 12.62L11.82 13.99C11.9867 14.1633 12.1967 14.25 12.45 14.25C12.7033 14.25 12.9167 14.1633 13.09 13.99L16.26 10.83V12.03C16.26 12.2367 16.3333 12.41 16.48 12.55C16.6267 12.69 16.8 12.7567 17 12.75C17.2067 12.75 17.3833 12.6767 17.53 12.53C17.6767 12.3833 17.75 12.2067 17.75 12V9.15C17.75 8.89667 17.6633 8.68333 17.49 8.51C17.3167 8.33667 17.1033 8.25 16.85 8.25H13.98C13.7733 8.25 13.6 8.32333 13.46 8.47C13.32 8.61667 13.25 8.79333 13.25 9C13.25 9.21333 13.3233 9.39 13.47 9.53C13.6167 9.67 13.7933 9.74333 14 9.75H15.17L12.45 12.51L11.08 11.14C10.9067 10.96 10.6933 10.87 10.44 10.87C10.1867 10.87 9.98 10.96 9.82 11.14L6.87 14.07C6.72333 14.2167 6.65 14.3933 6.65 14.6C6.65 14.8067 6.72333 14.98 6.87 15.12C7.01667 15.2733 7.19333 15.35 7.4 15.35C7.60667 15.35 7.78 15.2733 7.92 15.12L10.44 12.61L10.45 12.62ZM5.31 20.5C4.80333 20.5 4.37667 20.3267 4.03 19.98C3.68333 19.6333 3.50667 19.2033 3.5 18.69V5.31C3.5 4.80333 3.67333 4.37667 4.02 4.03C4.36667 3.68333 4.79667 3.50667 5.31 3.5H18.69C19.1967 3.5 19.6233 3.67333 19.97 4.02C20.3167 4.36667 20.4933 4.79667 20.5 5.31V18.69C20.5 19.1967 20.3267 19.6233 19.98 19.97C19.6333 20.3167 19.2033 20.4933 18.69 20.5H5.31Z" fill="#000"/>
 </g>
 </svg>
+```
+
+### `src/shared/ui/assets/top-bar/wallet.svg`
+
+```tsx
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M18.0006 13.5C18.0006 13.7967 17.9127 14.0867 17.7478 14.3334C17.583 14.58 17.3487 14.7723 17.0747 14.8858C16.8006 14.9994 16.499 15.0291 16.208 14.9712C15.917 14.9133 15.6497 14.7704 15.44 14.5607C15.2302 14.3509 15.0873 14.0836 15.0295 13.7926C14.9716 13.5017 15.0013 13.2001 15.1148 12.926C15.2283 12.6519 15.4206 12.4176 15.6673 12.2528C15.9139 12.088 16.204 12 16.5006 12C16.8985 12 17.28 12.158 17.5613 12.4393C17.8426 12.7206 18.0006 13.1022 18.0006 13.5ZM21.7506 10.125V17.625C21.7506 18.4206 21.4346 19.1837 20.872 19.7463C20.3093 20.3089 19.5463 20.625 18.7506 20.625H5.25063C4.45498 20.625 3.69192 20.3089 3.12931 19.7463C2.5667 19.1837 2.25063 18.4206 2.25063 17.625V6.46125C2.23909 6.06009 2.30816 5.66069 2.45375 5.2867C2.59934 4.9127 2.81849 4.57173 3.09822 4.28395C3.37796 3.99618 3.71259 3.76745 4.0823 3.61132C4.45202 3.45519 4.8493 3.37483 5.25063 3.375H17.6256C17.924 3.375 18.2101 3.49353 18.4211 3.70451C18.6321 3.91548 18.7506 4.20163 18.7506 4.5C18.7506 4.79837 18.6321 5.08452 18.4211 5.2955C18.2101 5.50647 17.924 5.625 17.6256 5.625H5.25063C5.15005 5.62495 5.05049 5.64512 4.95787 5.68433C4.86525 5.72354 4.78146 5.78097 4.71149 5.85322C4.64152 5.92546 4.58679 6.01104 4.55057 6.10487C4.51434 6.1987 4.49736 6.29885 4.50063 6.39938V6.40688C4.51638 6.60546 4.60752 6.79048 4.75534 6.92401C4.90316 7.05754 5.09648 7.12946 5.29563 7.125H18.7506C19.5463 7.125 20.3093 7.44107 20.872 8.00368C21.4346 8.56629 21.7506 9.32935 21.7506 10.125ZM19.5006 10.125C19.5006 9.92609 19.4216 9.73532 19.281 9.59467C19.1403 9.45402 18.9495 9.375 18.7506 9.375H5.29563C5.02741 9.37511 4.76026 9.34109 4.50063 9.27375V17.625C4.50063 17.8239 4.57965 18.0147 4.7203 18.1553C4.86095 18.296 5.05172 18.375 5.25063 18.375H18.7506C18.9495 18.375 19.1403 18.296 19.281 18.1553C19.4216 18.0147 19.5006 17.8239 19.5006 17.625V10.125Z" fill="black"/>
+</svg>
+```
+
+### `src/shared/ui/scrollReveal.ts`
+
+```ts
+// Scroll reveal and chart draw-in, for any scrolling screen body (first used by the US Stocks asset pages, 27 Nov, user:
+// "the reveal on scroll animation similar to the Home screen … we have a lot of graphs in the asset page, animate them").
+//
+// useScrollReveal: below the fold, each part of the page fades in (and rises 16) on its own as it scrolls into view,
+// once — a section's header, its chips row, then each card or row (revealPieces). Parts that arrive together are
+// staggered 80 apart; a horizontal rail's cards come in one after another. What is on screen when the page opens shows
+// at once. The Stocks Home does the same in its own code (Home.tsx), tuned to its feed.
+//
+// useChartDraw: every element marked `data-draw="wipe" | "rise" | "sweep"` (a price line, a bar, a ring) starts
+// undrawn and draws in once it is on screen. `--draw-i` on the element staggers bars in a row. Re-run (deps) to draw
+// again, e.g. when the chart's period changes.
+//
+// Both are off with reduced motion and when `enabled` is false (a screen drawn still, as a board backdrop). The CSS is
+// scrollReveal.css (global, keyed by the data attributes these set).
+import { useEffect, type DependencyList } from 'react'
+import './scrollReveal.css'
+
+/** The gap between parts that come into view together (ms). */
+const REVEAL_STAGGER = 80
+/** How far below the screen a part starts coming in (px), so the bottom of the screen is never left empty. */
+const REVEAL_AHEAD = 48
+/** The most steps a batch waits (a fast scroll never queues more than 480 of delay). */
+const REVEAL_MAX_STEPS = 6
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Reveal the parts of `selector` (inside the scrolling `body`) as they scroll into view.
+ * `selector` picks the blocks to split, e.g. '[data-reveal-feed] > *' (each section of the open tab).
+ */
+export function useScrollReveal(body: HTMLElement | null, selector: string, deps: DependencyList, enabled = true) {
+  useEffect(() => {
+    if (!body || !enabled || reducedMotion()) return
+    const fold = body.getBoundingClientRect().bottom
+    const pieces = [...body.querySelectorAll<HTMLElement>(selector)]
+      .flatMap(revealPieces)
+      .filter((el) => el.getBoundingClientRect().top > fold)
+    const rails = new Map<HTMLElement, HTMLElement[]>()
+    for (const el of pieces) {
+      const rail = horizontalRail(el, body)
+      if (rail) rails.set(rail, [...(rails.get(rail) ?? []), el])
+    }
+    const show = (el: HTMLElement, delay: number) => {
+      if (el.dataset.scrollReveal !== 'hidden') return
+      el.style.transitionDelay = `${delay}ms`
+      el.dataset.scrollReveal = 'shown'
+      observer.unobserve(el)
+      // Once in, hand the element back its own transitions (a card's press state). Only its own transition counts:
+      // a chart drawing inside it ends later and bubbles up here.
+      const done = (event: TransitionEvent) => {
+        if (event.target !== el) return
+        el.removeEventListener('transitionend', done)
+        delete el.dataset.scrollReveal
+        el.style.transitionDelay = ''
+      }
+      el.addEventListener('transitionend', done)
+    }
+    const observer = new IntersectionObserver((entries) => {
+      let step = 0
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement
+        if (!entry.isIntersecting || el.dataset.scrollReveal !== 'hidden') continue
+        const rail = horizontalRail(el, body)
+        for (const piece of rail ? rails.get(rail) ?? [el] : [el]) show(piece, Math.min(step++, REVEAL_MAX_STEPS) * REVEAL_STAGGER)
+      }
+    }, { root: body, rootMargin: `0px 0px ${REVEAL_AHEAD}px 0px` })
+    for (const el of pieces) {
+      el.dataset.scrollReveal = 'hidden'
+      observer.observe(el)
+    }
+    return () => {
+      observer.disconnect()
+      for (const el of pieces) { delete el.dataset.scrollReveal; el.style.transitionDelay = '' }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, selector, enabled, ...deps])
+}
+
+/** Draw in every `[data-draw]` chart inside `body` once it is on screen (a fifth of the way up from the bottom). */
+export function useChartDraw(body: HTMLElement | null, deps: DependencyList, enabled = true) {
+  useEffect(() => {
+    if (!body || !enabled || reducedMotion()) return
+    const charts = [...body.querySelectorAll<HTMLElement>('[data-draw]')]
+    // Watch each chart's parent, not the chart: an undrawn chart is clipped to nothing, and the browser counts the clip.
+    const waiting = new Map<Element, HTMLElement[]>()
+    for (const el of charts) {
+      const box = el.parentElement ?? el
+      waiting.set(box, [...(waiting.get(box) ?? []), el])
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        for (const el of waiting.get(entry.target) ?? []) el.dataset.drawn = 'yes'
+        observer.unobserve(entry.target)
+      }
+    }, { root: body, rootMargin: '0px 0px -20% 0px' })
+    for (const el of charts) el.dataset.drawn = 'no'
+    for (const box of waiting.keys()) observer.observe(box)
+    return () => {
+      observer.disconnect()
+      for (const el of charts) delete el.dataset.drawn
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, enabled, ...deps])
+}
+
+/** Splits a block into the parts that appear one by one — its header (a heading with its one action), a chips row
+ *  (as one), and each card or row; a block with nothing to split shows whole. Reads the DOM, so any section's layout
+ *  works without marking it up. */
+function revealPieces(el: HTMLElement): HTMLElement[] {
+  const isCard = el.matches('button, a[href], [role="button"]')
+  // A card, a chips row or a chart (its bars and year buttons come in together; they draw in with useChartDraw).
+  if (isCard || el.matches('[role="tablist"], [role="img"], [role="meter"], [data-draw]')) return [el]
+  const buttons = [...el.querySelectorAll('button, a[href], [role="button"]')]
+  const outsideTabs = buttons.filter((b) => !b.closest('[role="tablist"]'))
+  if (outsideTabs.length === 0) return [el] // a chips row, or static content
+  if (el.querySelector('h2, h3') && outsideTabs.length <= 1 && !el.querySelector('[role="tablist"]')) return [el] // a header
+  return [...el.children].flatMap((child) => revealPieces(child as HTMLElement))
+}
+
+/** The horizontally scrolling rail a part sits in (peers, related funds…), if any — within the body. */
+function horizontalRail(el: HTMLElement, body: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node && node !== body; node = node.parentElement) {
+    const x = getComputedStyle(node).overflowX
+    if (x === 'auto' || x === 'scroll') return node
+  }
+  return null
+}
 ```
 
 ### `src/shared/userStatus.ts`
@@ -74669,6 +78488,17 @@ export const userStatusOptions: FlowOption[] = [
     floatOn: [...STATUS_SCREENS, 'us-stocks-28'],
   },
   {
+    // Indian stocks in Portfolio (26 Nov, user: developers need every empty state). Empty = no Indian holdings, no open
+    // orders, no SIPs and no order history: Holdings shows its empty state and ₹0 on the IN P&L card, and each Orders
+    // list (Open, SIP, History) its own. Positions are always empty in the prototype.
+    id: 'inPortfolio',
+    group: 'User status',
+    label: 'Indian stocks',
+    values: [{ value: 'some', label: 'Holdings & orders' }, { value: 'none', label: 'Empty' }],
+    default: 'some',
+    floatOn: ['us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92'],
+  },
+  {
     // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
     id: 'banks',
     group: 'User status',
@@ -74683,6 +78513,9 @@ export const userStatusOptions: FlowOption[] = [
 
 const option = (id: string) => userStatusOptions.find((o) => o.id === id)!
 const useStatus = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
+
+/** True when the user has no Indian holdings or orders ("User status → Indian stocks: Empty"). */
+export const useInPortfolioEmpty = () => useStatus('inPortfolio') === 'none'
 
 export type UserStatus = { kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
 
