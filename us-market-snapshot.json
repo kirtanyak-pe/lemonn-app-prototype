@@ -1,6 +1,6 @@
 {
  "source": "Yahoo Finance (public chart endpoint)",
- "fetchedAt": "2026-12-02T11:57:12.896Z",
+ "fetchedAt": "2026-12-02T12:20:07.626Z",
  "symbols": [
   "AAL",
   "AAPL",
@@ -2917,7 +2917,7 @@
    "prevClose": 23.22,
    "change": 0.12,
    "changePct": 0.52,
-   "dayHigh": 23.56,
+   "dayHigh": 23.57,
    "dayLow": 22.88,
    "high52": 29.36,
    "low52": 18.11,
@@ -3998,7 +3998,7 @@
    "change": -1.96,
    "changePct": -2.04,
    "dayHigh": 95.64,
-   "dayLow": 93.82,
+   "dayLow": 93.83,
    "high52": 100.56,
    "low52": 67.27,
    "volume": 22741777,
