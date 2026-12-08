@@ -1,6 +1,6 @@
 {
  "source": "Yahoo Finance (public chart endpoint)",
- "fetchedAt": "2026-12-08T03:07:56.383Z",
+ "fetchedAt": "2026-12-08T06:59:46.767Z",
  "symbols": [
   "AAL",
   "AAPL",
@@ -8572,13 +8572,13 @@
  "fx": {
   "usdInr": {
    "symbol": "USDINR=X",
-   "price": 92.71,
+   "price": 92.52,
    "open": 92.71,
    "prevClose": 92.97,
-   "change": -0.26,
-   "changePct": -0.28,
+   "change": -0.45,
+   "changePct": -0.48,
    "dayHigh": 92.72,
-   "dayLow": 92.71,
+   "dayLow": 92.45,
    "high52": 97.05,
    "low52": 85.86
   }
