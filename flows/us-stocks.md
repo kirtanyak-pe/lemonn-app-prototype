@@ -1,6 +1,6 @@
 # Flow: US Stocks (`us-stocks`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `bf82b9aa` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 Activate US Stocks, add money to the USD wallet, buy and sell, withdraw (teammate import, under review).
 
@@ -191,6 +191,26 @@ bar and sheet through WalletScreen's `inrPending` / `inrSheet`.
   here. Bar "₹10.00 withdrawal pending · Reaches your bank today by 6 PM" with Cancel → CancelWithdrawalSheet with `inr`.
 - Copy: `inrWallet.*` (us-stocks), `pending.*` (deposit).
 
+#### INR wallet: gating, loading, error and transaction states (`us-stocks-124`-`133`; not in Figma, 30 Nov)
+
+Built from the production Flutter app (wallet, withdraw, transaction history). INR tab only; USD is untouched.
+
+- Withdraw request failed (`money` ids `9001:88`, `WithdrawRequestFailedScreen`): error Spot, title and message from
+  `copy.json`; Try again (brand) -> INR Withdraw, Continue -> INR wallet. Success footnote now "Requests before 1 PM IST
+  are credited the same day, others within the next working day."
+- Gate sheets (`WalletGateSheet`, `WalletInrGateScreen`): "Wallet under maintenance" (no footer) and the KYC sheet
+  (Resume Account Opening -> `kyc-01`, Not now). Open on arrival; Add money and Withdraw both reopen them.
+- Withdraw blocked on settlement day: looks disabled, tap shows a toast (Aerobar floating over the dock).
+  Withdraw at 0.00 withdrawable: disabled Button.
+- Wallet loading (`BalanceCardState` Skeleton) and error ("Unable to fetch data" + Retry -> loading -> ready).
+- Transactions: status chips kept (production has three Tabs). Empty ("Build your wealth", Explore stocks -> Stocks home),
+  error ("Data not found" + Retry), loading skeleton rows. New trade rows: credit (sold), debit (bought), debit
+  (charges, with narration); the sheet shows "View contract note" which reveals the "Use PAN as password" note.
+- Differences from production: KYC copy follows production's in-progress "Almost There"; maintenance copy is ours;
+  no contract-note PDF screen; failed-withdraw message is ours (production repeats the success text).
+- L3 gaps: no toast host (Aerobar placed by hand); no disabled-but-tappable Button state (role=button wrapper); no
+  Tabs-with-count for the history filters.
+
 ### Portfolio (`us-stocks-05`, `06`, `77`, `screens/entry/PortfolioScreen.tsx`)
 
 - `PortfolioScreen` is the frame only: Actionbar (search, wallet) with the Positions · Holdings · Orders tabs in its
@@ -203,6 +223,29 @@ bar and sheet through WalletScreen's `inrPending` / `inrSheet`.
 - Differences from Figma (L3 wins): Sort and Refresh are L3 Ghost Small buttons (Label/12, primary text — Figma: blue
   Label/14). A US holding is a clickable L3 Card (raised, opens its stock page); Indian ones are static Cards, and every holding card has L3's soft shadow `--l3-shadow-elevation-soft` (from L3 on the clickable US cards; added locally on the static Indian ones — L3 gap: no shadow option on a static Card). The index
   cards' width comes from the shared Rail (1.85 visible). Orders' sheet ends 16 below its content (was 24).
+
+#### Holdings cases (28 Dec, every case the live app handles)
+
+Settings → Portfolio → **Holdings case** (floats beside us-stocks-05, 06, 77) shows one case at a time. From prod
+`holdings_page.dart`, `holdings_tab_content*.dart`, `holding_card.dart`, `tpsl_strip.dart`, `floating_pledge_banner.dart`
+and `import_portfolio/…`:
+
+| Case | What shows |
+|---|---|
+| Default | IN list: IRFC (TP/SL set), SUZLON (MTF · 4X, with "MTF holdings" on), NHPC (Regular SIP). Tags are L3 Tag tertiary under the qty. |
+| TP/SL | Prod shows it only on a protected holding: a green strip at the card's bottom, as the stock page's Your Holdings: ✓ "TP (+8.50%) • SL (−5.00%)" and "Qty 8/8 ›" (opens the stock page). "No TP/SL" hides it. |
+| Card on Stocks / MTF | The IN card's IN Holdings ⇄ Stocks ⇄ MTF switch now filters the list, under "Stocks holdings" / "MTF holdings"; an empty view says "No MTF holdings found" / "No stock holdings found". |
+| MTF long press | A long press on an MTF holding opens the Boost (MTF) breakup (prod onLongPress); a tap still opens the stock page. |
+| MTF "view got smarter" | Once on open for a user with MTF: old invested value (margin + Lemonn's share, struck) vs new (your margin only), Got it. |
+| Holdings notice | The holdings API's warning above the list (PageNoticeCard, sample text). |
+| Pledge banner | Brand button floating at the bottom of the IN list, "Get ₹1,200.20 instant balance". No pledge page in the prototype, so it goes nowhere. |
+| Loading | Skeletons in the card's and the list's shapes (prod: a spinner). |
+| Unable to fetch | L3 Empty state + Retry (Retry loads, then shows the holdings). |
+| Under maintenance | "Market is currently sleeping / We'll be back at 8:30 AM". |
+| Import portfolio | Lemonn / Overall tabs over the IN list. Not imported: the tab reads "Import portfolios", a tap starts the import → Importing (loader) → Overall. Overall: imported holdings with their brokers ("Zerodha +2") and the IN card on the overall totals. Consent expired: a warning Aerobar with Sync portfolio. No holdings → Sync again; Failed → Try again. |
+
+Not prototyped: pull to refresh (and prod's offline toast on it), the "Boosted (MTF 4X)" tag and margin-only values of
+prod's boosted view.
 
 ### Orders & Positions (`screens/orders/`, Portfolio's Orders and Positions tabs)
 
@@ -279,16 +322,167 @@ logo, 128 px) is kept in `screens/activate/assets/idfcfirstb.png` until L3 adds 
   nothing for the user to do) (can't be closed); moves on by itself to activation submitted
   (`stocks-18`).
 
+### Indian order pad: quantity pills (`screens/trade/smartChips.ts` → `percentChips`, 9 Dec)
+
+The 4 pills under the quantity on the Indian pad (Buy `us-stocks-33`, Sell `us-stocks-47`). A tap **sets** the field (it
+doesn't add to it) and no pill stays selected. **Max is always the last pill.** Amount mode never shows share counts.
+
+**Inputs** (all on the pad already): wallet balance (₹), Boost (1× or 4×), price (market, or the Limit / trigger price
+typed), charges (`requiredFor(order, product)`: delivery charges, or the Intraday / MTF margin), lot size (1 for a
+mainboard stock), per-order cap (prod `maxSingleTransQty`), shares held (Sell).
+
+**Max lots** = ⌊(wallet × Boost) ÷ required(price × lot)⌋, capped at ⌊cap ÷ lot⌋. A mainboard stock: lot = 1, so lots
+are shares.
+
+**Buy**
+
+| Max lots | Shares mode | Amount mode |
+|---|---|---|
+| 4 or more | 25% · 50% · 75% · Max — each ⌊Max × %⌋ (at least 1) × lot | 25% · 50% · 75% · Max — ⌊wallet × Boost × %⌋ ₹; Max = Max lots × lot × price |
+| 1–3 | 1 · then bigger counts past the wallet · Max N (e.g. Max 2 → 1 · 5 · 10 · Max 2; SME 2 · 5 · 10 lots) | the same orders in ₹, rounded up to a clean figure (₹20K · ₹1L · ₹2L · Max) |
+| 0 (₹0, or can't afford 1) | 1 · 5 · 10 · 25 (SME 1 · 2 · 5 · 10 lots) | the same in ₹ |
+
+- Pills past the wallet are on purpose: a tap fills an order the wallet can't pay, so the dock turns to **Add money**
+  (with "Buy N qty" for what the wallet covers, when it covers any). They push the user to add money.
+- With Boost on, Max reads **"Max · 4x"**. No pill goes past the per-order cap; when Max hits it, the line under the
+  pills says "Max 7,200 shares per order".
+- Why 4: under 4, 25% / 50% / 75% round to the same share or to 0, so the pills show counts instead.
+
+**Sell:** 4+ held (lots for SME) → 25% · 50% · 75% · All (⌊held × %⌋). 1–3 held → 1 · 2 · All N.
+
+**SME (lot > 1):** shares only (no Amount switch); the pad starts at 1 lot; "Quantity (1 lot = 1,200)" above the number
+(fixed text, where the Shares / Amount switch sits); a quantity that isn't whole lots → "Enter in lots of 1,200"; over
+the cap → "Max 7,200 shares per order"; short → "Available amount is enough only for N lots".
+
+**Examples** (wallet ₹52,040, Delivery, no Boost): Reliance ₹1,184.50 → 10 · 21 · 32 · 43 (Max); Vodafone Idea ₹11.53 →
+1,124 · 2,249 · 3,374 · 4,499; Solar Industries ₹19,010 → 1 · 5 · 10 · Max 2; ₹0 wallet → 1 · 5 · 10 · 25.
+
+**Try it in the prototype:** the side panel's "Test stock (Indian pad)" (Vodafone Idea, Reliance, Maruti, Solar
+Industries, and "Sample SME (test)" — TEST DATA, not a listing: ₹24.50, lot 1,200, cap 7,200) and "Money (₹ wallet)".
+
+**Open:** Indian stocks are bought in whole shares only (no fractions on NSE / BSE), so an amount buys ⌊amount ÷ price⌋
+shares and the rest isn't used (₹20K on Solar Industries buys 1 share, ₹19,010). Whether amount pills should fill exact
+whole-share amounts is not decided; today they don't. V1 (smart round numbers, `smartChips`) is archived, unused.
+
 ### Navigation
 
 Every tap he wired is kept. The main path: FTUX sheet → Activate → Declarations → Bank (automatic check) → Under review → Approved → Add money
 → Pay on bank → Money ready → Stock → Buy → Executed → Wallet → Withdraw.
 
+- 13 Dec: Order pad — the amount and the quantity show thousands commas as they are typed (Indian grouping on the Indian pad, 1,23,456; US grouping on the US pad).
 ### Changelog
+- 11 Dec: Indian pad — Boost pill: "Boost 4x" has a dotted underline; tapping it opens the Boost explainer (read-only, Got it); the rest of the pill toggles Boost. (Was an ⓘ.)
+- 11 Dec: Quantity pills (Indian pad) is a regular setting again, not archived; Off by default.
+- 11 Dec: Indian pad — the Advance button (pills pad) gets the FTUX torch tip ("New! Validity and disclosed qty are here"), first time per visit. Setting "Advance tip (FTUX)": First time · Every time (testing) · Off.
+- 11 Dec: Indian pad — the Boost pill's first switch-on opens the "Activate leverage" explainer (with Don't show this again), as the Boost card. Decided pad versions archived (Order pad layout, Boost (clean pad), Boost layout, Pad cards background, Quantity pills): hidden and on their default until the preview's new "Show archived versions" switch is on.
+- 11 Dec: Indian pad — the applied TP/SL card grows in / out (Reveal) and the TP/SL pill narrows and fades as it hides / returns; nothing pops.
+- 11 Dec: Advance options sheet — the Disclosed quantity card is surface primary, as Validity (it was black in dark).
+- 11 Dec: Indian pad DASH floats just above the dock over the page (no white band); it takes no room in the dock.
+- 11 Dec: Indian pad — Boost layout V3 · two pills is the default.
+- 11 Dec: Indian pad, Boost layout V3 pills — once TP/SL is applied its card shows and the TP/SL pill hides; removing the card brings the pill back.
+- 11 Dec: Indian pad — Boost layout V3 pills use the small grey pill (32 tall, as the clean pad's Boost), centred side by side. DASH no longer opens or asks by itself: it lands as the orb; a tap opens it and asks (prod's auto-open is for dev).
+- 11 Dec: Indian pad — card background Plain by default. New Boost layout V3 · two pills: at the bottom a Boost pill and a TP/SL pill (each with a Switch); TP/SL on opens its sheet, Save shows the TP/SL card (edit) above, off clears it; Advance (validity, disclosed qty) moves to the top bar.
+- 11 Dec: Indian order details match prod (the user: no additions) — timeline is prod's steps; no reason banner (a failed order's reason is the last row, Failure reason); no Product / Placed via rows, the product sits in the header line. TP/SL stays the separate card (the user's choice).
+- 11 Dec: Indian order details — Order status timeline matches prod exactly (the user: no additions): Request received → Order placed with exchange (once at the exchange) → Order execution pending / executed successfully / cancelled / failed. Our own step texts (Waiting for ₹… or lower, trigger, AMO, GTT, partial fills) are gone.
+- 11 Dec: Order details state setting — every order with TP/SL (attached, or a TP / SL leg) is grouped first, each label starting "TP/SL ·", then the rest.
+- 11 Dec: Indian order details — TP/SL inline rows reverted (the user): back to the separate TP/SL card with Edit; no pencil rows, no TP/SL line in the header.
+- 11 Dec: Indian order details — TP/SL inline as prod: "Target profit" and "(Trailing) stop loss" rows after Last price, a pencil after the label while the leg is pending (opens the TP/SL sheet), a status tag once done; the header adds "TP (₹…) • TSL (₹…)" under the name. The separate TP/SL card is gone.
+- 11 Dec: Pad settings regrouped — Order pad layout, Boost (clean pad: Pill / Card), Boost layout (classic: V1 full width / V2 two cards), then ONE "Pad cards · background" switch (Gradient / Plain) for Boost, Advance and TP/SL in every layout. Boost V3 (two cards, plain) is now V2 + Plain; a saved V3 still reads that way.
+- 11 Dec: Indian pad — Back with no history to return to goes to the Indian stock page (stocks-32), not the US stock page.
+- 11 Dec: Advance FTUC guide — its tooltip text at 14 on one line (L3 Tooltip is 12 and wraps at its max width; L3 gap: no size option).
+- 11 Dec: Advance FTUC guide — the lit hole tracks the button every frame as its label rolls (Advance → TP/SL → …), no lag, so the pill is never cut off.
+- 11 Dec: Clean pad — new "Boost (clean pad)" switch: Pill (default) or Card · plain (the big full-width Boost card, no gradient). Advance stays top right.
+- 11 Dec: Clean pad — FTUC torch guide on the new Advance button the first time the pad opens (once per session): the screen dims, the pill is lit with a pulsing ring and a blue tooltip ("New! TP/SL, validity and more are here", right-aligned to the pill). Tap it to open the sheet, tap the dim to dismiss. Reuses SlGuide (now takes a target, hint, placement).
+- 11 Dec: Phone app mode — a screen with floating settings (the order pad) shows ONE tune button; its card holds those settings and the quick switches (L2, IN, B2 …), which no longer float as buttons of their own.
+- 11 Dec: Indian pad — the "eligible for 5x margin" toast floats under the top bar, blue (discover), no ⓘ icon, with a ✕ (L3 gap: floating Aerobar has no ✕, an L3 ghost icon Button sits over it).
+- 11 Dec: Price / Disclosed qty cards — the hairline inside stops 1px short of each side, so the red error border runs unbroken over it.
+- 11 Dec: Order settings sheet — TP/SL, Validity and Disclosed quantity each lead with an icon on the neutral 32 tile.
+- 11 Dec: Clean pad Order settings — the TP/SL row reads "Set" while off and "Edit" once applied.
+- 11 Dec: Indian pad — the TP/SL card (and the V2 Boost / Advance tiles) follow "Boost card bg": Plain makes them plain too. In Boost V2 / V3 the Boost + Advance options cards are always last, under TP/SL and an applied Disclosed qty card.
+- 11 Dec: Indian pad — Quantity ⇄ Amount only on Market. Limit, SL and every other order type show a plain "Quantity" label (no switch) and take a quantity; an amount carried over falls back to quantity.
+- 11 Dec: Indian pad — new setting "Boost card bg (Indian pad)", A/B for the full-width Boost card: A · Gradient (Raised, default) or B · Plain (surface-default + hairline). Plain cards use surface-default.
+- 11 Dec: Indian pad — the GTD validity tip stays on one line (no wrap at the tooltip max width).
+- 11 Dec: Indian pad — the quantity error sits right under the number (4 under its box, ~14 to the digits) with 24 to what follows, so label, number and error read as one group.
+- 11 Dec: Indian pad — prod's order checks (cash_buy / cash_sell_validations, the "error cases" Slack doc): minimum 1 and max 10,000 shares; money (enough only for N / not enough / wallet empty); order value over ₹1 Cr; limit price > 0, max 9,99,999.99, inside the circuit (±10% of the previous close, only while NSE is open), on the ₹0.05 tick, SL limit vs trigger; trigger > 0, on the tick, inside the circuit, above (buy) / below (sell) the market price; sell: next-day sell (non-POA), no shares, only N shares (Delivery / MTF). Any of them disables Buy / Sell (money errors turn the dock to Add money). Typed prices count as typed (the price keypad now has "."), the % steppers land on the tick. New setting "Stock situation (Indian pad)": T2T (Intraday dimmed + toast, note, Are you sure?), illiquid (red note, trading off), under watch (note, Are you sure?), pledged (Delivery sell note), next-day sell. Picking Intraday shows the "eligible to receive 5x margin" toast.
+- 11 Dec: Indian pad — "Available amount is enough only for N shares" (split dock: Buy N qty + Add money) / "not enough" (Add money only) now shows whenever the order costs more than the balance; it only showed on screens whose US sample had an error.
+- 11 Dec: Indian order details — rows, labels and order match prod's details table: Price, Avg. executed price, Last price, Trigger price, Disclosed qty, Validity, Exchange, Timings, Order ID, Parent order ID, Exchange ID, Created at, then Executed / Cancelled / Failed at The failure reason stays in the banner on top (the user's call; prod has it as the last row).
+- 11 Dec: Clean pad — the Advance button's label rolls once through what's inside (TP/SL → Validity → Disclosed qty) and settles back on Advance; the width follows each word (RotatingLabel). Reduced motion: Advance only.
+- 11 Dec: Clean pad Boost pill — even spacing: 8 before the bolt (its glyph sits ~3 in), 8 bolt → text, 12 text → switch, 12 after the switch.
+- 11 Dec: Indian pad — prod's GTD intro tooltip, "Get up to 1 year validity with GTD order type", on the Advance options entry (the pill, the V2 card, or the Clean pad's Advance button) when the order's validity is a year; blue, with ✕, once per session; opening Advance options closes it too. DASH bubble message at 12 (heading 12).
+- 11 Dec: Indian pad orders — the processing and result screens show the order just placed (its stock, quantity, ₹ value, price, type and validity), not the US sample (Buy NVDA, $). The DASH success plays on top of it.
+- 11 Dec: Clean pad — the settings button reads "Advance" (tune icon + label, round pill).
+- 11 Dec: Indian order details — rows as prod's table: Price "Market" on market orders, Last price under Avg. price, Disclosed qty, Timings (In market / After market order), Parent order ID on a TP / SL leg, Exchange order ID always ("–" until the exchange has it). Clean pad: the settings button is round. TP/SL card: Remove (delete) beside Edit, as the Disclosed quantity card.
+- 11 Dec: Indian pad — new "Order pad layout" setting (L1 Classic / L2 Clean). Clean: the top bar's TP/SL switch becomes one settings button (tune icon, a dot when something is set) that opens "Order settings" with TP/SL (opens its sheet), Validity and Disclosed quantity; no Advance options pill on the page; Boost is a small pill (bolt · Boost 4x · switch) instead of the card. DASH bubble: its pointer now sits on the bubble's edge line.
+- 11 Dec: Indian pad DASH — the bar now matches prod's bubble (order_pad_dash_footer_dash_apply_button_widget.dart): a white speech bubble (radius 16) with a tail pointing at the orb, an orange → green → yellow sweep edge at half strength with a soft glow (2 wide and turning every 4 s while it suggests a price, 1 wide otherwise), bold message, Apply filled yellow-green → green, Revert with a green edge, ✕ a grey disc with a white cross.
+- 11 Dec: Indian pad DASH — ✕ hides the message bar only; the orb stays at the edge and a tap on it brings the bar back.
+- 11 Dec: Indian pad DASH — the orb and the bar are centred on each other (the orb sat at the bar's bottom); on Apply the orb grows in place (1.2×) instead of lifting.
+- 11 Dec: Indian pad DASH — 12 between the DASH bar and the dock's funds line; the ✕ floats on the bar's top-right corner (half outside, white disc), and Apply sits 20 in from the bar's edge so their touch areas don't overlap.
+- 11 Dec: Indian pad DASH — the orb is 44 (was 32) and shows 70% of itself, coming out of the screen's left edge (it took too much room).
+- 11 Dec: Indian pad — the quantity pills (25% · 50% · 75% · Max) are hidden by default; the "Quantity pills" setting turns them on.
+- 11 Dec: Indian pad — the market note under the fields ("NSE is open till 3:30 PM") hides while the keypad is up, and slides back when it closes.
+- 11 Dec: DASH on the Indian order pad (prod order_pad_dash.dart): a DASH helper at the top of the dock on a new Buy order (in the dock, not over the page, so it never covers a field) — orb + message bar + Apply / Revert / Retry + ✕. Intro → "Getting a smart price for you" (asks by itself on open with qty > 1, and when the keypad closes) → "Save ₹… with limit order at ₹…" · Apply opens the Limit pad at DASH's price with the same qty → "₹… savings applied!" · Revert. Error setting: "It's taking longer to get smart price" · Retry. Market closed: the AMO line. Hidden on SL / TP-SL / SME. An order placed with DASH applied opens the result with "Placed with DASH" and its saving. Settings → Trade → "DASH on the pad".
+- 11 Dec: DASH on the order result (Settings → Trade → "DASH on the result", D0 / D1 / D2 on the phone; Indian pad, successful orders). Placed with DASH: 1 s in, the tick flips into the DASH orb with a confetti burst, "Order Executed" slides out for the ₹ saved (a green tag counting up) and the line becomes "Saved using Dash". DASH not used: the line takes turns with "You could have saved ₹… using DASH". Prod plays Lotties; rebuilt in CSS here (no Lottie player).
+- 10 Dec: The error line under the number (e.g. "Available amount is enough only for 366 shares") is evenly spaced: 16 above it (from the number, or the pills) and 16 below it (to the cards). It was 28 / 16.
+- 10 Dec: Boost layout V3 (B3 on the phone): V2 with plain cards, no Raised gradient: white with the hairline only.
+- 10 Dec: Boost layout A/B (Settings → Trade → "Boost layout", B1 / B2 on the phone). V2: Boost and Advance options as two half-width cards side by side, each one 48 row (bolt · "Boost 4x" · switch; tune · "Advance options", a dot when the validity changed); with Boost on, the warning line under both; the TP/SL card sits above them. No Boost (BSE, Intraday, Limit / SL, SME): the Advance options pill as in V1.
+- 10 Dec: Indian pad with quantity pills: 24 above the Amount / Quantity label and 24 under the pills, the same as without pills.
+- 2026-12-16 · INR wallet, missed cases from prod: the instant-balance card follows User status → Stock pledge (stocks to pledge → "Get ₹X instant balance"; all pledged → "Pledge balance: ₹X · Manage your pledged holdings"; nothing to pledge or no holdings → no card); MTF Summary ("₹X funded by Lemonn") under it with User status → Open MTF positions.
+- 2026-12-16 · Page notices (missed in the redesign): prod's server notice card (WarningWidget, the lemon card: title + message, type note / error / maintenance) is now an L3 rounded inline Aerobar with heading + message, no ✕ — on the INR wallet (above Add money / Withdraw, us-stocks-53) and at the top of Withdraw INR (us-stocks-112): "Withdrawals delayed" / "Payments delayed". Set it in User status → App messages (Wallet notice).
+- 2026-12-10 · Indian order pad finalised: no shares symbol before the number (V1–V9 A/B and its phone button removed) and the Quantity / Amount label at 14 (12 · 14 · 16 A/B removed).
+- 2026-12-10 · Order pad on the phone: a floating V1 … V9 button steps through the Shares symbol versions.
+- 2026-12-10 · Order pad: the Quantity / Amount label sits 4 above the number (was 8).
+- 2026-12-10 · Indian order pad: Quantity label size A/B (12 · 14 · 16) for the Quantity / Amount switch above the number; on the phone a floating 12 / 14 / 16 button flips it.
+- 2026-12-10 · Indian order pad: Shares symbol V9 · Stock symbol — the stock's short name (MARUTI) in QTY's place, before the number.
+- 2026-12-10 · Indian order pad: the switch above the number reads "Quantity" (was "Shares"); the US pad keeps "Shares".
+- 2026-12-10 · Indian order pad: the share count stays centred with every shares symbol — the icon, logo and × sit out of the flow, 8 to its left.
+- 2026-12-10 · Order pad header (left-aligned title, TP/SL card V4 / V7 — the Indian pad): the company logo is hidden; name and price only.
+- 2026-12-10 · Indian order pad: the Max pill shows just "Max" (no count; "Max · 4x" with Boost). No pills: 24 above the label over the number and 24 under it. Shares symbol A/B in a dropdown: V1 candlestick icon · V2 QTY · V3 none · V4 "shares" after · V5 lots (SME) / shares under · V6 company logo · V7 × before · V8 stack icon.
+- 2026-12-10 · Order pad: a share count has a symbol in front, as an amount has ₹ / $: a stocks icon (candlestick, the ₹'s size and colour; local token --app-orderpad-qty-icon, L3 gap: icons stop at 24). Setting "Shares symbol (order pad)": Icon · QTY · None.
+- 2026-12-10 · Indian pad, SME: the Amount label shows what one lot costs at the pad's price, "Amount (1 lot = ₹29,400)", as Quantity shows "Quantity (1 lot = N)".
+- 2026-12-10 · User status → Brokerage credits (Indian stocks, once the first deposit has landed): Not used yet (₹5,000) · Partly used (₹3,260 left, ₹1,740 saved on 348 trades) · Used up (₹0). The wallet keeps the credits row at ₹0 when used up, as prod; "Valid from · Tomorrow" only while unused on the day they land.
+- 2026-12-10 · Brokerage credits sheet: Valid till is the second row, under Credits left; Saved so far moves last.
+- 2026-12-10 · Brokerage credits sheet: Saved so far shows ₹5,000.00 with "1,000 trades" under it in secondary text (L3 Key-value row caption).
+- 2026-12-10 · INR wallet with credits: 16 between the split and the withdrawable line (was 8).
+- 2026-12-10 · Brokerage credits sheet: "Saved so far · ₹5,000.00 · 1,000 trades" on one line (was "Brokerage saved so far", two lines).
+- 2026-12-10 · Brokerage credits sheet: shorter description, "25% off brokerage on every order. Can’t be withdrawn."
+- 2026-12-10 · Brokerage credits sheet: 24 between the description and the facts card (was 16).
+- 2026-12-10 · Brokerage credits sheet: the facts (credits left, saved, validity) sit in a card (L3 Key-value list, card variant).
+- 2026-12-10 · Brokerage credits sheet: "Valid from · Tomorrow" (just landed) and "Valid till · 9 Mar 2027" (always), in place of "Starts · Starts tomorrow".
+- 2026-12-10 · Brokerage credits sheet matched to prod (brokerage_credits_homepage): 25% off brokerage on every order taken from the credits, credits left, brokerage saved so far on N trades, and the validity — "Starts tomorrow" right after the first deposit lands, then "Valid till 9 Mar 2027" (sample date; prod reads it from the backend).
+- 2026-12-10 · Wallet (USD and INR): the whole balance card opens Balance details, as View details does; the buttons inside it (View details, Trading balance, Brokerage credits) keep their own tap.
+- 2026-12-10 · INR wallet: brokerage credits, as prod (wallet_card_balance_breakdown_section). Once the welcome waiver has landed, the big number is the Total balance (money + credits), split into Trading balance (opens Balance details) and Brokerage credits (a sheet: what they are, left, used). Credits follow User status: none before the first deposit, ₹5,000 once it lands, ₹3,260 left when trading. View details gives way to the split.
+- 10 Dec: Indian order pad — **no Boost on SME stocks**: the Boost returns card is hidden and the pills / errors never count leverage for an SME stock.
+- 10 Dec: Indian order pad — **SME has the Quantity / Amount switch**: "Quantity (1 lot = 1,200)" ⇄ "Amount" (the switch replaces the fixed lot line). Amount buys whole lots (the rest stays in the wallet); under 1 lot: "Minimum 1 lot · ₹29,400". Amount pills for SME are exact lot values (25% · 50% · 75% of Max in lots, or 2 lots · 5 lots … past the wallet, in ₹); switching to quantity drops to the lots the amount buys.
+- 10 Dec: Indian order pad — option **Quantity pills (Indian pad)** (Trade): On (default) / Off. Off: no pills, and 24 (16 + 8) between the number and the cards under it.
+- 9 Dec: Indian order pad — quantity pills **V2 · % of wallet** (smartChips.ts `percentChips`; the option and V1 · smart numbers archived — the code stays, unused). Every pill is a share of the most the user can buy (wallet × Boost ÷ price × lot + charges, capped per order). 4+ affordable: 25% · 50% · 75% · Max ("Max · 4x" with Boost); shares rounded down, amount = wallet × %, Max = whole shares. 1–3: 1 · Max, then bigger counts past the wallet that lead to Add money (Max always last: Max 2 → 1 · 5 · 10 · Max 2; the user: push to add money). Amount mode never shows counts: % pills, or the same orders in ₹ (₹20K · ₹1L · ₹2L · Max). None (₹0 or low wallet): 1 · 5 · 10 · 25 from the price, so a tap fills an order and the button turns to Add money (the user). Sell: 25% · 50% · 75% · All; 1–3 held: 1 · 2 · All 3.
+- 9 Dec: Indian order pad — **SME lots**: test stock "Sample SME (test)" (TEST DATA, not a real listing: ₹24.50, lot 1,200, max 7,200 per order; indianPad.ts `TEST_SME`). Shares only (no Amount switch), starts at 1 lot, pills in lots (1 · 2 · 5 · 10 lots when short), "Quantity (1 lot = 1,200)" above the number, fixed (where the Shares / Amount switch sits; the user), errors "Enter in lots of 1,200" and the per-order cap, Boost sizes the wallet 4×.
+- 9 Dec: Indian order pad — option **Test stock (Indian pad)** (Trade): Vodafone Idea ~₹12 · Reliance (default) · Maruti ~₹11,000 · Solar Industries ~₹19,000, to try the smart pills at each price (indianPad.ts `setIndianPadStock`). Smart pills: none stays selected after a tap. Not covered: SME lots (no SME stock in the catalogue; the pad has no lot rule yet).
+- 9 Dec: Indian order pad — **smart quantity pills** (smartChips.ts) replace the fixed +10 / +50 / +100 / +200 and +₹1K / +₹5K / +₹10K. Buy: the most whole shares the balance buys (Boost: 4× the balance), then a tenth, a quarter and half of it rounded down to clean numbers (1, 2, 5, 10, 25…), then Max (e.g. ₹5,000 on Reliance: 1 · 2 · 3 · Max 4; Boost: 1 · 2 · 5 · Max 16 · 4x). Amount: the same in ₹ (₹5K · ₹10K · ₹25K · Max), no pill under one share. Can't afford one share: "1 share needs ₹X" in the pills' place. ₹0: 1 / 5 / 10 / 25 shares (→ Add money). Sell: a quarter, half, three quarters of what's held, then All. A pill sets the field; none stays selected. With Boost on, the order needs ¼ of the balance, so Max stays Buy (Req. still shows the full amount: not changed). SME lots: on the team page, not in the prototype (no SME stock here). The US pad keeps its chips.
+- 9 Dec: Indian order pad — the US pad's Amount ⇄ Shares switch (₹ in amount mode; it opens on shares); share chips +10 / +50 / +100 / +200; validity is off the pad and in the "Advance options" sheet (two cards: Validity, the whole card one tap, with a line on what it means and the value ⇕ cycling Day → Instant → Year as the order allows; Disclosed quantity, a switch that opens the shares shown in the same card; Apply sets both). A changed validity gets its own card (Edit opens the sheet, Delete goes back to the default), and the Advance options pill stays under the cards.
+- 9 Dec: Indian order pad — the Buy / Sell button always says the quantity ("Buy 21 qty"), in the amount mode too (the whole shares the amount buys); the short-of-balance "Buy N qty" is in shares there as well.
+- 9 Dec: Indian order pad — a changed validity no longer gets its own card on the pad: a dot (L3 Badge, discover) on the top-right of the Advance options icon says it is set; the disclosed quantity keeps its card.
+- 9 Dec: **One ₹ balance, by the user's step** (User status → Money / Indian trades; shared useInrJourney / useInrBalance). INR wallet, Balance Details and INR Withdraw: ₹0 before the first deposit, ₹5,000 (all withdrawable) once it lands, ₹52,040.00 (₹48,210.75 withdrawable, re-based breakdown) with money — was ₹1,100.00. KYC pending: the wallet's Deposit opens KYC. Indian buy pad: Balance is the user's ₹ balance (T03 / T04 keep theirs); Add money goes to the ₹ add money (the first-deposit offer before any money); KYC pending: the button is Complete KYC → kyc-01.
+- 9 Dec: Order pad Share icon (edge case, Settings → Trade) moved from the top bar to the right of Market / Limit / SL: an L3 ghost icon button, its icon 16 (L3 gap: Button md draws icons at 20, so --btn-icon-size is set locally), 4 in from the row's right edge, out of the flow (the order types stay centred). The top bar keeps only the TP/SL switch.
+- 1 Dec: Indian orders — "Load more" is a Small secondary button (the user's call; differs from the app's Large-button rule). 12 more space above "Active SIPs (n)".
+- 1 Dec: DASH note strip has no right margin — it runs to the card's right edge; Place at market stays 16 in, in line with the figures above.
+- 1 Dec: Indian order card DASH note — the green tint now fades into surface default instead of the grey footer fill, so it blends with the card.
+- 1 Dec: Indian pad — the boost "x4" is secondary Label 14 text at the bottom right of the quantity (was a tag), the quantity stays centred; the buy button reads "Buy 26 qty (x4)".
+- 1 Dec: Indian SIP card matches prod's (SipInvestmentCardV2): "5th of every month", a Boosted SIP • 4X tag and the status, then the stock and amount — no instalments, next date or "Regular SIP".
+- 1 Dec: Indian SIPs, checked against prod (ActiveStockSipsList): Total SIP amount shows only the label and amount (active SIPs' instalments added up; prod's API sends it), "Active SIPs (n)" heading above the list, and every sample SIP is monthly (prod has no weekly SIP).
+- 1 Dec: Indian SIPs — a Total SIP amount card above the list (active SIPs a month, weekly at 52 / 12; active · paused count); the SIP card no longer leaves 16 under the first two SIPs.
+- 1 Dec: Indian orders — the DASH note gets prod's look: a lime-green tint with a soft green edge, and Place at market with the DASH green → yellow edge.
+- 1 Dec: Indian SIPs — one bordered card holding every SIP with hairlines between them, as the Open orders' day card.
+- 1 Dec: Indian pad — the applied Disclosed quantity card sits 16 below the card above, the same as Boost → TP/SL (the Advance options pill keeps 12).
+- 2026-12-01 — Indian pad: Disclosed quantity sits 12 under the card above it with or without the TP/SL card (the empty TP/SL row gives back its 16 gap: Tpsl.tsx data-empty). The TP/SL guide's "Tap here to set your TP/SL" hint is centred on the screen, its arrow in the middle (FLAG L3 gap: Tooltip mis-centres under CSS zoom, getBoundingClientRect vs offsetWidth).
+- 2026-12-01 — Indian pad: the Disclosed quantity card sits 12 under the TP/SL card again (it overlapped it by 4: the pull-up made room for a TP/SL row that's gone). Preview: the flow id / screen id / Link chips over the stage are hidden (the user: "hide all pills"; SHOW_CODES in Preview.tsx).
+- 2026-12-01 — Indian pad: "Advance options" (Disclosed quantity) on the Buy pad too, not only Sell (the user: "missing in the buy flow"); the Buy / Sell button says "qty" in small case at the label's own size ("Sell 25 qty", no longer the smaller Heading 12).
+- 2026-11-30 — INR wallet states from production: withdraw failed, gate sheets, blocked / zero Withdraw, wallet loading and error, transaction empty / error / trade rows (`us-stocks-124`-`133`).
 - 2026-11-30 — Setting "Orders by day" archived (the user's call): B · one card per day is how Portfolio → Orders groups orders; A · rows between hairlines is archived (its styles stay in OrderCard.module.css).
 - 2026-11-30 — Indian orders: the DASH strip is a rounded grey box (radius 12, padding 12) inset 16 from the card's left, right and bottom, not edge to edge (FLAG L3 gap: Card footer is full-bleed only); the three DASH cases (RELIANCE, HDFCBANK, TATASTEEL) move to the bottom of 24 Nov; the SIP tab starts 16 under the tabs (no heading-row gap); tags are tertiary (SIP status, order details side / status tags).
 - 2026-11-30 — Indian orders: every card case now also sits under 24 Nov (the user: "all different states on the 24th November"). Open adds AMO (BEL), GTT (ADANIPORTS), SL-M trigger pending (EICHERMOT), a NIFTY future; History adds Failed with "1 rule violated" (ADANIENT), Cancelled by a strategy (GRASIM), Partially executed IOC (NESTLEIND), a NIFTY 25900 PE, a cancelled SL leg ("TP/SL order"), MTF 4x (ULTRACEMCO), Boosted MTF (BAJAJ-AUTO), Regular SIP (SHRIRAMFIN), Boosted SIP (DIVISLAB) and an expired GTT (BEL). Older days keep their orders.
 - 2026-11-30 — Indian order card follows the prod card in every case (InOrderCard.tsx, the user: "covered all cases"): tags on top ("2 rules violated", the strategy's name); prod's subtext ("TP/SL order", "Regular SIP" / "Boosted SIP 4x", the GTT line, "MTF 4x" / "Boosted MTF 4x", else the product; History adds " • time") in place of type · product · validity; prod's statuses (Open for every open state, Partially executed, Executed in blue, Cancelled / Failed in red); filled/total quantity ("0/5"); F&O titles ("NIFTY 30 Dec - 26000 CE", a future without strike); History footer "Avg. ₹x" / "At ₹x" / "At Market" with no LTP; the TP/SL summary on the right ("TP (Lmt) 4% • TSL 2%" open, ₹ once closed); DASH's note as the card's grey footer strip with "Place at market" (→ the Indian market pad). SIP cards say "Regular SIP" / "Boosted SIP 4x". New samples: a NIFTY option, a BANKNIFTY future, a TP leg, TP/SL on LT and ITC, MTF on TITAN / BHARTIARTL, DASH notes on RELIANCE / HDFCBANK / TATASTEEL. FLAG (L3 gap): prod's DASH strip is a lime gradient; L3's Card footer strip is grey only. The GTT subtext is ours (prod's text wasn't in the code shared).
+- 1 Dec: Indian order details, the stock row: an F&O contract shows its full name ("CRUDEOILM 16 Dec 26 - 7800 Call", Call / Put spelled out), wrapping to two lines with the chevron after the last word. MCX orders say MCX (row, Exchange, trades, timeline) and count in the contract's unit (barrels). Sample: in-h17.
+- 1 Dec: Indian order details, Trade history sheet: the line under the heading says the quantity with its unit, "Bought 42 shares in 2 trades" (QA found the dev build showing "Bought 42  in 2 trades"). Shares = sum of the trades' qty; F&O = qty × lot size (prod's fnoShares); MCX = the contract's unit (prod's quantityUnitLabel), never "shares".
 - 30 Nov: Indian order details, Trade history sheet: no trade times and no avg. price (prod's trade has price, shares and total only); Total row = total price + shares.
 - 30 Nov: Indian order details: a failed TP/SL leg's reason moves from the red "Failure reason" row to the header Aerobar (danger), as other statuses; Order status steps lose their times (prod's stepper gets labels only).
 - 30 Nov: Indian order details: the last Order status step follows the status: check (executed, partly executed), red cross (rejected), grey cross (cancelled, expired; FLAG L3 gap: no neutral ended step). App-wide: grey Aerobars on surface/secondary, not tertiary (src/local-tokens.css; FLAG L3 gap).
@@ -732,6 +926,13 @@ Every tap he wired is kept. The main path: FTUX sheet → Activate → Declarati
 - 2026-11-19 — Pad cards: the icon tiles are their accent's default surface at 20% (not the -light surface); in dark the Raised look is a step stronger (10% sheen, 15% top edge, 30% bottom shade) because L3's soft raise barely shows there. L3 gap: Raised has no level between soft and strong.
 - 2026-11-19 — US pad Stop loss: changes animate. The red "not on fractional shares" line opens and closes (0fr ⇄ 1fr) instead of popping in, and a saved SL card's body grows open. TP/SL sheet B: trailing is on the stop loss only (no Trailing TP); its checkbox reads Trailing SL, with the name dotted-underlined: a tap on the name (not the box) opens the **Trailing SL** info sheet (TrailInfoSheet.tsx) over TP/SL: content as the production Lemonn app (Pixel screenshot, 19 Nov): the definition (Description 16), then a filled grey box with this order's trail ("When the price rises by 1%, the stop loss will also trail by 1% …", or "1 point" / "N points" when the trail is in points; 1 while none is set) and I understand. Differs from production: L3's sheet header keeps its hairline, the button is L3 primary, sentence case.
 - 2026-11-19 — TP/SL sheet B: both legs open switched off the first time (A's start values come in when one is turned on). The Switch's tap area is the right half of the head row when on and the whole row when off. Leg cards are surface/primary with a border/intense edge (so they show on the sheet in dark). Every change animates: a leg's rows and Limit at slide open and closed (the 0fr ⇄ 1fr collapse), the Switch is one element so its knob slides, and Market ⇄ Limit, the trailing %, Clear and the Est. ⇄ error line fade in.
+- 16 Dec: Every wallet state and wallet sheet (US and INR tabs) is one page (group wallet): sheets open over the wallet instead of pushing. The V1 order pad's error grows into place (shared Reveal).
+- 16 Dec: INR wallet: the server notice moves from above Deposit / Withdraw to under the tabs, above the balance card (16 from both). The pending / failed status bar above the dock fades from its tint into surface/default, with no line between them. The Wallet notice setting also floats on us-stocks-121.
+- 18 Dec: Mutual Fund home (us-stocks-07): prod's "1 order in progress · Total ₹100 · View" card (OrderProgressSection), now a card ListCell under the shortcuts. View opens the MF order details sheet (prod's MfOrderDetailsBottomSheet) as an L3 BottomSheet: the fund logo (Avatar 48) beside its name (Heading 16, wraps), In progress (processing) and One time tags, Amount, and Order status as L3 Steps (Order created, Payment success, Units allocation pending = current). An OK button in the L3 dock closes it (prod has none while an order is in progress). The content uses the L3 sheet's own content slot (16 sides, 24 above the dock). Prod goes through MF Orders (Open / History) first; the prototype has no MF Orders page yet, so View opens the sheet directly. L3 wins on the pending step: L3 Steps' current dot replaces prod's orange one. Amount (and Reason) sit in an L3 card KeyValueList. A prototype setting, MF order state (floats on us-stocks-07), shows each state prod has: In progress; Completed (all steps done); Failed (a Reason row, a red step, Contact support (email) beside OK); Failed · refunded (reversed: Reason, no Contact support); Withdrawal (the AMC's 2–3 working days note as an inline L3 note). Reasons and dates are sample data; prod's come from the server.
+- 28 Dec: Holdings, every case the live app handles, in one Settings dropdown (Portfolio → Holdings case): product tags, TP/SL strip, Stocks / MTF filter, MTF long press and intro sheet, holdings notice, pledge banner, loading, error, maintenance, import portfolio (Lemonn / Overall and its states). US holdings empty state: Explore US Market opens Market on its US list; User status → US holdings empty.
+- 29 Dec: Wallet status bars: two or more (a deposit and a withdrawal both in progress, as in the live app) no longer stack above Deposit / Withdraw. They share one slot and slide left in turn every 4 s, looping, as rounded cards inside the 16 margins with the next one peeking in and a hairline above; a swipe moves them (`shared/ui/AerobarCarousel`, L3 gap: no carousel). New screen us-stocks-134. One bar alone shows as before.
+- 29 Dec: Stock page · Your Holdings follows US rules (prod's Indian card, asset_portfolio_section.dart, minus MTF / boosted / SIP / positions / which-holding-to-sell): stop loss only (no TP, no trailing), on whole shares only. No SL → "Protect your shares · Set stop loss ›" (fractional part: "Protect your 12 whole shares"); SL on → green strip ✓ "SL $147.58 (−6.00%)" · "Qty 8/12 ›"; under one whole share → "Stop loss isn't available on fractional shares", no button; shares in an open sell order → a line under the numbers. Settings → Stock page → Holding case (us-stocks-13 / 32). Full case list for developers: exports/us-asset-page-holdings-cases.md (jojo).
+- 29 Dec: Zing app (User status → App: Lemonn / Zing). Zing is a copy of the Lemonn app, end to end. With Zing on, every screen gets a slim strip under the status bar, drawn by the phone (`shared/ui/AppStatusbar`, passed to the preview's mockup in main.tsx), so no screen changes: "Powered by" + the Lemonn logo at the text's scale, centred, 24 + 4 tall; status bar and strip share one gradient (L3 surface primary → lemon 100; dark theme → lemon 900). Every screen also gets 8 more space on top in its own colour, so its top bar isn't crammed. Rounded corners (24) are an A/B setting (App → Zing · rounded corners): Screen (default; the screen's top corners, lemon behind) or Strip (the strip's bottom corners, the screen's colour behind). The wallet's own strip from earlier the same day is gone.
 
 
 ## Source — this flow
@@ -22669,6 +22870,50 @@ export function UsMainNav({ value }: { value: Section }) {
   "portfolio.holding.invested": "Invested",
   "portfolio.holding.returns": "Returns",
   "portfolio.holding.open": "{name}, open its stock page",
+  "portfolio.holding.tag.mtf": "MTF · {x}",
+  "portfolio.holding.tag.sip": "Regular SIP",
+  "portfolio.holding.tpsl.tp": "TP ({pct})",
+  "portfolio.holding.tpsl.sl": "SL ({pct})",
+  "portfolio.holding.tpsl.manage": "Qty {qty}/{qty}",
+  "portfolio.holding.tpsl.label": "TP/SL on {name}",
+  "portfolio.holding.brokers": "{first} +{more}",
+  "portfolio.filter.title.stocks": "Stocks holdings",
+  "portfolio.filter.title.mtf": "MTF holdings",
+  "portfolio.filter.empty.stocks": "No stock holdings found",
+  "portfolio.filter.empty.mtf": "No MTF holdings found",
+  "portfolio.filter.showing": "Showing {view}",
+  "portfolio.state.loading": "Loading your holdings",
+  "portfolio.state.error.title": "Unable to fetch data",
+  "portfolio.state.error.text": "This usually doesn't happen. Give us some time and try again.",
+  "portfolio.state.error.button": "Retry",
+  "portfolio.state.maintenance.title": "Market is currently sleeping",
+  "portfolio.state.maintenance.text": "We'll be back at 8:30 AM. Your holdings are safe.",
+  "portfolio.pledge.banner": "Get {amount} instant balance",
+  "portfolio.pledge.label": "Pledge your holdings to get {amount} instant balance",
+  "portfolio.source.label": "Holdings source",
+  "portfolio.source.lemonn": "Lemonn",
+  "portfolio.source.overall": "Overall",
+  "portfolio.source.import": "Import portfolios",
+  "portfolio.import.importing.title": "Importing your portfolio",
+  "portfolio.import.importing.text": "This takes a few seconds. You can keep using the app.",
+  "portfolio.import.failed.title": "Couldn't import portfolio",
+  "portfolio.import.failed.text": "We couldn't sync your portfolio data right now.",
+  "portfolio.import.failed.button": "Try again",
+  "portfolio.import.empty.title": "No holdings found",
+  "portfolio.import.empty.text": "Imported successfully. No active holdings found.",
+  "portfolio.import.empty.button": "Sync again",
+  "portfolio.import.reconnect.title": "We couldn't find your consent",
+  "portfolio.import.reconnect.text": "Sync again to keep your other brokers' holdings up to date.",
+  "portfolio.import.reconnect.button": "Sync portfolio",
+  "portfolio.mtfIntro.title": "Your MTF view got smarter",
+  "portfolio.mtfIntro.changed": "What's changed?",
+  "portfolio.mtfIntro.old": "Old invested value",
+  "portfolio.mtfIntro.oldDesc": "Your margin + Lemonn's share",
+  "portfolio.mtfIntro.new": "New invested value",
+  "portfolio.mtfIntro.newDesc": "Your margin only",
+  "portfolio.mtfIntro.why": "Track accurate returns based on your investment margin only",
+  "portfolio.mtfIntro.button": "Got it",
+  "portfolio.mtf.longPress": "{name}, MTF. Long press for the Boost (MTF) breakup",
   "portfolio.usEmpty.kyc.title": "Complete your KYC",
   "portfolio.usEmpty.kyc.text": "Finish your Lemonn KYC to activate US Stocks",
   "portfolio.usEmpty.kyc.button": "Complete KYC",
@@ -22810,6 +23055,7 @@ export function UsMainNav({ value }: { value: Section }) {
   "help.topic.smartInvest.label": "Smart invest",
   "help.topic.smartInvest.description": "Know more about Smart Invest",
   "balanceDetails.help": "Help",
+  "transactions.help": "Help",
   "balanceDetails.walletSwitch": "Wallet",
   "balanceDetails.walletInr": "INR Wallet",
   "balanceDetails.walletUsd": "USD Wallet",
@@ -22823,6 +23069,18 @@ export function UsMainNav({ value }: { value: Section }) {
   "balanceDetails.hide": "Hide {group}",
   "balanceDetails.noteUsd": "Money from a sale can be withdrawn after 1 working day.",
   "wallet.viewDetails": "View details",
+  "wallet.totalBalance": "Total balance",
+  "wallet.tradingBalance": "Trading balance",
+  "wallet.brokerageCredits": "Brokerage credits",
+  "wallet.credits.title": "Brokerage credits",
+  "wallet.credits.text": "{percent}% off brokerage on every order. Can’t be withdrawn.",
+  "wallet.credits.left": "Credits left",
+  "wallet.credits.saved": "Saved so far",
+  "wallet.credits.trades": "{count} trades",
+  "wallet.credits.validTill": "Valid till",
+  "wallet.credits.validFrom": "Valid from",
+  "wallet.credits.tomorrow": "Tomorrow",
+  "wallet.credits.close": "Got it",
   "wallet.withdrawable": "Withdrawable balance",
   "wallet.instant": "Get {amount} instant balance",
   "wallet.instantHint": "For intraday, MTF, F&O",
@@ -22849,6 +23107,8 @@ export function UsMainNav({ value }: { value: Section }) {
   "transactions.details.from": "From",
   "transactions.details.to": "To",
   "transactions.details.ref": "Transaction ID",
+  "transactions.details.method": "Payment method",
+  "transactions.details.utr": "UTR number",
   "transactions.details.gotIt": "Got it",
   "transactions.details.support": "Contact support",
   "transactions.details.supportSubject": "My {kind} on {when} ({ref})",
@@ -22863,6 +23123,7 @@ export function UsMainNav({ value }: { value: Section }) {
   "orders.createSip": "Create stock SIP",
   "orders.noMatch": "Nothing found with these filters",
   "orders.clearFilters": "Clear filters",
+  "orders.expiryNote": "All orders except GTT orders will expire tonight",
   "filters.title": "Filters",
   "filters.clearAll": "Clear all",
   "filters.cancel": "Cancel",
@@ -22898,7 +23159,65 @@ export function UsMainNav({ value }: { value: Section }) {
   "portfolio.mtf.breakup.interest": "Interest ({rate})",
   "portfolio.mtf.breakup.netGain": "Net gain",
   "portfolio.mtf.breakup.netGainCaption": "P&L − interest",
-  "portfolio.mtf.breakup.netGainValue": "{amount} ({pct})"
+  "portfolio.mtf.breakup.netGainValue": "{amount} ({pct})",
+  "withdrawFailedResult.title": "Withdraw Request Failed",
+  "withdrawFailedResult.message": "We couldn't place your withdrawal. Your money is still in your wallet. Please try again in a little while.",
+  "withdrawFailedResult.retry": "Try again",
+  "withdrawFailedResult.continue": "Continue",
+  "walletGate.maintenance.title": "Wallet is under maintenance",
+  "walletGate.maintenance.message": "Adding and withdrawing money will be back at 8:30 AM. Your balance is safe.",
+  "walletGate.kyc.title": "Almost There",
+  "walletGate.kyc.message": "Take the final steps to start trading in India's top stocks.",
+  "walletGate.kyc.action": "Resume Account Opening",
+  "walletGate.kyc.close": "Not now",
+  "wallet.withdrawBlocked": "Withdrawals are paused today while your trades settle. You can withdraw again from tomorrow, 9 AM.",
+  "wallet.loading": "Loading INR balance",
+  "wallet.error.title": "Unable to fetch data",
+  "wallet.error.description": "Sorry for that, but you can always retry.",
+  "wallet.error.retry": "Retry",
+  "transactions.empty.inrTitle": "Build your wealth",
+  "transactions.empty.inrDescription": "You don't have any transactions yet. Check out top stocks to transact and build wealth.",
+  "transactions.empty.inrAction": "Explore analyst picks",
+  "transactions.error.title": "Data not found",
+  "transactions.error.description": "This usually doesn't happen. Give us some time and try again.",
+  "transactions.error.retry": "Retry",
+  "transactions.loading": "Loading transactions",
+  "transactions.kind.credit": "Credit",
+  "transactions.kind.debit": "Debit",
+  "transactions.details.segment": "Segment",
+  "transactions.details.narration": "Narration",
+  "transactions.details.contractNote": "View contract note",
+  "transactions.details.panPassword": "Use your PAN (in caps) as the password to open your contract note.",
+  "mf.us.eyebrow": "US MARKETS •",
+  "mf.us.live": "LIVE",
+  "mf.us.headline": "Live now · till 2:30 AM IST",
+  "mf.us.sub": "Buy Apple, NVIDIA & more",
+  "mf.us.soon": "COMING SOON",
+  "mf.us.soonHeadline": "US Stocks, coming soon",
+  "mf.us.soonSub": "Buy Apple, NVIDIA & more from India",
+  "mf.orders.inProgress": "{count} order in progress",
+  "mf.orders.total": "Total {amount}",
+  "mf.orders.view": "View",
+  "mf.order.amount": "Amount",
+  "mf.order.status": "Order status",
+  "mf.order.ok": "OK",
+  "mf.order.reason": "Reason",
+  "mf.order.support": "Contact support",
+  "mf.order.withdrawalNote": "The AMC transfers the withdrawal amount straight to your bank account in 2–3 working days.",
+  "mf.us.closed": "CLOSED",
+  "mf.us.closedHeadline": "Opens at 8:00 PM IST",
+  "mf.us.holidayHeadline": "Closed today · US holiday",
+  "mf.profile": "Profile",
+  "mf.shortcuts.label": "Fund categories",
+  "mf.shortcuts.all": "All funds",
+  "mf.shortcuts.high": "High returns",
+  "mf.shortcuts.tax": "Tax savings",
+  "mf.shortcuts.large": "Large cap",
+  "wallet.pledged": "Pledge balance: {amount}",
+  "wallet.pledgedHint": "Manage your pledged holdings",
+  "wallet.mtf": "MTF Summary",
+  "wallet.mtfHint": "{amount} funded by Lemonn",
+  "portfolio.holding.tpsl.on": "TP/SL on"
 }
 ```
 
@@ -23019,10 +23338,23 @@ import { UsNavProvider } from './nav'
 import { registry } from './registry'
 import { allScreens } from './screens'
 import { orderPads } from './screens/trade/orderPads'
+import { tradeIds } from './screens/trade/ids'
+import { useIndianPad } from './screens/trade/indianPad'
+import { registerOrderPadScreens, useShownOnPadIn } from '../../shared/padMarket'
 import { IN_DETAILS_STATES } from './screens/orders/indianOrders'
+import { MF_ORDER_STATES } from './screens/entry/sheets/MfOrderSheet'
 
 /** The preview screens that are order pads (Buy / Sell, every type and state): where the pad switch floats. */
 const ORDER_PAD_SCREEN_IDS = registry.filter((s) => s.figma in orderPads).map((s) => s.id)
+// The order result screens a DASH state can show on: executed (T14) and created (T13).
+const DASH_RESULT_SCREEN_IDS = registry.filter((s) => s.figma === tradeIds.T14 || s.figma === tradeIds.T13).map((s) => s.id)
+registerOrderPadScreens(ORDER_PAD_SCREEN_IDS)
+
+/** Portfolio on Holdings (IN: us-stocks-05 / 06, US: us-stocks-77): where the holdings case dropdown floats. */
+const HOLDINGS = ['us-stocks-05', 'us-stocks-06', 'us-stocks-77']
+
+/** Floating-card rule (useFloatShown): only while the pad is the Indian one. */
+const indianPadOnly = useShownOnPadIn('india')
 
 /**
  * US Stocks — happy flow, imported from the teammate's prototype (US-Stocks-Happy-Flow.html, 2026-10-30) on branch
@@ -23057,10 +23389,72 @@ export const usStocks: Flow = {
         { value: 'no', label: 'No MTF' },
       ],
       default: 'yes',
-      floatOn: ['us-stocks-05'],
+      floatOn: HOLDINGS,
+    },
+    // Stock page → Your Holdings, the US cases (29 Dec, the user: "according to US stocks"): stop loss only, whole shares
+    // only. Read by the stock page's HoldingsSection (User status → US holdings, NVDA).
+    {
+      id: 'usHoldingCase',
+      group: 'Stock page',
+      label: 'Holding case',
+      picker: 'dropdown',
+      values: [
+        { value: 'whole', label: '12 shares · no stop loss' },
+        { value: 'slAll', label: 'Stop loss on all 12' },
+        { value: 'slPart', label: 'Stop loss on 8 of 12' },
+        { value: 'fractional', label: 'Fractional only (0.4521)' },
+        { value: 'mixed', label: '12.4521 shares · no stop loss' },
+        { value: 'mixedSl', label: '12.4521 · stop loss on the 12' },
+        { value: 'pendingSell', label: '4 of 12 in a sell order' },
+      ],
+      default: 'whole',
+      floatOn: ['us-stocks-13', 'us-stocks-32'],
+    },
+    // Wallet → status bars above Deposit / Withdraw (29 Dec, the user): one bar (edge to edge) or several (rounded cards
+    // sliding in turn). Read by WalletDepositAndWithdrawalScreen.
+    {
+      id: 'walletBars',
+      group: 'Wallet',
+      label: 'Status bars',
+      values: [
+        { value: 'many', label: 'Multiple · cards slide in turn' },
+        { value: 'one', label: 'Single · full-width bar' },
+      ],
+      default: 'many',
+      floatOn: ['us-stocks-134'],
+    },
+    // Portfolio → Holdings, every case the live app handles (28 Dec, the user: "build all cases", then "one dropdown to
+    // view all the cases"; prod holdings_page.dart, holdings_tab_content*.dart, holding_card.dart). One pick shows one
+    // case; the US side's empty states follow User status, the IN empty state User status → Indian stocks.
+    {
+      id: 'holdingsCase',
+      group: 'Portfolio',
+      label: 'Holdings case',
+      picker: 'dropdown',
+      values: [
+        { value: 'default', label: 'Holdings · MTF / SIP tags, TP/SL' },
+        { value: 'noTpsl', label: 'No TP/SL on any holding' },
+        { value: 'viewStocks', label: 'Card on Stocks · list filtered' },
+        { value: 'viewMtf', label: 'Card on MTF · list filtered' },
+        { value: 'mtfBreakup', label: 'MTF long press · Boost breakup' },
+        { value: 'mtfIntro', label: 'MTF "view got smarter" sheet' },
+        { value: 'notice', label: 'Holdings notice (market note)' },
+        { value: 'pledge', label: 'Pledge banner' },
+        { value: 'loading', label: 'Loading' },
+        { value: 'error', label: 'Unable to fetch · Retry' },
+        { value: 'maintenance', label: 'Under maintenance' },
+        { value: 'importNone', label: 'Import portfolio · not imported' },
+        { value: 'importing', label: 'Import portfolio · importing' },
+        { value: 'imported', label: 'Import portfolio · Overall' },
+        { value: 'reconnect', label: 'Import portfolio · consent expired' },
+        { value: 'importEmpty', label: 'Import portfolio · no holdings' },
+        { value: 'importFailed', label: 'Import portfolio · failed' },
+      ],
+      default: 'default',
+      floatOn: HOLDINGS,
     },
     // "Orders by day" archived 30 Nov (the user's call): B · one card per day, its orders inside it kept; A · a plain row
-    // between hairlines per date archived. OrderDateGroups draws B; the A styles stay in OrderCard.module.css.
+    // between hairlines per date archived. OrderDateGroups (src/shared/ui) draws B; the A styles stay in its CSS.
     // "Order pad" archived 19 Nov (the user's call): V2 · Minted layout kept; V1 · Commodity pad layout archived.
     // useOrderPadVersion() returns 'v2'; the V1 code stays in OrderPad.tsx / OrderResult.tsx.
     // "Validity switch" archived 23 Nov (the user's call): V3 · above the amount, with Amount / Shares kept; V1 · right
@@ -23093,6 +23487,110 @@ export const usStocks: Flow = {
         ],
       },
     },
+    // "Quantity pills (Indian pad)" archived 9 Dec (the user's call): V2 · % of wallet only (percentChips). V1 · smart
+    // numbers (smartChips) is kept in smartChips.ts, unused.
+    // Test stock for the Indian pad (9 Dec, the user: "how can I check the pills for different stocks"): a cheap, the
+    // default, a pricey and a very pricey stock from the catalogue, so the smart pills (smartChips.ts) can be tried at
+    // each price. Prices are the market snapshot's.
+    // Quantity pills on the Indian pad (10 Dec, the user): On (the % of wallet pills) or Off (none, and 8 more space between
+    // the number and the cards under it).
+    // In front of a share count, as ₹ / $ is in front of an amount (10 Dec, the user): a stocks icon, "QTY" or nothing.
+    // Shares symbol (V1–V9) and Quantity label size (12 · 14 · 16) A/Bs finalised 10 Dec (the user): no symbol, label 14.
+    // DASH on the Indian order pad (11 Dec; prod's floating DASH helper above the dock): On (asks for a smart price, Apply →
+    // a Limit order at it, Revert) · Price fails (Retry) · Off.
+    {
+      id: 'padDash',
+      group: 'Trade',
+      label: 'DASH on the pad (Indian)',
+      values: [{ value: 'on', label: 'On' }, { value: 'error', label: 'Price fails (Retry)' }, { value: 'off', label: 'Off' }],
+      default: 'on',
+      floatOn: ORDER_PAD_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+    },
+    // DASH on the order result (11 Dec, the user, from a dev's note): Off · Applied (the tick flips into DASH, confetti, the
+    // ₹ saved counts up, "Saved using Dash") · Missed ("You could have saved ₹… using DASH" takes turns with the line).
+    // Indian pad, successful orders only.
+    {
+      id: 'resultDash',
+      group: 'Trade',
+      label: 'DASH on the result (Indian)',
+      values: [{ value: 'off', label: 'Off' }, { value: 'applied', label: 'Placed with DASH' }, { value: 'missed', label: 'DASH not used' }],
+      default: 'off',
+      floatOn: DASH_RESULT_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+      quickSwitch: { on: DASH_RESULT_SCREEN_IDS, values: [{ value: 'off', label: 'No DASH', short: 'D0' }, { value: 'applied', label: 'Placed with DASH', short: 'D1' }, { value: 'missed', label: 'DASH not used', short: 'D2' }] },
+    },
+    // Order pad layout (11 Dec, the user: "the pad looks cluttered"): Classic · Clean — the top bar's TP/SL becomes one
+    // settings button (TP/SL, Validity, Disclosed quantity in one sheet) and Boost a small pill. Indian buy pad.
+    { id: 'padLayout', archived: true, group: 'Trade', label: 'Order pad layout (Indian)', values: [{ value: 'classic', label: 'Classic' }, { value: 'clean', label: 'Clean · settings sheet' }], default: 'classic', floatOn: ORDER_PAD_SCREEN_IDS, useFloatShown: indianPadOnly, quickSwitch: { on: ORDER_PAD_SCREEN_IDS, values: [{ value: 'classic', label: 'Classic', short: 'L1' }, { value: 'clean', label: 'Clean', short: 'L2' }] } },
+    { id: 'cleanBoost', archived: true, group: 'Trade', label: 'Boost (clean pad)', showIf: { padLayout: ['clean'] }, values: [{ value: 'pill', label: 'Pill' }, { value: 'card', label: 'Card' }], default: 'pill', floatOn: ORDER_PAD_SCREEN_IDS, useFloatShown: indianPadOnly },
+    // Boost + Advance options (10 Dec, the user: the full-width Boost card looked too big): V1 · Boost full width with the
+    // Advance options pill under it; V2 · two half-width cards side by side. Classic pad only (the clean pad has its own
+    // Boost switch above). Only on the Indian pad's Delivery Market on NSE. (V3 · two cards, plain is now V2 + Plain below.)
+    {
+      id: 'padBoostLayout',
+      archived: true, // decided (11 Dec, the user): the default is final
+      group: 'Trade',
+      label: 'Boost layout (Indian pad)',
+      showIf: { padLayout: ['classic'] },
+      values: [{ value: 'v1', label: 'V1 · full width' }, { value: 'v2', label: 'V2 · two cards' }, { value: 'pills', label: 'V3 · two pills (Boost + TP/SL)' }],
+      default: 'pills', // 11 Dec, the user: the two pills are the default
+      floatOn: ORDER_PAD_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+      quickSwitch: { on: ORDER_PAD_SCREEN_IDS, values: [{ value: 'v1', label: 'Boost V1 · full width', short: 'B1' }, { value: 'v2', label: 'Boost V2 · two cards', short: 'B2' }, { value: 'pills', label: 'Boost V3 · two pills', short: 'B3' }] },
+    },
+    // ONE background switch for every pad card (11 Dec, the user: the controls were scattered): Boost (any layout, the
+    // clean pad's card too), Advance options and TP/SL — Gradient (raised sheen) or Plain (surface-default + hairline).
+    {
+      id: 'padBoostBg',
+      archived: true, // decided (11 Dec, the user): the default is final
+      group: 'Trade',
+      label: 'Pad cards · background (Indian)',
+      values: [{ value: 'raised', label: 'Gradient' }, { value: 'plain', label: 'Plain' }],
+      default: 'plain', // 11 Dec, the user: plain by default
+      floatOn: ORDER_PAD_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+    },
+    // FTUX tip on the pad's Advance button (11 Dec, the user): a torch guide the first time; "Every time" to test it.
+    { id: 'advanceTip', group: 'Trade', label: 'Advance tip (FTUX)', values: [{ value: 'once', label: 'First time' }, { value: 'always', label: 'Every time' }, { value: 'off', label: 'Off' }], default: 'once', floatOn: ORDER_PAD_SCREEN_IDS, useFloatShown: indianPadOnly },
+    { id: 'padPills', group: 'Trade', label: 'Quantity pills (Indian pad)', values: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], default: 'off', // hidden by default (11 Dec, the user)
+      floatOn: ORDER_PAD_SCREEN_IDS, useFloatShown: indianPadOnly },
+    {
+      id: 'padStock',
+      group: 'Trade',
+      label: 'Test stock (Indian pad)',
+      picker: 'dropdown',
+      values: [
+        { value: 'IDEA', label: 'Vodafone Idea · ~₹12' },
+        { value: 'RELIANCE', label: 'Reliance · ~₹1,200' },
+        { value: 'MARUTI', label: 'Maruti · ~₹11,000' },
+        { value: 'SOLARINDS', label: 'Solar Industries · ~₹19,000' },
+        { value: 'SAMPLESME', label: 'Sample SME (test) · ₹24.50 · lot 1,200' },
+      ],
+      default: 'RELIANCE',
+      floatOn: ORDER_PAD_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+    },
+    // What's special about the stock (11 Dec, the user: prod's error states, from the "New stock order pad: error cases"
+    // doc): T2T (Intraday off + toast, note, "Are you sure?"), illiquid (red note, Buy / Sell off), under watch (note,
+    // "Are you sure?"), pledged (Delivery sell note), next-day sell (non-POA: Delivery / MTF sell blocked).
+    {
+      id: 'padSituation',
+      group: 'Trade',
+      label: 'Stock situation (Indian pad)',
+      picker: 'dropdown',
+      values: [
+        { value: 'normal', label: 'Normal' },
+        { value: 't2t', label: 'Trade to Trade (T2T)' },
+        { value: 'illiquid', label: 'Illiquid · trading blocked' },
+        { value: 'watch', label: 'Under watch (surveillance)' },
+        { value: 'pledged', label: 'Pledged · Delivery sell' },
+        { value: 'nextDay', label: 'Sell next trading day (non-POA)' },
+      ],
+      default: 'normal',
+      floatOn: ORDER_PAD_SCREEN_IDS,
+      useFloatShown: indianPadOnly,
+    },
     // An open intraday position in the stock (26 Nov, developer feedback): the Indian pad's Intraday tab shows
     // "Net Positions: +1" (or −1) under the quantity, as the current pad does; None hides it.
     {
@@ -23107,6 +23605,8 @@ export const usStocks: Flow = {
       ],
       default: '1',
       floatOn: ORDER_PAD_SCREEN_IDS,
+      // "Net Positions" shows only on the Indian pad's Intraday tab.
+      useFloatShown: (screenId) => { const india = indianPadOnly(screenId); const { product } = useIndianPad(); return india && product === 'intraday' },
     },
     // The order pad's Share icon left of TP/SL (26 Nov, the user): an edge case (some internal staff accounts in the live
     // app, condition unknown), so hidden by default.
@@ -23142,6 +23642,7 @@ export const usStocks: Flow = {
       ],
       default: 'ok',
       floatOn: ['us-stocks-43', ...ORDER_PAD_SCREEN_IDS],
+      useFloatShown: (screenId) => !ORDER_PAD_SCREEN_IDS.includes(screenId), // it shows on the result screen, not the pad
     },
     // Indian Order Details in any state (30 Nov, the user's call: "add a prototype setting to view all different states
     // that we have"): the order the user tapped (default), the page loading / couldn't load, or any sample order — every
@@ -23154,6 +23655,17 @@ export const usStocks: Flow = {
       values: IN_DETAILS_STATES,
       default: 'tapped',
       floatOn: ['us-stocks-105'],
+      floatPicker: 'dropdown',
+    },
+    // MF order details sheet in each state prod has (18 Dec, the user): View on MF home's "order in progress" card.
+    {
+      id: 'mfOrderState',
+      group: 'Orders',
+      label: 'MF order state',
+      picker: 'dropdown',
+      values: MF_ORDER_STATES,
+      default: 'pending',
+      floatOn: ['us-stocks-07'],
       floatPicker: 'dropdown',
     },
     // The processing screen's loader (19 Nov, from Minted): glass ring (default) or Minted's other processing animations.
@@ -23383,7 +23895,7 @@ export const registry: UsScreenEntry[] = [
   { figma: '9001:30', tab: 'portfolio', id: 'us-stocks-77', hidden: true, badge: 'new', badgeNote: "Not in Figma: where Home's US holdings card goes", section: 'entry', name: "Portfolio · Holdings · US", note: "Home's US holdings card opens Portfolio on Holdings with the US Stocks P&L card upfront and the US Stocks tab picked (the same page as the Portfolio tab, opened on its US side)." },
   { figma: '9001:31', tab: 'portfolio', id: 'us-stocks-91', badge: 'new', badgeNote: "Orders · US, from the F&O Positions & orders design", section: 'entry', name: "Portfolio · Orders · US", note: "Portfolio on its Orders tab, USD side: Open (n) / History (n), the All orders / Stocks / ETFs picker and Filters. A card opens Order Details (us-stocks-79), whose back returns here." },
   { figma: '9001:32', tab: 'portfolio', id: 'us-stocks-92', badge: 'new', badgeNote: "Positions: F&O only, no Indian / US tabs", section: 'entry', name: "Portfolio · Positions", note: "Portfolio on Positions. Positions are F&O only (Indian), so there are no Indian / US tabs: market indices, Your positions and its empty state; Explore F&O opens the F&O tab (fno-01). Position Details (us-stocks-80) is no longer reached from here." },
-  { figma: '5796:88163', tab: 'mutualFund', id: 'us-stocks-07', section: 'entry', name: "E5 · Mutual Fund home · US banner", note: "Mutual Fund home with a US Stocks on Lemonn banner." },
+  { figma: '5796:88163', tab: 'mutualFund', id: 'us-stocks-07', section: 'entry', name: "E5 · Mutual Fund home · US banner", note: "Mutual Fund home with a US Stocks on Lemonn banner. Prod's \"1 order in progress · View\" card opens the MF order details sheet (fund, In progress / One time, Amount, Order status: Units allocation pending)." },
   { figma: '5826:93627', id: 'us-stocks-13', badge: 'changed', badgeNote: "Follows the user status in the prototype settings", section: 'ftux', name: "S03 · Stock page", note: "The US stock page in the user status picked in the prototype settings (User status): KYC pending → Complete KYC (as us-stocks-74); not activated, under review or failed → Activate US Stocks in place of Buy / Sell; activated → Buy / Sell (us-stocks-31), with Your Holdings when the user holds NVDA (us-stocks-32). Home, Search and Market open this page." },
   { figma: '9001:10', id: 'us-stocks-74', hidden: true, badge: 'new', badgeNote: "Not in Jojo's Figma: a user whose Lemonn KYC isn't done", section: 'ftux', name: "Stock page · KYC not done", note: "Stock page for a user whose Lemonn (Indian) KYC isn't complete: US Stocks can't be activated yet, so the button is Complete KYC (→ the KYC flow, kyc-01) in place of Activate. Back → the US tab with the KYC card (stocks-21)." },
   { figma: '9001:60', id: 'us-stocks-94', over: 'us-stocks-13', badge: 'new', badgeNote: "Not in Figma: replaces the risk disclosure sheet", section: 'ftux', name: "Activate · Declarations", note: "Activate US Stocks, step 1 of 2, as a bottom sheet over the screen the user tapped Activate on (Home, a stock page, the wallet …): four statements as a plain list, each one row with a chevron that opens its document (Form W-8BEN, FATCA declaration, Risk Disclosure, ViewTrade terms); no checkbox per row. One \"I agree to all of the above\" checkbox above the button; Agree and continue looks disabled until it's ticked, and a tap on it before then shakes the agree row. \"Opened by ViewTrade IFSC · IFSCA regulated\" under the button → the bank sheet (us-stocks-95). Closing it goes back to the stock page. Every Activate US Stocks / Retry in the app comes here." },
@@ -23400,8 +23912,8 @@ export const registry: UsScreenEntry[] = [
   { figma: '9001:20', id: 'us-stocks-75', badge: 'new', badgeNote: "Not in Figma: no bank account linked", section: 'ftux', name: "Add money · no bank account", note: "No bank linked (User status → Bank accounts: None): the bank row reads “Add a bank account” and the button is “Add bank account” → Add bank account (deposit-12), which comes back here." },
   { figma: '9001:21', id: 'us-stocks-76', badge: 'new', badgeNote: "Not in Figma: change the bank", section: 'ftux', name: "Add money · change bank", note: "The bank row (chevron) opens “Pay from”: linked banks as radio rows, picking one closes it; “Add another bank account” → Add bank account (deposit-12)." },
   { figma: '5796:86336', id: 'us-stocks-27', section: 'ftux', name: 'Add money · bank app (placeholder)', note: "Placeholder for the bank's payment page. After 1 s (or a tap) it hands back to Lemonn: us-stocks-93." },
-  { figma: '9001:22', id: 'us-stocks-93', badge: 'new', badgeNote: "Back from the bank: “$50.00 is on its way” sheet", section: 'ftux', name: "Wallet · back from the bank · money sent", note: "Not in Figma. The bank's page (us-stocks-27) hands back after 1 s: the USD wallet opens with a sheet saying the payment went through, the money is on its way and lands in 1–2 working days (Paid → Sent to US → Ready to trade). Got it leaves the wallet with its pending banner (us-stocks-28)." },
-  { figma: '5776:84195', id: 'us-stocks-28', badge: 'changed', badgeNote: "Pending card: “Arrives in your wallet by Thu 8 PM”", section: 'ftux', name: "Wallet · US tab · Add money transfer in progress", note: "Back from the bank. USD Wallet shows the transfer status." },
+  { figma: '9001:22', id: 'us-stocks-93', group: 'wallet', badge: 'new', badgeNote: "Back from the bank: “$50.00 is on its way” sheet", section: 'ftux', name: "Wallet · back from the bank · money sent", note: "Not in Figma. The bank's page (us-stocks-27) hands back after 1 s: the USD wallet opens with a sheet saying the payment went through, the money is on its way and lands in 1–2 working days (Paid → Sent to US → Ready to trade). Got it leaves the wallet with its pending banner (us-stocks-28)." },
+  { figma: '5776:84195', id: 'us-stocks-28', group: 'wallet', badge: 'changed', badgeNote: "Pending card: “Arrives in your wallet by Thu 8 PM”", section: 'ftux', name: "Wallet · US tab · Add money transfer in progress", note: "Back from the bank. USD Wallet shows the transfer status." },
   { figma: '5826:94125', id: 'us-stocks-31', hidden: true, badge: 'changed', badgeNote: "Overview / News & Events tabs; Related ETFs and Key Holders sections", section: 'activated', name: "S03b · Stock page · activated · no holdings", note: "Stock page, activated with no holdings. Buy only." },
   { figma: '5837:94648', id: 'us-stocks-32', hidden: true, badge: 'changed', badgeNote: "Overview / News & Events tabs; Related ETFs and Key Holders sections", section: 'activated', name: "S03c · Stock page · holding", note: "Stock page when the user already holds the stock. Buy and Sell." },
   { figma: '5837:95201', id: 'us-stocks-33', section: 'activated', name: "T01 · Buy · Amount (default)", note: "Buy sheet default: enter amount in $, see shares and ₹ estimate." },
@@ -23427,11 +23939,11 @@ export const registry: UsScreenEntry[] = [
   { figma: '5837:95371', id: 'us-stocks-51', section: 'activated', name: "H06 · Sell result · executed", note: "Sell order executed. Proceeds withdrawable after 1 working day." },
   { figma: '5837:95352', id: 'us-stocks-52', section: 'activated', name: "H07 · Sell result · rejected", note: "Sell order rejected." },
   { figma: '5852:99057', id: 'us-stocks-54', group: 'wallet', badge: 'changed', badgeNote: "Follows the user status in the prototype settings", section: 'wallet', name: "W0 · Wallet · US tab", note: "The USD wallet in the user status picked in the prototype settings (User status): not activated → Activate US Stocks card; under review, contact support, failed (us-stocks-55–57); activated → $0 (us-stocks-58), money on the way (us-stocks-28) or funded (us-stocks-59). The Indian tab's USD tab opens it." },
-  { figma: '5852:99028', id: 'us-stocks-55', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation under review", note: "Activation under review, up to 1 working day." },
-  { figma: '5852:98999', id: 'us-stocks-56', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation failed", note: "Activation failed: PAN couldn't be verified. Retry Activation." },
-  { figma: '5852:98970', id: 'us-stocks-57', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Under review · Contact Support", note: "Review taking longer than 1 day. Contact Support." },
-  { figma: '5852:98939', id: 'us-stocks-58', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W1 · Wallet · US tab · $0 balance", note: "Activation approved. USD wallet at $0." },
-  { figma: '5852:98908', id: 'us-stocks-59', hidden: true, section: 'wallet', name: "W2 · Wallet · US tab · Funded", note: "Wallet after adding money: total and withdrawable balance." },
+  { figma: '5852:99028', id: 'us-stocks-55', group: 'wallet', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation under review", note: "Activation under review, up to 1 working day." },
+  { figma: '5852:98999', id: 'us-stocks-56', group: 'wallet', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Activation failed", note: "Activation failed: PAN couldn't be verified. Retry Activation." },
+  { figma: '5852:98970', id: 'us-stocks-57', group: 'wallet', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W0 · Wallet · US tab · Under review · Contact Support", note: "Review taking longer than 1 day. Contact Support." },
+  { figma: '5852:98939', id: 'us-stocks-58', group: 'wallet', hidden: true, badge: 'changed', badgeNote: "Nudge copy: the dollar has historically gained against the rupee", section: 'wallet', name: "W1 · Wallet · US tab · $0 balance", note: "Activation approved. USD wallet at $0." },
+  { figma: '5852:98908', id: 'us-stocks-59', group: 'wallet', hidden: true, section: 'wallet', name: "W2 · Wallet · US tab · Funded", note: "Wallet after adding money: total and withdrawable balance." },
   { figma: '5852:98888', id: 'us-stocks-60', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: 'W2d · Balance Details · US wallet (USD)', note: "The USD wallet's View details. Two cards: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending). Credits, Debits and Settlement pending each open in place to their rows. Help emails support." },
   { figma: '5852:98862', id: 'us-stocks-61', badge: 'changed', badgeNote: "As the live app's Balance details: two cards, groups open in place", section: 'wallet', name: 'W2d-x · Balance Details · US wallet (USD) · expanded', note: "The same page with every group open: deposits, stock sells, dividends; withdrawals, stocks, charges; the deposit and the sale still settling." },
   { figma: '9001:68', id: 'us-stocks-104', badge: 'new', badgeNote: "From the live app's help page", section: 'wallet', name: "Help", note: "Balance Details' Help. Help topics (icon, title, description) then Contact Lemonn Support, whose Contact Support card emails support. Title Help (live: Lemonn); US Stocks topic added; Logout left out. Topic article pages aren't built." },
@@ -23440,29 +23952,40 @@ export const registry: UsScreenEntry[] = [
   { figma: '5852:100492', id: 'us-stocks-63', section: 'wallet', name: "H09 · Withdraw · more than withdrawable", note: "$500, more than the withdrawable $417.03: red \"Only $417.03 is withdrawable\" under the amount, the button off." },
   { figma: '5852:100472', id: 'us-stocks-64', section: 'wallet', name: "H10 · Withdraw · request placed", note: "Withdraw request placed. Usually 1–2 working days." },
   { figma: '9001:75', id: 'us-stocks-111', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: "H08 · Withdraw · retry after a failed withdrawal", note: "Withdraw with what is left after the trades: $40.40 withdrawable in the Actionbar, $40.40 prefilled, Max chip \"Max $40.40\"; the ⓘ sheet shows no settling row. Withdraw → request placed (us-stocks-64)." },
-  { figma: '5852:98799', id: 'us-stocks-65', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · in progress', note: "Withdrawal in progress, tracked on the wallet." },
-  { figma: '5852:98736', id: 'us-stocks-66', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · sent to bank', note: "Withdrawal sent to the bank." },
-  { figma: '5852:98677', id: 'us-stocks-67', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · credited', note: "Withdrawal credited to the bank." },
-  { figma: '5852:98614', id: 'us-stocks-68', section: 'wallet', name: 'W3b · Wallet · US tab · Withdrawal · 2 pending', note: "Two or more withdrawals pending, grouped in one tracker." },
-  { figma: '5852:98522', id: 'us-stocks-69', section: 'wallet', name: 'W3c · Wallet · US tab · Withdrawal · requests sheet', note: "Sheet listing each pending withdrawal request." },
-  { figma: '5852:98459', id: 'us-stocks-70', section: 'wallet', name: 'W3d · Wallet · US tab · Withdrawal · taking longer', note: "Transfer delayed: taking longer than usual." },
-  { figma: '9001:73', id: 'us-stocks-109', badge: 'new', badgeNote: "Not in Figma: a withdrawal that failed because the money went into trades", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades', note: "$100 withdrawal placed, then $480 of shares bought before it was processed: the wallet is down to $40.40 and the withdrawal didn't go through. Red bar \"$100 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-110). Withdraw opens the retry (us-stocks-111)." },
-  { figma: '9001:74', id: 'us-stocks-110', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades · sheet', note: "Why it failed (shares bought with the money before it was sent; nothing left the wallet), You asked to withdraw $100.00 · Withdrawable now $40.40, brand \"Withdraw $40.40\" (→ us-stocks-111) and Not now. Under $1 withdrawable: Got it only." },
-  { figma: '9001:78', id: 'us-stocks-114', badge: 'new', badgeNote: "Not in Figma: a withdrawal the bank sent back", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank', note: "The $100 left the wallet but the bank didn't accept it and it came back. Red bar \"$100 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-115). Withdraw → Withdraw." },
-  { figma: '9001:79', id: 'us-stocks-115', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank · sheet', note: "Why (the bank couldn't accept it; the money is back in the USD wallet; check the account is open and in your name), Amount · Sent to · Status Back in your USD wallet, brand Withdraw again (→ Withdraw) and Contact support (email)." },
+  { figma: '5852:98799', id: 'us-stocks-65', group: 'wallet', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · in progress', note: "Withdrawal in progress, tracked on the wallet." },
+  { figma: '5852:98736', id: 'us-stocks-66', group: 'wallet', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · sent to bank', note: "Withdrawal sent to the bank." },
+  { figma: '5852:98677', id: 'us-stocks-67', group: 'wallet', section: 'wallet', name: 'W3 · Wallet · US tab · Withdrawal · credited', note: "Withdrawal credited to the bank." },
+  { figma: '5852:98614', id: 'us-stocks-68', group: 'wallet', section: 'wallet', name: 'W3b · Wallet · US tab · Withdrawal · 2 pending', note: "Two or more withdrawals pending, grouped in one tracker." },
+  { figma: '9001:98', id: 'us-stocks-134', group: 'wallet', badge: 'new', badgeNote: "From the live app: a deposit and withdrawals in progress at once", section: 'wallet', name: 'Wallet · US tab · Deposit + withdrawals in progress', note: "Two status bars above Deposit / Withdraw share one slot and slide left in turn every 4 s, looping (rounded cards in the 16 margins, the next one peeking in; swipe to move them by hand). Deposit bar → why it takes 1–2 days; View → the withdrawal requests. One bar alone shows as before." },
+  { figma: '5852:98522', id: 'us-stocks-69', group: 'wallet', section: 'wallet', name: 'W3c · Wallet · US tab · Withdrawal · requests sheet', note: "Sheet listing each pending withdrawal request." },
+  { figma: '5852:98459', id: 'us-stocks-70', group: 'wallet', section: 'wallet', name: 'W3d · Wallet · US tab · Withdrawal · taking longer', note: "Transfer delayed: taking longer than usual." },
+  { figma: '9001:73', id: 'us-stocks-109', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: a withdrawal that failed because the money went into trades", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades', note: "$100 withdrawal placed, then $480 of shares bought before it was processed: the wallet is down to $40.40 and the withdrawal didn't go through. Red bar \"$100 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-110). Withdraw opens the retry (us-stocks-111)." },
+  { figma: '9001:74', id: 'us-stocks-110', group: 'wallet', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · used for trades · sheet', note: "Why it failed (shares bought with the money before it was sent; nothing left the wallet), You asked to withdraw $100.00 · Withdrawable now $40.40, brand \"Withdraw $40.40\" (→ us-stocks-111) and Not now. Under $1 withdrawable: Got it only." },
+  { figma: '9001:78', id: 'us-stocks-114', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: a withdrawal the bank sent back", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank', note: "The $100 left the wallet but the bank didn't accept it and it came back. Red bar \"$100 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-115). Withdraw → Withdraw." },
+  { figma: '9001:79', id: 'us-stocks-115', group: 'wallet', badge: 'new', badgeNote: "Not in Figma", section: 'wallet', name: 'Wallet · US tab · Withdrawal · failed · sent back by bank · sheet', note: "Why (the bank couldn't accept it; the money is back in the USD wallet; check the account is open and in your name), Amount · Sent to · Status Back in your USD wallet, brand Withdraw again (→ Withdraw) and Contact support (email)." },
   { figma: '9001:65', id: 'us-stocks-101', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'wallet', name: "All transactions · US wallet (USD)", note: "From the USD tab. Follows the user status: empty before US Stocks is active, empty with Add money once active, the deposits on the way (in progress, taking longer, failed: a row opens the deposit progress sheet), the first deposit once it landed, the full history once trading (withdrawals in progress, completed, failed; deposits completed, refunded). Amounts in $ through the app's ₹ setting; details show the ₹ paid or received." },
   { figma: '5852:99084', id: 'us-stocks-53', group: 'wallet', section: 'inr-wallet', name: "W0 · Wallet · Indian tab (INR)", note: "Wallet opens on the INR tab; tapping USD Wallet flips the body in place (same page) to the US state the user status picks. USD Wallet is tagged NEW." },
-  { figma: '9001:82', id: 'us-stocks-118', badge: 'new', badgeNote: "Not in Figma: an INR add money the bank hasn't confirmed", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Add money · payment pending", note: "The wallet on its INR tab after deposit-18 (approved in the UPI app, bank not confirmed yet): warning bar \"₹1,000.00 payment pending · Waiting for your bank · usually up to 30 min\"." },
-  { figma: '9001:85', id: 'us-stocks-121', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal on its way", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · in progress', note: "After the INR request (us-stocks-113 → Continue): warning bar \"₹10.00 withdrawal pending · Reaches your bank today by 6 PM\" with Cancel → the confirm sheet in ₹; Yes, Cancel removes the bar." },
-  { figma: '9001:80', id: 'us-stocks-116', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal that failed", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank', note: "The wallet on its INR tab: the ₹10 withdrawal came back from the bank. Red bar \"₹10.00 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-117). The USD tab is the plain funded wallet." },
-  { figma: '9001:81', id: 'us-stocks-117', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank · sheet', note: "The same sheet in ₹: Amount ₹10.00 · Sent to · Back in your INR wallet, brand Withdraw again (→ the INR Withdraw, us-stocks-112) and Contact support (email)." },
-  { figma: '9001:83', id: 'us-stocks-119', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal the trades cut short", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades', note: "The INR version of us-stocks-109: ₹500 asked for, shares bought before it was processed, ₹10 left. Red bar \"₹500.00 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-120)." },
-  { figma: '9001:84', id: 'us-stocks-120', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades · sheet', note: "The same sheet as us-stocks-110 in ₹: You asked to withdraw ₹500.00 · Withdrawable now ₹10.00, brand \"Withdraw ₹10.00\" (→ the INR Withdraw, us-stocks-112) and Not now." },
+  { figma: '9001:82', id: 'us-stocks-118', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: an INR add money the bank hasn't confirmed", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Add money · payment pending", note: "The wallet on its INR tab after deposit-18 (approved in the UPI app, bank not confirmed yet): warning bar \"₹1,000.00 payment pending · Waiting for your bank · usually up to 30 min\"." },
+  { figma: '9001:85', id: 'us-stocks-121', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal on its way", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · in progress', note: "After the INR request (us-stocks-113 → Continue): warning bar \"₹10.00 withdrawal pending · Reaches your bank today by 6 PM\" with Cancel → the confirm sheet in ₹; Yes, Cancel removes the bar." },
+  { figma: '9001:89', id: 'us-stocks-125', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Wallet under maintenance", note: "The wallet's INR tab with the \"Wallet is under maintenance\" sheet open (production MaintenanceBottomSheet: title and message come from the backend; it closes by the scrim or a swipe, no button). Add money and Withdraw both bring it back." },
+  { figma: '9001:90', id: 'us-stocks-126', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · KYC not finished · sheet", note: "Add money / Withdraw for a user who hasn't finished KYC: the sheet \"Almost There\" with Resume Account Opening (→ the KYC flow) and Not now (production NonKycBottomSheet, in-progress copy). Both wallet buttons bring it back." },
+  { figma: '9001:91', id: 'us-stocks-127', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Withdraw blocked today", note: "Settlement day (production withdrawalBlocked): Withdraw looks off but a tap answers with the backend's message in a floating Aerobar over the dock, which leaves by itself. Add money works as usual." },
+  { figma: '9001:92', id: 'us-stocks-128', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Nothing withdrawable", note: "Withdrawable ₹0.00 (production isWithdrawableBalanceZero): Withdraw is off, no message. Add money works." },
+  { figma: '9001:93', id: 'us-stocks-129', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Loading", note: "The balance card as an L3 Skeleton (label, amount, withdrawable line, View details); Add money and Withdraw are off. Production shows a full-page loader." },
+  { figma: '9001:94', id: 'us-stocks-130', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Wallet · Indian tab (INR) · Couldn't load", note: "The balance card says \"Unable to fetch data\" with Retry; the buttons are off. Retry shows the skeleton for a moment, then the wallet." },
+  { figma: '9001:80', id: 'us-stocks-116', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal that failed", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank', note: "The wallet on its INR tab: the ₹10 withdrawal came back from the bank. Red bar \"₹10.00 withdrawal didn't go through · Your bank sent it back · it's in your wallet\"; tap → the sheet (us-stocks-117). The USD tab is the plain funded wallet." },
+  { figma: '9001:81', id: 'us-stocks-117', group: 'wallet', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · sent back by bank · sheet', note: "The same sheet in ₹: Amount ₹10.00 · Sent to · Back in your INR wallet, brand Withdraw again (→ the INR Withdraw, us-stocks-112) and Contact support (email)." },
+  { figma: '9001:83', id: 'us-stocks-119', group: 'wallet', badge: 'new', badgeNote: "Not in Figma: an INR withdrawal the trades cut short", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades', note: "The INR version of us-stocks-109: ₹500 asked for, shares bought before it was processed, ₹10 left. Red bar \"₹500.00 withdrawal didn't go through · You used it for trades · nothing left your wallet\"; tap → the sheet (us-stocks-120)." },
+  { figma: '9001:84', id: 'us-stocks-120', group: 'wallet', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: 'Wallet · Indian tab (INR) · Withdrawal · failed · used for trades · sheet', note: "The same sheet as us-stocks-110 in ₹: You asked to withdraw ₹500.00 · Withdrawable now ₹10.00, brand \"Withdraw ₹10.00\" (→ the INR Withdraw, us-stocks-112) and Not now." },
   { figma: '9001:76', id: 'us-stocks-112', badge: 'new', badgeNote: "Not in Figma: the INR wallet's Withdraw", section: 'inr-wallet', name: 'Withdraw · Indian wallet (INR) · enter amount', note: "The INR wallet's Withdraw: the US Withdraw in ₹. \"₹10.00 withdrawable\" with the ⓘ (₹1,100.00 − ₹1,090.00 settling), ₹10 typed, Min ₹1 / 25% / 50% / 75% / Max ₹10.00 chips, no ≈ ₹ line, any linked bank (\"same day if before 1 PM\"), brand Withdraw ₹10 → us-stocks-113." },
   { figma: '9001:77', id: 'us-stocks-113', badge: 'new', badgeNote: "Not in Figma", section: 'inr-wallet', name: "Withdraw · Indian wallet (INR) · request placed", note: "₹10 on its way to the bank: Amount, To, Credited today by 6 PM. Continue → the wallet's INR tab." },
+  { figma: '9001:88', id: 'us-stocks-124', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "Withdraw · Indian wallet (INR) · request failed", note: "Production WithdrawFeedbackPage (failed): \"Withdraw Request Failed\", the money is still in the wallet. Try again (brand → the INR Withdraw) or Continue (→ the wallet's INR tab). Production's failed message repeats the success text; this one says what happened." },
   { figma: '9001:66', id: 'us-stocks-102', badge: 'new', badgeNote: "From the live app's Balance details", section: 'inr-wallet', name: "Balance Details · Indian wallet (INR)", note: "The INR wallet's View details: Available balance (opening balance, Credits, Debits) and Withdrawable balance (Settlement pending), as in the live app. Groups open in place." },
   { figma: '9001:67', id: 'us-stocks-103', badge: 'new', badgeNote: "From the live app's Balance details", section: 'inr-wallet', name: "Balance Details · Indian wallet (INR) · expanded", note: "Every group open: Deposits, Stocks Sell, Stocks Pledge, Equity / Commodity Options Cfs; Withdrawals, Stocks, F&O, MTF, Stocks & MTF PnL, MTM PnL; Deposit and Net Credit." },
   { figma: '9001:64', id: 'us-stocks-100', badge: 'new', badgeNote: "Design from Kuber Spot → V2 (5219:109907), rows as the Market list", section: 'inr-wallet', name: "All transactions · Indian wallet (INR)", note: "The wallet's All Transactions link, from the INR tab. Deposits and withdrawals newest first under month headings, in every state (completed, in progress, failed, refunded); rows drawn as the Market page's stock rows. A row opens its details sheet (amount, bank, date, transaction ID, a note for anything not done, Got it + Contact support). The INR / USD switch stays under the top bar." },
+  { figma: '9001:95', id: 'us-stocks-131', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "All transactions · Indian wallet (INR) · none yet", note: "\"Build your wealth\" with Explore analyst picks (→ Top analyst picks, stocks-29) when the INR wallet has no transactions (production: Explore Analyst Picks). Also shown on us-stocks-100 when User status → Indian stocks is Empty." },
+  { figma: '9001:96', id: 'us-stocks-132', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "All transactions · Indian wallet (INR) · couldn't load", note: "\"Data not found\" with Retry (production TransactionDataNotFoundWidget). Retry shows loading rows, then the list." },
+  { figma: '9001:97', id: 'us-stocks-133', badge: 'new', badgeNote: "Not in Figma: from the production Flutter app", section: 'inr-wallet', name: "All transactions · Indian wallet (INR) · trade details", note: "A trade's debit opened from the list: Amount, Segment, Transaction ID and View contract note, which shows \"Use your PAN (in caps) as the password\" (production TransactionDetailsCreditDebitCard). Credits and debits sit in the list with the deposits and withdrawals." },
   { figma: '9001:1', id: 'us-stocks-71', badge: 'new', badgeNote: "ETF list: Regular / Boosted tabs", section: 'activated', name: "ETFs · Regular & Boosted", note: "The ETF list from the ETFs quick action. Regular: the Country / Sector filter under the tabs and fund cards named in plain words. Boosted (leveraged): a line on what 3x means that opens How Boosted ETFs work, then the long and short funds with their leverage (eight looks in the prototype settings)." },
   { figma: '9001:2', id: 'us-stocks-72', badge: 'new', badgeNote: "ETF page: price, chart, Overview / Events, Buy / Sell", section: 'activated', name: "ETF page", note: "An ETF in the stock page layout: price and chart, Overview (1D and 52W range, fund details) and Events. Leveraged ETFs trade long or short." },
   { figma: '9001:6', id: 'us-stocks-73', badge: 'new', badgeNote: "Jojo's first ETF page, kept to compare", section: 'activated', name: "ETF page · previous", note: "The first ETF page (31 Oct): price line, about, opposite side and holdings, kept to compare." },
@@ -24322,6 +24845,48 @@ export const screens: UsScreenMap = {
   gap: var(--l3-spacing-04);
   font: var(--l3-text-heading-12);
   display: inline-flex;
+}
+
+/* US holding card (29 Dec): a stop loss on → the green strip (the Indian card's TP/SL strip, stop loss alone). */
+.slStrip {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  padding: var(--l3-spacing-08) var(--l3-spacing-12);
+  background: var(--l3-surface-accent-success-light);
+  font: var(--l3-text-label-12);
+  color: var(--l3-content-primary);
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+}
+.slText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  min-width: 0;
+}
+.slCheck {
+  color: var(--l3-content-accent-success-default);
+}
+/* Under one whole share: why there's no stop loss, in place of the strip. */
+.slUnavailable {
+  display: flex;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  margin: 0;
+  padding: var(--l3-spacing-08) var(--l3-spacing-12);
+  background: var(--l3-surface-secondary);
+  font: var(--l3-text-label-12);
+  color: var(--l3-content-secondary);
+}
+/* Shares tied up in an open sell order, under the numbers. */
+.holdingNote {
+  margin: 0;
+  font: var(--l3-text-label-12);
+  color: var(--l3-content-secondary);
 }
 
 /* FLAG: hand-made row button (L3 ListCell) */
@@ -27077,6 +27642,10 @@ import { Tag } from '@l3/components/Tag'
 import { asset } from '../../asset'
 import { NVDA_HOLDING, openStock, plateFor, stockFor, type UsStock } from '../../data'
 import { useUsNav } from '../../nav'
+import { useFlowOption } from '../../../../shared/prototype'
+import { setPadMarket } from '../../../../shared/padMarket'
+import { SELL_PAD_HOLDING } from './ids'
+import { msCheckCircleFill } from '@l3/icons/material'
 import { usQuote } from '../../../../shared/data/usStocks'
 import { Usd, formatUsd, useUsd } from '../../../../shared/money'
 import { setCurrentEtf } from '../etf/currentEtf'
@@ -27117,13 +27686,42 @@ export function stockDayStats(stock: UsStock): [string, ReactNode][] {
 /** The sample holding (data.ts), shared with Portfolio's Holdings. */
 const HOLDING = NVDA_HOLDING
 
+/**
+ * The cases the US holding card has (29 Dec, the user: "according to US stocks"; prod's Indian card is
+ * asset_portfolio_section.dart). US Stocks are cash delivery only, so the Indian card's MTF strip, boosted view, SIP tag,
+ * intraday positions and "Which holding to sell?" never show. Protection is a stop loss only (no take profit, no
+ * trailing), and only on whole shares: a fractional part can't carry one. Settings → Stock page → Holding case.
+ */
+type HoldingCase = 'whole' | 'slAll' | 'slPart' | 'fractional' | 'mixed' | 'mixedSl' | 'pendingSell'
+type UsHolding = { qty: number; avg: number; /** Shares a stop loss covers. */ sl?: number; /** Shares in an open sell order. */ selling?: number }
+const CASES: Record<HoldingCase, UsHolding> = {
+  whole: { ...HOLDING },
+  slAll: { ...HOLDING, sl: HOLDING.qty },
+  slPart: { ...HOLDING, sl: 8 },
+  fractional: { qty: 0.4521, avg: HOLDING.avg },
+  mixed: { qty: 12.4521, avg: HOLDING.avg },
+  mixedSl: { qty: 12.4521, avg: HOLDING.avg, sl: 12 },
+  pendingSell: { ...HOLDING, selling: 4 },
+}
+/** The stop loss's trigger in the sample: 6% under today's price. */
+const SL_BELOW = 0.06
+
+/** Shares as the US pad shows them: whole numbers bare, fractions to 4 places without trailing zeros. */
+const shares = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/0+$/, ''))
+
 /** "Total Returns" / "1D Returns" (the Select switches between them). */
 export function HoldingsSection({ stock, dayChange }: { stock: UsStock; dayChange: number }) {
+  const { go } = useUsNav()
   const [daily, setDaily] = useState(false)
-  const current = HOLDING.qty * stock.price
-  const invested = HOLDING.qty * HOLDING.avg
-  const returns = daily ? HOLDING.qty * dayChange : current - invested
+  const pick = useFlowOption('us-stocks', 'usHoldingCase', 'whole') as HoldingCase
+  const holding = CASES[pick] ?? CASES.whole
+  const current = holding.qty * stock.price
+  const invested = holding.qty * holding.avg
+  const returns = daily ? holding.qty * dayChange : current - invested
   const returnsPct = daily ? stock.change : (returns / invested) * 100
+  // A stop loss can only cover whole shares that aren't already in a sell order.
+  const protectable = Math.floor(holding.qty) - (holding.selling ?? 0)
+  const openPad = () => { setPadMarket('us'); go(SELL_PAD_HOLDING) }
   return (
     <section className={styles.section}>
       <SectionTitle
@@ -27138,8 +27736,8 @@ export function HoldingsSection({ stock, dayChange }: { stock: UsStock; dayChang
       <div className={styles.holdingsCard}>
         <div className={styles.holdingStats}>
           <div className={styles.statRow}>
-            <Stat label="Quantity" value={String(HOLDING.qty)} />
-            <Stat label="Avg. Price" value={<Usd value={HOLDING.avg} />} />
+            <Stat label="Quantity" value={shares(holding.qty)} />
+            <Stat label="Avg. Price" value={<Usd value={holding.avg} />} />
             <div className={styles.stat} data-end="">
               <span className={styles.statLabel}>{daily ? '1D Returns %' : 'Returns %'}</span>
               <PriceChange value={returnsPct} size="sm" />
@@ -27151,14 +27749,39 @@ export function HoldingsSection({ stock, dayChange }: { stock: UsStock; dayChang
             <Stat label="Invested" value={<Usd value={invested} />} />
             <Stat label={daily ? '1D Returns' : 'Returns'} value={<Usd value={returns} sign align="end" />} end up={returns >= 0} />
           </div>
+          {holding.selling ? (
+            <p className={styles.holdingNote}>
+              {holding.selling} of {shares(holding.qty)} shares are in an open sell order
+            </p>
+          ) : null}
         </div>
-        <button type="button" className={styles.protect}>
-          <span>Protect your order</span>
-          <span className={styles.protectAction}>
-            Set TP/SL
-            <Icon icon={chevronRightIcon} size={16} />
-          </span>
-        </button>
+        {holding.sl ? (
+          // Stop loss on: the green strip (as the Indian card's TP/SL strip, with the stop loss alone).
+          <button type="button" className={styles.slStrip} onClick={openPad} aria-label={`Stop loss on ${holding.sl} of ${shares(holding.qty)} shares, manage`}>
+            <span className={styles.slText}>
+              <Icon icon={msCheckCircleFill} size={20} className={styles.slCheck} />
+              <span>SL <Usd value={stock.price * (1 - SL_BELOW)} layout="inline" /> (−{(SL_BELOW * 100).toFixed(2)}%)</span>
+            </span>
+            <span className={styles.protectAction}>
+              Qty {holding.sl}/{shares(holding.qty)}
+              <Icon icon={chevronRightIcon} size={16} />
+            </span>
+          </button>
+        ) : protectable >= 1 ? (
+          <button type="button" className={styles.protect} onClick={openPad}>
+            <span>{Number.isInteger(holding.qty) ? 'Protect your shares' : `Protect your ${protectable} whole shares`}</span>
+            <span className={styles.protectAction}>
+              Set stop loss
+              <Icon icon={chevronRightIcon} size={16} />
+            </span>
+          </button>
+        ) : (
+          // Under one whole share: nothing a stop loss can cover, so say why instead of offering it.
+          <p className={styles.slUnavailable}>
+            <Icon icon={infoIcon} size={16} />
+            Stop loss isn&apos;t available on fractional shares
+          </p>
+        )}
       </div>
       <button type="button" className={styles.orderHistory}>
         <Icon icon={historyIcon} size={20} />
@@ -28071,6 +28694,43 @@ export function RiskBullets({ className, link = true }: { className?: string; li
 }
 ```
 
+### `src/flows/us-stocks/screens/entry/MfTopBar.module.css`
+
+```css
+/* Mutual Fund home's top bar (2 Dec, user: "match the header with home page & F&O home page, the layout should not
+   jump"): the same bar as Stocks / F&O home — profile initials, then search and the wallet — at the same height. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  height: var(--app-topbar-height);
+  padding-inline: var(--l3-spacing-16);
+}
+
+.profile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-stocks-topbar-avatar);
+  height: var(--app-stocks-topbar-avatar);
+  padding: 0;
+  border: 0;
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-accent-indigo-light);
+  box-shadow: inset 0 0 0 1px var(--l3-border-accent-indigo-default); /* 1px ring, as on Stocks */
+  color: var(--l3-content-accent-indigo-default);
+  font: var(--l3-text-label-14);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+.profile:active { transform: scale(var(--l3-motion-scale-press-default)); }
+.profile:focus-visible { outline: 2px solid var(--l3-content-primary); outline-offset: 2px; }
+
+.gap { flex: 1; }
+```
+
 ### `src/flows/us-stocks/screens/entry/MutualFundHome.module.css`
 
 ```css
@@ -28083,12 +28743,13 @@ export function RiskBullets({ className, link = true }: { className?: string; li
 
 .topSection {
   gap: var(--l3-spacing-24);
-  padding: var(--l3-spacing-16) var(--l3-spacing-16) var(--l3-spacing-32); /* 16 under the top bar, so the holdings don't sit on its title */
+  padding: var(--l3-spacing-16) 0 var(--l3-spacing-32); /* 16 under the top bar; no side padding: the holdings bring their 16, the shortcuts (ShortcutCircles) their own */
   flex-direction: column;
   display: flex;
 }
 
 .holdings {
+  padding-inline: var(--l3-spacing-16);
   justify-content: space-between;
   align-items: flex-end;
   display: flex;
@@ -28806,7 +29467,12 @@ import { Card } from '@l3/components/Card'
 import { Icon } from '@l3/components/Icon'
 import { Tabs } from '@l3/components/Tabs'
 import { Tag } from '@l3/components/Tag'
-import { FloatingNav, FloatingNavIcon, useBottomNavVariant, useColourNavIcons, useFloatingNav } from '../../../../shared/ui/FloatingNav'
+import { Button } from '@l3/components/Button'
+import { ListCell } from '@l3/components/ListCell'
+import { formatInr } from '../../../../shared/money'
+import { MF_ORDERS, MfOrderSheet, type MfOrderState } from './sheets/MfOrderSheet'
+import { useFlowOption } from '../../../../shared/prototype'
+import { FloatingNav, FloatingNavIcon, SolidNavIcon, useBottomNavVariant, useColourNavIcons, useFloatingNav } from '../../../../shared/ui/FloatingNav'
 import { InlineSvg } from '../../components/InlineSvg'
 import { Phone } from '../../components/Phone'
 import { usePreview } from '../../../../shared/prototype'
@@ -28815,11 +29481,23 @@ import { Move } from './components/Primitives'
 import { entryUrl } from './entryAssets'
 import { arrowForward, chevronRight } from './icons'
 import styles from './MutualFundHome.module.css'
+import topBar from './MfTopBar.module.css'
+import { ShortcutCircles } from '../../../../shared/ui/ShortcutCircles'
+import { user } from '../../../../shared/data/user'
 import { SearchWalletActions } from '../../../../shared/ui/TopBarAction'
 import { useUsJourney } from '../../../../shared/userStatus'
 import { useUsNav } from '../../nav'
 import { SEARCH, WALLET, WALLET_US } from './ids'
 import { t } from './copy'
+import { UsBanner, type UsBannerCopy } from '../../../../shared/ui/UsBanner'
+
+/** Stocks home, US tab: where the US markets banner goes. */
+const US_HOME = 'stocks-09'
+/** The profile, from the initials (as on Stocks / F&O home). */
+const PROFILE = 'profile-01'
+const initials = user.name.split(' ').map((name) => name[0]).join('')
+/** The US markets banner's strings (mf.us.*). */
+const usBannerCopy = (): UsBannerCopy => ({ eyebrow: t('mf.us.eyebrow'), live: t('mf.us.live'), headline: t('mf.us.headline'), sub: t('mf.us.sub'), soon: t('mf.us.soon'), soonHeadline: t('mf.us.soonHeadline'), soonSub: t('mf.us.soonSub'), closed: t('mf.us.closed'), closedHeadline: t('mf.us.closedHeadline'), holidayHeadline: t('mf.us.holidayHeadline') })
 
 const mfUrl = (file: string) => entryUrl(`mf/${file}`)
 /** Path of an mf SVG for InlineSvg (its colours are L3 tokens). */
@@ -28860,11 +29538,11 @@ function QuantMark({ variant = 1 }: { variant?: 1 | 2 }) {
   )
 }
 
-const categories = [
-  { label: ['All', 'Funds'], icon: 'all-funds.svg' },
-  { label: ['High', 'Returns'], icon: 'high-returns.svg' },
-  { label: ['Tax', 'Savings'], icon: 'tax-savings.svg' },
-  { label: ['Large', 'Cap'], icon: 'large-cap.svg' },
+const categories: { id: 'all' | 'high' | 'tax' | 'large'; icon: string }[] = [
+  { id: 'all', icon: 'all-funds.svg' },
+  { id: 'high', icon: 'high-returns.svg' },
+  { id: 'tax', icon: 'tax-savings.svg' },
+  { id: 'large', icon: 'large-cap.svg' },
 ]
 
 /** A section title; with `seeAll` it sits in a row with the "See all" button, without it it is the bare heading. */
@@ -28886,6 +29564,11 @@ export function MutualFundHomeScreen() {
   const floatingNav = useFloatingNav() && !colourNav
   const [popular, setPopular] = useState('high')
   const [explore, setExplore] = useState('equity')
+  // Prod's "n orders in progress · View" nudge (OrderProgressSection) → the order's details sheet (18 Dec, the user).
+  // Prod opens MF Orders first; the prototype has no MF Orders page, so with its one pending order View opens the sheet.
+  const [orderOpen, setOrderOpen] = useState(false)
+  // Prototype setting "MF order state": which order View opens (in progress, completed, failed, refunded, withdrawal).
+  const order = MF_ORDERS[useFlowOption('us-stocks', 'mfOrderState', 'pending') as MfOrderState] ?? MF_ORDERS.pending
   const { go } = useUsNav()
   const journey = useUsJourney()
   const usActive = journey === 'activated' || journey === 'onTheWay' || journey === 'ready' || journey === 'holding'
@@ -28894,11 +29577,13 @@ export function MutualFundHomeScreen() {
       label="Mutual funds"
       surface="primary"
       header={
-        // Same top bar as every navbar tab (Market, Portfolio): the title, then the shared search and wallet.
-        <Actionbar
-          title={t('mf.title')}
-          actions={<SearchWalletActions searchLabel={t('portfolio.search')} walletLabel={t('portfolio.wallet')} onSearch={() => go(SEARCH)} onWallet={() => go(usActive ? WALLET_US : WALLET)} />}
-        />
+        // The same top bar as Stocks / F&O home (2 Dec, user: the header must not jump between tabs): profile
+        // initials, then the shared search and wallet, at the same height.
+        <header className={topBar.bar}>
+          <button type="button" className={topBar.profile} aria-label={t('mf.profile')} onClick={() => go(PROFILE)}>{initials}</button>
+          <span className={topBar.gap} aria-hidden="true" />
+          <SearchWalletActions searchLabel={t('portfolio.search')} walletLabel={t('portfolio.wallet')} onSearch={() => go(SEARCH)} onWallet={() => go(usActive ? WALLET_US : WALLET)} />
+        </header>
       }
       gesture="none"
       footer={
@@ -28910,10 +29595,10 @@ export function MutualFundHomeScreen() {
             home={{ label: 'Home', onClick: () => goToTab(preview.go, 'stocks') }}
             value="mf"
             items={[
-              { value: 'mf', label: 'Mutual Fund', icon: <NavIcon name="mutualFund" />, selectedIcon: floatingNav ? <FloatingNavIcon name="mutualFund" selected /> : <NavIcon name="mutualFund" selected /> },
-              { value: 'funds', label: 'Funds', icon: <NavIcon name="mfFunds" /> },
-              { value: 'dashboard', label: 'Dashboard', icon: <NavIcon name="mfDashboard" /> },
-              { value: 'sips', label: 'SIPs', icon: <NavIcon name="mfSips" /> },
+              { value: 'mf', label: 'Mutual Fund', icon: <SolidNavIcon name="mutualFund" />, selectedIcon: floatingNav ? <FloatingNavIcon name="mutualFund" selected /> : <NavIcon name="mutualFund" selected /> },
+              { value: 'funds', label: 'Funds', icon: <SolidNavIcon name="mfFunds" /> },
+              { value: 'dashboard', label: 'Dashboard', icon: <SolidNavIcon name="mfDashboard" /> },
+              { value: 'sips', label: 'SIPs', icon: <SolidNavIcon name="mfSips" /> },
             ]}
           />
         </FloatingNav>
@@ -28930,50 +29615,23 @@ export function MutualFundHomeScreen() {
               <Icon icon={arrowForward} size={20} />
             </button>
           </div>
-          <div className={styles.categories}>
-            {categories.map((category) => (
-              <button key={category.icon} type="button" className={styles.category}>
-                <span className={styles.categoryIcon}>
-                  <InlineSvg src={mfPath(category.icon)} w={20} />
-                </span>
-                <span>
-                  {category.label[0]}
-                  <br />
-                  {category.label[1]}
-                </span>
-              </button>
-            ))}
-          </div>
+          {/* The Stocks / F&O home shortcuts (2 Dec, user: "same design style as home shortcuts"): the shared row, Stocks' disc. */}
+          <ShortcutCircles
+            look="mini"
+            tone="in"
+            label={t('mf.shortcuts.label')}
+            items={categories.map((category) => ({ id: category.id, label: t(`mf.shortcuts.${category.id}`), icon: <InlineSvg src={mfPath(category.icon)} w={16} /> /* the art fills its box; Home's sits ~16 wide inside 24 */ }))}
+          />
         </div>
         <div className={styles.content}>
-          {/* The US Stocks banner (E5). FLAG: hand-made banner with animated mascot + coins — L3 Card; copy hard-coded. */}
-          <button type="button" className={styles.usBanner} onClick={() => preview.go?.('stocks-01')}>
-            <span className={styles.coins} aria-hidden="true">
-              <InlineSvg src={mfPath('tile.svg')} w={48} className={styles.tile} />
-              <span className={styles.mascotWrap}>
-                <Pic src={mfUrl('mascot.svg')} w={38.985} h={40} className={styles.mascot} />
-              </span>
-              <span className={styles.logos}>
-                {/* NVIDIA's green coin: L3 brand green (the nearest token) */}
-                <span className={styles.coin} data-logo="nvda" style={{ '--coin-bg': 'var(--l3-content-accent-brand-default)' } as React.CSSProperties}>
-                  <Pic src={mfUrl('mark-nvda.svg')} size={9.6} />
-                </span>
-                <span className={styles.coin} data-logo="aapl">
-                  <Pic src={mfUrl('mark-aapl.svg')} size={8} />
-                </span>
-                <span className={styles.coin} data-logo="tsla">
-                  <img src={mfUrl('tesla.png')} alt="" />
-                </span>
-              </span>
-            </span>
-            <span className={styles.usText}>
-              <span className={styles.usTitle}>US Stocks on Lemonn</span>
-              <span className={styles.usSub}>Buy US ETFs and stocks directly</span>
-            </span>
-            <span className={styles.arrow} aria-hidden="true">
-              <Icon icon={chevronRight} size={24} />
-            </span>
-          </button>
+          <ListCell
+            variant="card"
+            label={t('mf.orders.inProgress', { count: 1 })}
+            description={t('mf.orders.total', { amount: formatInr(order.amount) })}
+            trailing={<Button size="sm" variant="secondary" onClick={() => setOrderOpen(true)}>{t('mf.orders.view')}</Button>}
+          />
+          {/* The US markets banner, shared with the F&O home (1 Dec, user: use it here in place of the mascot one). → US Stocks home, US tab. */}
+          <UsBanner copy={usBannerCopy()} inset={false} onOpen={() => go(US_HOME)} />
 
           <section className={styles.section}>
             <SectionTitle>Upcoming SIP</SectionTitle>
@@ -29114,6 +29772,7 @@ export function MutualFundHomeScreen() {
           </section>
         </div>
       </div>
+      <MfOrderSheet order={order} open={orderOpen} onClose={() => setOrderOpen(false)} />
     </Phone>
   )
 }
@@ -30185,9 +30844,9 @@ const labels: Record<HoldingsMarket, { title: string; short: string; code: strin
 }
 
 /** A user with MTF holdings: the IN card's first label switches what the card shows, in this order. */
-type InView = 'all' | 'stocks' | 'mtf'
+export type InView = 'all' | 'stocks' | 'mtf'
 const inViews: InView[] = ['all', 'stocks', 'mtf']
-const inViewLabel: Record<InView, string> = { all: 'IN Holdings', stocks: 'Stocks', mtf: 'MTF' }
+export const inViewLabel: Record<InView, string> = { all: 'IN Holdings', stocks: 'Stocks', mtf: 'MTF' }
 
 /** '₹1,500.25' -> 1500.25 */
 const amountOf = (text: string) => Number(text.replace(/[^0-9.]/g, '')) || 0
@@ -30196,18 +30855,33 @@ export function HoldingsCards({
   market,
   onMarket,
   data,
+  inView: inViewProp,
+  onInView,
+  hasMtf: hasMtfProp,
 }: {
   market: HoldingsMarket
   onMarket: (market: HoldingsMarket) => void
   data: Record<HoldingsMarket, HoldingsSummary>
+  /** The IN card's view (IN Holdings / Stocks / MTF), when the page filters its list by it (28 Dec, the user). */
+  inView?: InView
+  onInView?: (view: InView) => void
+  /** Whether the IN card has the MTF switch; the page passes false on the Overall tab (imported holdings). */
+  hasMtf?: boolean
 }) {
   const railRef = useRef<HTMLDivElement>(null)
   const scrollingToPick = useRef(false)
   const [oneDay, setOneDay] = useState(false)
   const v2 = false as boolean // "P&L card" V2 archived 26 Nov (the user's call); its code is kept below
   // Portfolio → "MTF holdings" (24 Nov, user); a user with no Indian stocks (User status → Indian stocks: Empty) has none.
-  const hasMtf = useFlowOption('us-stocks', 'inMtf', 'yes') === 'yes' && !useInPortfolioEmpty()
-  const [inView, setInView] = useState<InView>('all')
+  const mtfOption = useFlowOption('us-stocks', 'inMtf', 'yes') === 'yes' && !useInPortfolioEmpty()
+  const hasMtf = hasMtfProp ?? mtfOption
+  const [ownInView, setOwnInView] = useState<InView>('all')
+  const inView = inViewProp ?? ownInView
+  const setInView = (next: (view: InView) => InView) => {
+    const value = next(inView)
+    setOwnInView(value)
+    onInView?.(value)
+  }
   const [showBreakup, setShowBreakup] = useState(false)
   // A $ amount in the currency showing ($, or ₹ with the switch on ₹); a ₹ amount as it is. Inline: no "≈ ₹" line.
   const usd = useUsd()
@@ -30452,6 +31126,27 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
   padding: 0 0 var(--l3-spacing-16);
 }
 
+/* Indian SIPs as the Open orders' day card (1 Dec, the user: "match the design"; orders/OrderCard.module.css look B):
+   one bordered card (1px border/light, radius 12) holding every SIP edge to edge, 16 inside, a hairline between them.
+   It ends 16 above the navbar as the plain list did. */
+.list[data-sip-list] {
+  --stk-gap: 0;
+  padding: 0;
+  margin-bottom: var(--l3-spacing-16);
+  overflow: hidden;
+  border-radius: var(--l3-radius-12);
+  box-shadow: inset 0 0 0 1px var(--l3-border-light); /* 1px edge */
+}
+.list[data-sip-list] > li + li {
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
+}
+.list[data-sip-list] > li > [data-variant] {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: var(--l3-spacing-16);
+}
+
 /* ---- The header rows in Portfolio's Actionbar, as Market's top bar (26 Nov, user; market/screens/Market.module.css) ---- */
 
 /* Picker | pills: L3 pill chips at their default size, 12 above (26 Nov, user: under the underline tabs) and 8 below. */
@@ -30538,6 +31233,14 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
     transparent 100%
   );
 }
+
+/* 1 Dec (user): 12 more above "Active SIPs (n)", so it sits 28 under the Total SIP amount card. */
+.sipHeading { padding-top: var(--l3-spacing-12); }
+/* "Active SIPs (n)" at Heading 16 (the app's section heading size). FLAG (L3 gap): SectionHeader has no size prop. */
+.sipHeading h2, .sipHeading h3 { font: var(--l3-text-heading-16); }
+
+/* Indian Open orders: the day-end expiry note over the date cards, description-12 secondary (1 Dec, user). */
+.expiryNote { margin: 0; font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
 ```
 
 ### `src/flows/us-stocks/screens/entry/components/OrdersTab.tsx`
@@ -30550,7 +31253,7 @@ export function MaskImg({ src, w, h = w, className }: { src: string; w: number; 
 // cards — layout from "Positions & orders" (nLs24dTJdPz9A5pu3AWMbe, 6754:65685 / 6754:66744, empty 6754:66494…66560).
 // The US lists show the sample orders to any user whose US account is active (User status → Active …; 24 Nov, the
 // user's call, was holders only); a user not yet activated or under review sees the empty states.
-// Indian Open / History get the same row (24 Nov, the user's call): "All orders ⇕" steps All → Delivery → Intraday, and
+// Indian Open / History get the same row (24 Nov, the user's call): "All orders ⇕" steps All → Delivery → Intraday → MTF, and
 // Filters opens the same sheet with Indian groups (side, order type, status). SIP has no row (3 SIPs, nothing to sort).
 // The picker and the filters are shared by Open and History (switching tabs keeps them). The US side remembers Open /
 // History, the picker and the applied filters across remounts (module-level, like `currentOrder` in orders/data.ts), so
@@ -30564,6 +31267,7 @@ import { EmptyState } from '@l3/components/EmptyState'
 import { Icon } from '@l3/components/Icon'
 import { Inset } from '@l3/components/Inset'
 import { lmSwitchArrowVertical } from '@l3/components/icons/glyphs'
+import { SectionHeader } from '@l3/components/SectionHeader'
 import { Stack } from '@l3/components/Stack'
 import { Tabs } from '@l3/components/Tabs'
 import { msFilterAlt } from '@l3/icons/material'
@@ -30587,9 +31291,9 @@ import {
   type InOrder,
   type InProductPick,
 } from '../../orders/indianOrders'
-import { InOrderCard, InSipCard } from '../../orders/InOrderCard'
+import { InOrderCard, InSipCard, InSipTotal } from '../../orders/InOrderCard'
 import { OrderCard } from '../../orders/OrderCard'
-import { OrderDateGroups } from '../../orders/OrderDateGroups'
+import { OrderDateGroups } from '../../../../../shared/ui/OrderDateGroups'
 import { OrderFilterSheet, applyFilters, emptyFilters, filterCount, inFilterGroups, usFilterGroups, type Filters } from '../../orders/OrderFilterSheet'
 import { ORDER_KIND_LABEL, type OrderKind } from '../../orders/OrderKindSheet'
 import styles from './OrdersTab.module.css'
@@ -30714,8 +31418,13 @@ export function useOrdersTab(initialMarket: OrderMarket = 'in'): { controls: Rea
       ) : tab !== 'sip' ? (
         <InOrders part="list" {...inProps} />
       ) : sips.length ? (
-        <Stack as="ul" gap="16" className={styles.list} aria-label="Indian SIPs" data-sip-list="">
-          {sips.map((sip) => <li key={sip.id}><InSipCard sip={sip} /></li>)}
+        <Stack gap="16">
+          <InSipTotal sips={sips} />
+          {/* Prod's "Active SIPs (n)" over the list (n = every SIP listed, as prod counts it). Heading 16 via className. */}
+          <SectionHeader className={styles.sipHeading} title={`Active SIPs (${sips.length})`} />
+          <Stack as="ul" gap="00" className={styles.list} aria-label="Indian SIPs" data-sip-list="">
+            {sips.map((sip) => <li key={sip.id}><InSipCard sip={sip} /></li>)}
+          </Stack>
         </Stack>
       ) : (
         /* L3 Empty state with its default illustration, centred in the space under the tabs. */
@@ -30785,6 +31494,8 @@ function UsOrders({
         key={`${list}${kind}`}
         orders={shown}
         label={list === 'open' ? 'Open US orders' : 'US order history'}
+        more={list === 'open' ? 'scroll' : 'button'}
+        pageSize={3}
         renderCard={(order) => <OrderCard order={order} onOpen={() => openOrder(go, order)} />}
       />
     )
@@ -30861,20 +31572,25 @@ function InOrders({
   const groups = inFilterGroups(list)
   const shown = applyFilters(narrowed, filters, groups)
   const activeFilters = filterCount(filters, groups)
-  const productWord = product === 'all' ? '' : ` ${product.toLowerCase()}`
 
   let content: ReactNode
   if (shown.length) {
-    content = (
+    const cards = (
       <OrderDateGroups
         key={`${list}${product}`}
         orders={shown}
         label={list === 'open' ? 'Open Indian orders' : 'Indian order history'}
+        more={list === 'open' ? 'scroll' : 'button'}
+        pageSize={8}
         renderCard={(order) => <InOrderCard order={order} onOpen={() => openInOrder(go, order)} />}
       />
     )
-  } else if (orders.length && (activeFilters || product !== 'all')) {
-    // Empty only because of what's picked (filters or the All orders picker): one generic state, Clear filters resets both.
+    // Open orders lapse at the day's end, GTT ones don't: one plain secondary line over the date cards (1 Dec, user).
+    content = list === 'open'
+      ? <Stack gap="12"><p className={styles.expiryNote}>{t('orders.expiryNote')}</p>{cards}</Stack>
+      : cards
+  } else if (orders.length && activeFilters) {
+    // Empty only because of the filters: one generic state, Clear filters resets them and the category.
     content = (
       <EmptyState
         className={styles.empty}
@@ -30887,7 +31603,8 @@ function InOrders({
       <EmptyState
         key={`${list}${product}`}
         className={styles.empty}
-        title={list === 'open' ? `You do not have any pending${productWord} Indian orders` : `No${productWord} Indian orders in your history yet`}
+        // One empty state for every category (All orders, Delivery, Intraday, MTF; 1 Dec, user).
+        title={list === 'open' ? 'You do not have any pending Indian orders' : 'No Indian orders in your history yet'}
         action={<Button size="sm" onClick={() => toMarket(go, 'in')}>{t('orders.findStocks')}</Button>}
       />
     )
@@ -30923,7 +31640,7 @@ function InOrders({
 
 /**
  * The heading row under the pills, as Market's "All (56)" row: the list's name at Heading/14 with the ⇅ switch — each
- * tap steps it (US: All orders → Stocks → ETFs; Indian: All orders → Delivery → Intraday) — and the round filter button
+ * tap steps it (US: All orders → Stocks → ETFs; Indian: All orders → Delivery → Intraday → MTF) — and the round filter button
  * on the right, its dot on while filters are applied.
  * FLAG (L3 gap): L3 has no heading-with-switch; it's an L3 ghost Button set in Heading/14 (OrdersTab.module.css).
  */
@@ -31542,7 +32259,11 @@ export const screens: UsScreenMap = {
 ```tsx
 import type { ReactNode } from 'react'
 import { Avatar } from '@l3/components/Avatar'
+import { Button } from '@l3/components/Button'
 import { Card } from '@l3/components/Card'
+import { Icon } from '@l3/components/Icon'
+import { Tag } from '@l3/components/Tag'
+import { msCheckCircleFill, msChevronRight } from '@l3/icons/material'
 import { Grid } from '@l3/components/Grid'
 import { Stack } from '@l3/components/Stack'
 import { Usd } from '../../../../../shared/money'
@@ -31562,20 +32283,61 @@ function Figure({ label, align = 'start', tone, children }: { label: string; ali
   )
 }
 
+/** The tag under the name: how it was bought (prod getTagText). Delivery has none. */
+function productTag(holding: Holding): string | null {
+  if (holding.product === 'mtf') return t('portfolio.holding.tag.mtf', { x: holding.leverage ?? '' })
+  if (holding.product === 'sip') return t('portfolio.holding.tag.sip')
+  return null
+}
+
+/** The brokers an imported holding sits with: "Zerodha", or "Zerodha +2". */
+function brokersLine(brokers: string[]): string {
+  return brokers.length > 1 ? t('portfolio.holding.brokers', { first: brokers[0], more: brokers.length - 1 }) : brokers[0]
+}
+
 /**
  * One holding (Indian or US): name, quantity and today's return (1D %) on top; current · invested · total returns
  * below. A clickable L3 Card that opens the stock page: the US stock page, or the Indian one (stocks-32, 24 Nov).
+ * Under the quantity: the product tag (MTF · 4X, Regular SIP) and, imported, the brokers it is held with.
+ * `tpsl` (prod TpslStrip, holdings): the card's green footer strip, ✓ "TP (+8.50%) • SL (−5.00%)" and "Qty 8/8 ›"; the footer sits
+ * beside the card's tap target (L3 Card footer), so the Qty button is its own.
  */
-export function HoldingCard({ holding, onOpen }: { holding: Holding; onOpen?: () => void }) {
+export function HoldingCard({ holding, onOpen, tpsl, onManageTpsl }: { holding: Holding; onOpen?: () => void; tpsl?: boolean; onManageTpsl?: () => void }) {
   const day = `${holding.day >= 0 ? '+' : '−'}${Math.abs(holding.day).toFixed(2)}%`
+  const tag = productTag(holding)
+  const strip = tpsl && holding.tpsl
+  const tpslText = strip
+    ? [holding.tpsl?.tp && t('portfolio.holding.tpsl.tp', { pct: holding.tpsl.tp }), holding.tpsl?.sl && t('portfolio.holding.tpsl.sl', { pct: holding.tpsl.sl })].filter(Boolean).join(' • ')
+    : ''
   return (
-    <Card surface="primary" className={styles.holding} onClick={onOpen} aria-label={onOpen ? t('portfolio.holding.open', { name: holding.name }) : undefined}>
+    <Card
+      surface="primary"
+      className={strip ? `${styles.holding} ${styles.tpslCard}` : styles.holding}
+      onClick={onOpen}
+      aria-label={onOpen ? t('portfolio.holding.open', { name: holding.name }) : undefined}
+      footerFilled={Boolean(strip)}
+      footer={strip ? (
+        // The stock page's Your Holdings strip (stocks StockOverview, 28 Dec, the user: "same as there"): green, a tick,
+        // TP • SL and the quantity covered as a ghost Small button.
+        <Stack direction="horizontal" align="center" justify="between" gap="08" className={styles.tpslRow} aria-label={t('portfolio.holding.tpsl.label', { name: holding.name })}>
+          <Stack direction="horizontal" align="center" gap="08">
+            <Icon icon={msCheckCircleFill} size={20} className={styles.tpslCheck} aria-label={t('portfolio.holding.tpsl.on')} />
+            <span className={styles.tpsl}>{tpslText}</span>
+          </Stack>
+          <Button variant="ghost" size="sm" iconRight={<Icon icon={msChevronRight} />} onClick={onManageTpsl}>{t('portfolio.holding.tpsl.manage', { qty: holding.qty })}</Button>
+        </Stack>
+      ) : undefined}
+    >
       <Stack gap="12">
         <Stack direction="horizontal" align="center" gap="12">
-          <Avatar src={holding.logo} initials={holding.name.slice(0, 1)} size={40} label={holding.name} />
-          <Stack className={styles.name}>
+          <Avatar src={holding.logo || undefined} initials={holding.name.slice(0, 1)} size={40} label={holding.name} />
+          <Stack className={styles.name} gap="04">
             <span className={styles.symbol}>{holding.name}</span>
-            <span className={styles.qty}>{t('portfolio.holding.qty', { qty: holding.qty })}</span>
+            <Stack direction="horizontal" align="center" gap="08">
+              <span className={styles.qty}>{t('portfolio.holding.qty', { qty: holding.qty })}</span>
+              {tag && <Tag variant="tertiary" size="sm">{tag}</Tag>}
+              {holding.brokers && <Tag variant="tertiary" size="sm">{brokersLine(holding.brokers)}</Tag>}
+            </Stack>
           </Stack>
           <Figure label={t('portfolio.holding.day')} align="end" tone={holding.day >= 0 ? 'up' : 'down'}>{day}</Figure>
         </Stack>
@@ -31594,24 +32356,34 @@ export function HoldingCard({ holding, onOpen }: { holding: Holding; onOpen?: ()
 ### `src/flows/us-stocks/screens/entry/portfolio/HoldingsTab.tsx`
 
 ```tsx
-import type { Ref } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
+import { Aerobar } from '@l3/components/Aerobar'
 import { Button } from '@l3/components/Button'
 import { EmptyState } from '@l3/components/EmptyState'
 import { Icon } from '@l3/components/Icon'
 import { Inset } from '@l3/components/Inset'
+import { Loader } from '@l3/components/Loader'
+import { Skeleton } from '@l3/components/Skeleton'
 import { Stack } from '@l3/components/Stack'
 import { Tabs } from '@l3/components/Tabs'
 import { asset } from '../../../asset'
 import { openStock, stockFor } from '../../../data'
 import { useUsNav } from '../../../nav'
 import { openStock as openInStock } from '../../../../../shared/data/openStock'
+import { handToMarket } from '../../../../../shared/data/marketHandoff'
 import { Flag } from '../../../../../shared/ui/Flag'
+import { PageNoticeCard } from '../../../../../shared/ui/AppMessages'
+import { PAGE_NOTICES } from '../../../../../shared/appMessages'
+import { useFlowOption } from '../../../../../shared/prototype'
+import { msAccountBalanceWallet, msWarning } from '@l3/icons/material'
 import { useInPortfolioEmpty, useUsJourney, type UsJourney } from '../../../../../shared/userStatus'
-import { HoldingsCards, type HoldingsMarket } from '../components/HoldingsCards'
+import { HoldingsCards, type HoldingsMarket, type InView } from '../components/HoldingsCards'
 import { t } from '../copy'
 import { ACTIVATE_US, KYC_START, STOCKS_HOME_ENTRY } from '../ids'
 import { sortIcon } from '../icons'
-import { holdingsSummary, sortedHoldings, usHoldingNow } from '../portfolioData'
+import { holdings, holdingsSummary, importedHoldings, importedSummary, inHoldingsSplit, mtfHolding, sortedHoldings, usHoldingNow, type Holding } from '../portfolioData'
+import { MtfBreakupSheet } from '../sheets/MtfBreakupSheet'
+import { MtfIntroSheet } from '../sheets/MtfIntroSheet'
 import type { SortValue } from '../sheets/SortSheet'
 import { HoldingCard } from './HoldingCard'
 import { PortfolioPage, SheetContent, SheetHeader } from './PortfolioPage'
@@ -31619,6 +32391,61 @@ import styles from './Portfolio.module.css'
 
 /** The IN P&L card when the user holds no Indian stocks. */
 const IN_EMPTY_SUMMARY = { pnl: '₹0.00', pct: '0.00%', up: true, invested: '₹0.00', current: '₹0.00' }
+
+/** "Explore US Market" (28 Dec, the user): the Market page, opened on its US Stocks list (handToMarket). */
+const US_MARKET = 'market-01'
+
+/** Pledge (prod FloatingPledgeBanner): the margin the user's pledgeable shares would give. Sample: the server's. */
+const PLEDGE_MARGIN = '₹1,200.20'
+
+type Load = 'ready' | 'loading' | 'error' | 'maintenance'
+type ImportState = 'off' | 'none' | 'importing' | 'imported' | 'reconnect' | 'empty' | 'failed'
+type Source = 'lemonn' | 'overall'
+
+/** Long press (prod: onLongPress on an MTF holding opens the Boost (MTF) breakup). A tap still opens the stock page. */
+function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number | undefined>(undefined)
+  const fired = useRef(false)
+  const clear = () => window.clearTimeout(timer.current)
+  return {
+    onPointerDown: () => {
+      fired.current = false
+      timer.current = window.setTimeout(() => { fired.current = true; onLongPress() }, 500)
+    },
+    onPointerUp: clear,
+    onPointerLeave: clear,
+    onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+    /** Swallow the click that ends a long press, so the stock page doesn't open too. */
+    onClickCapture: (e: { stopPropagation: () => void; preventDefault: () => void }) => {
+      if (fired.current) { e.stopPropagation(); e.preventDefault(); fired.current = false }
+    },
+  }
+}
+
+/** One MTF holding's list item, with the long press. */
+function MtfItem({ holding, onOpen, onBreakup }: { holding: Holding; onOpen: () => void; onBreakup: () => void }) {
+  const press = useLongPress(onBreakup)
+  return (
+    <li {...press} title={t('portfolio.mtf.longPress', { name: holding.name })}>
+      <HoldingCard holding={holding} onOpen={onOpen} />
+    </li>
+  )
+}
+
+/** While the holdings load (prod: a spinner in place of the page): the cards' and the list's shapes. */
+function LoadingList() {
+  return (
+    <Stack gap="16" aria-busy="true" aria-label={t('portfolio.state.loading')}>
+      <Stack direction="horizontal" align="center" justify="between">
+        <Skeleton shape="box" width="var(--l3-size-128)" height="var(--l3-size-40)" />
+        <Skeleton width="var(--l3-size-48)" />
+      </Stack>
+      {[0, 1, 2].map((key) => (
+        <Skeleton key={key} shape="box" height="var(--l3-size-128)" />
+      ))}
+    </Stack>
+  )
+}
 
 /** The US side of Holdings follows the user status (Settings → User status): which empty state, and where it leads. */
 function usEmpty(journey: UsJourney): { copy: 'kyc' | 'activate' | 'review' | 'failed' | 'none'; to: string } {
@@ -31629,11 +32456,11 @@ function usEmpty(journey: UsJourney): { copy: 'kyc' | 'activate' | 'review' | 'f
       return { copy: 'activate', to: ACTIVATE_US }
     case 'review':
     case 'support':
-      return { copy: 'review', to: STOCKS_HOME_ENTRY }
+      return { copy: 'review', to: US_MARKET }
     case 'failed':
       return { copy: 'failed', to: ACTIVATE_US }
     default:
-      return { copy: 'none', to: STOCKS_HOME_ENTRY }
+      return { copy: 'none', to: US_MARKET }
   }
 }
 
@@ -31649,12 +32476,55 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
   const holdsUs = journey === 'holding'
   const empty = usEmpty(journey)
   const inEmpty = useInPortfolioEmpty()
-  const inSummary = inEmpty ? IN_EMPTY_SUMMARY : holdingsSummary.in
+  const hasMtf = useFlowOption('us-stocks', 'inMtf', 'yes') === 'yes' && !inEmpty
+
+  // Server / account states: Settings → Portfolio → Holdings case, one case at a time. Retry, Import and Sync move
+  // them on locally, as the app would.
+  const hcase = useFlowOption('us-stocks', 'holdingsCase', 'default')
+  const loadOption: Load = hcase === 'loading' || hcase === 'error' || hcase === 'maintenance' ? hcase : 'ready'
+  const importCase: Record<string, ImportState> = { importNone: 'none', importing: 'importing', imported: 'imported', reconnect: 'reconnect', importEmpty: 'empty', importFailed: 'failed' }
+  const importOption: ImportState = importCase[hcase] ?? 'off'
+  const tpslOn = hcase !== 'noTpsl'
+  const pledgeOn = hcase === 'pledge'
+  const mtfIntroOn = hcase === 'mtfIntro'
+  const notice = hcase === 'notice' ? PAGE_NOTICES.holdings : null
+  const viewOption: InView = hcase === 'viewMtf' ? 'mtf' : hcase === 'viewStocks' ? 'stocks' : 'all'
+  const [load, setLoad] = useState<Load>(loadOption)
+  const [importState, setImportState] = useState<ImportState>(importOption)
+  const [source, setSource] = useState<Source>('lemonn')
+  const [inView, setInView] = useState<InView>('all')
+  const [breakup, setBreakup] = useState(false)
+  const [intro, setIntro] = useState(false)
+  useEffect(() => setLoad(loadOption), [loadOption])
+  useEffect(() => { setImportState(importOption); setSource(importOption === 'off' || importOption === 'none' ? 'lemonn' : 'overall') }, [importOption])
+  useEffect(() => setInView(hasMtf ? viewOption : 'all'), [hasMtf, viewOption])
+  useEffect(() => setBreakup(hcase === 'mtfBreakup' && hasMtf), [hcase, hasMtf])
+  // The MTF sheet comes up once, a moment after the page opens (prod: post-frame, once per session).
+  useEffect(() => {
+    if (!mtfIntroOn || !hasMtf) return
+    const timer = window.setTimeout(() => setIntro(true), 400)
+    return () => window.clearTimeout(timer)
+  }, [mtfIntroOn, hasMtf])
+  // Retry / import / sync take a moment, then land.
+  const after = (ms: number, then: () => void) => window.setTimeout(then, ms)
+  const retry = () => { setLoad('loading'); after(1200, () => setLoad('ready')) }
+  const startImport = () => { setImportState('importing'); setSource('overall'); after(2500, () => setImportState('imported')) }
+
+  const importOn = importState !== 'off'
+  const onOverall = market === 'in' && importOn && source === 'overall'
+  const overallHasList = importState === 'imported' || importState === 'reconnect'
+
+  // The IN list: Lemonn's holdings (with the MTF one for a user with MTF), filtered by the card's view.
+  const lemonnList = hasMtf ? [...holdings, mtfHolding] : holdings
+  const filtered = lemonnList.filter((h) => inView === 'all' || (inView === 'mtf' ? h.product === 'mtf' : h.product !== 'mtf'))
+  const inList = sortedHoldings(sort, onOverall ? importedHoldings : filtered)
+  const inSummary = inEmpty ? IN_EMPTY_SUMMARY : onOverall && overallHasList ? importedSummary : hasMtf ? inHoldingsSplit.all : holdingsSummary.in
+
   // "Holdings market switch" archived 26 Nov (user): V2 · the IN / US pill group takes the heading's place, kept. The V1
   // code (underline tabs over the heading) stays below, unused.
   const pillSwitch = true
   // V2 tabs carry each market's holdings count in the label, "IN Stocks (2)" (26 Nov, user); none when it's empty.
-  const counts = { in: inEmpty ? 0 : sortedHoldings(sort).length, us: holdsUs ? 1 : 0 }
+  const counts = { in: inEmpty ? 0 : (onOverall ? (overallHasList ? importedHoldings.length : 0) : lemonnList.length), us: holdsUs ? 1 : 0 }
   const marketLabel = (market: HoldingsMarket) => {
     const label = t(`portfolio.market.${market}`)
     return pillSwitch && counts[market] > 0 ? t('portfolio.marketWithCount', { market: label, count: counts[market] }) : label
@@ -31664,10 +32534,101 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
     { value: 'us', label: marketLabel('us'), iconLeft: <Flag code="us" /> },
   ]
   const sortButton = <Button variant="ghost" size="sm" className={styles.sortButton} iconLeft={<Icon icon={sortIcon} />} onClick={onSort}>{t('portfolio.sort')}</Button>
+  const openIn = (holding: Holding) => { openInStock(holding.name); go('stocks-32') }
+
+  // Lemonn / Overall (prod OverallPortfolioTabs): before the first import the second tab reads "Import portfolios" and
+  // a tap on it starts the import instead of switching.
+  const sourceTabs = market === 'in' && importOn && !inEmpty && (
+    <Tabs
+      appearance="pill"
+      behavior="tabs"
+      size="sm"
+      aria-label={t('portfolio.source.label')}
+      items={[
+        { value: 'lemonn', label: t('portfolio.source.lemonn') },
+        { value: 'overall', label: importState === 'none' ? t('portfolio.source.import') : t('portfolio.source.overall') },
+      ]}
+      value={source}
+      onChange={(value) => { if (value === 'overall' && importState === 'none') startImport(); else setSource(value as Source) }}
+    />
+  )
+
+  // The Overall tab's states (prod overall_holdings_*_state).
+  const overall = (() => {
+    if (importState === 'importing') {
+      return (
+        <Stack align="center" justify="center" gap="12" className={`${styles.grow} ${styles.centre}`} aria-live="polite">
+          <Loader size="lg" label={t('portfolio.import.importing.title')} />
+          <h2 className={styles.title}>{t('portfolio.import.importing.title')}</h2>
+          <p className={styles.stateText}>{t('portfolio.import.importing.text')}</p>
+        </Stack>
+      )
+    }
+    if (importState === 'failed' || importState === 'empty') {
+      return (
+        <EmptyState
+          className={styles.grow}
+          title={t(`portfolio.import.${importState}.title`)}
+          description={t(`portfolio.import.${importState}.text`)}
+          action={<Button variant="primary" size="sm" onClick={startImport}>{t(`portfolio.import.${importState}.button`)}</Button>}
+        />
+      )
+    }
+    return (
+      <>
+        {importState === 'reconnect' && (
+          <Aerobar floating placement="inline" type="warning" icon={<Icon icon={msWarning} size={20} />}
+            heading={t('portfolio.import.reconnect.title')} paragraph={t('portfolio.import.reconnect.text')}
+            action={{ label: t('portfolio.import.reconnect.button'), onClick: startImport }} />
+        )}
+        <Stack as="ul" gap="16" className={styles.list}>
+          {inList.map((holding) => (
+            <li key={holding.key}>
+              <HoldingCard holding={holding} onOpen={() => openIn(holding)} />
+            </li>
+          ))}
+        </Stack>
+      </>
+    )
+  })()
+
+  // The Lemonn IN list, filtered by the card's view; its own empty line when a view has nothing (prod).
+  const lemonnIn = (
+    <>
+      {inView !== 'all' && <h2 className={styles.title}>{t(`portfolio.filter.title.${inView}`)}</h2>}
+      {inList.length === 0 ? (
+        <EmptyState className={styles.grow} title={t(`portfolio.filter.empty.${inView === 'mtf' ? 'mtf' : 'stocks'}`)} />
+      ) : (
+        <Stack as="ul" gap="16" className={styles.list}>
+          {inList.map((holding) =>
+            holding.product === 'mtf' ? (
+              <MtfItem key={holding.key} holding={holding} onOpen={() => openIn(holding)} onBreakup={() => setBreakup(true)} />
+            ) : (
+              <li key={holding.key}>
+                {/* An Indian holding opens the Indian stock page (stocks-32) on that stock (24 Nov, user). Manage TP/SL
+                    opens it too: the stock page is where TP/SL is set in the prototype. */}
+                <HoldingCard holding={holding} onOpen={() => openIn(holding)} tpsl={tpslOn} onManageTpsl={() => openIn(holding)} />
+              </li>
+            ),
+          )}
+        </Stack>
+      )}
+    </>
+  )
+
+  // Prod FloatingPledgeBanner: over the bottom of the IN list while there are shares to pledge.
+  const pledge = pledgeOn && market === 'in' && !onOverall && !inEmpty && (
+    <div className={styles.pledge}>
+      <Button variant="brand" size="lg" iconLeft={<Icon icon={msAccountBalanceWallet} />} aria-label={t('portfolio.pledge.label', { amount: PLEDGE_MARGIN })}>
+        {t('portfolio.pledge.banner', { amount: PLEDGE_MARGIN })}
+      </Button>
+    </div>
+  )
 
   // The sheet's content: the header row (switch + Sort, or the V1 heading) and that market's holdings or empty state.
   const body = (
     <>
+    {notice && <PageNoticeCard notice={notice} />}
     {pillSwitch ? (
       <Stack direction="horizontal" align="center" justify="between">
         <Tabs
@@ -31684,12 +32645,13 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
     ) : (
       <SheetHeader title={t('portfolio.holdings')} action={sortButton} />
     )}
+    {sourceTabs}
     {market === 'us' && !holdsUs ? (
       <EmptyState
           className={styles.grow}
         title={t(`portfolio.usEmpty.${empty.copy}.title`)}
         description={t(`portfolio.usEmpty.${empty.copy}.text`)}
-        action={<Button variant="primary" size="sm" onClick={() => go(empty.to)}>{t(`portfolio.usEmpty.${empty.copy}.button`)}</Button>}
+        action={<Button variant="primary" size="sm" onClick={() => { if (empty.to === US_MARKET) handToMarket({ market: 'us' }); go(empty.to) }}>{t(`portfolio.usEmpty.${empty.copy}.button`)}</Button>}
       />
     ) : market === 'in' && inEmpty ? (
       <EmptyState
@@ -31698,24 +32660,46 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
         description={t('portfolio.inEmpty.text')}
         action={<Button variant="primary" size="sm" onClick={() => go(STOCKS_HOME_ENTRY)}>{t('portfolio.inEmpty.button')}</Button>}
       />
-    ) : (
+    ) : market === 'us' ? (
       <Stack as="ul" gap="16" className={styles.list}>
-        {market === 'us' ? (
-          <li>
-            <HoldingCard holding={us.holding} onOpen={() => openStock(go, stockFor(us.holding.name))} />
-          </li>
-        ) : (
-          sortedHoldings(sort).map((holding) => (
-            <li key={holding.key}>
-              {/* An Indian holding opens the Indian stock page (stocks-32) on that stock (24 Nov, user). */}
-              <HoldingCard holding={holding} onOpen={() => { openInStock(holding.name); go('stocks-32') }} />
-            </li>
-          ))
-        )}
+        <li>
+          <HoldingCard holding={us.holding} onOpen={() => openStock(go, stockFor(us.holding.name))} />
+        </li>
       </Stack>
+    ) : onOverall ? (
+      overall
+    ) : (
+      lemonnIn
     )}
+    {pledge}
     </>
   )
+
+  // Loading, error, maintenance (prod holdings_page.dart): the whole page, P&L cards included, waits on the holdings API.
+  if (load !== 'ready') {
+    return (
+      <PortfolioPage
+        sheetRef={sheetRef}
+        padded
+        top={load === 'loading' ? (
+          <Inset paddingInline="16" paddingBlock="24" className={styles.cardsInset} data-pill-switch="">
+            <Skeleton shape="box" height="var(--l3-size-128)" />
+          </Inset>
+        ) : undefined}
+      >
+        {load === 'loading' ? (
+          <LoadingList />
+        ) : (
+          <EmptyState
+            className={styles.grow}
+            title={t(`portfolio.state.${load}.title`)}
+            description={t(`portfolio.state.${load}.text`)}
+            action={load === 'error' ? <Button variant="primary" size="sm" onClick={retry}>{t('portfolio.state.error.button')}</Button> : undefined}
+          />
+        )}
+      </PortfolioPage>
+    )
+  }
 
   return (
     <PortfolioPage
@@ -31723,7 +32707,14 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
       padded={pillSwitch}
       top={
         <Inset paddingInline="16" paddingBlock="24" className={styles.cardsInset} data-pill-switch={pillSwitch || undefined}>
-          <HoldingsCards market={market} onMarket={onMarket} data={{ in: inSummary, us: holdsUs ? us.summary : holdingsSummary.us }} />
+          <HoldingsCards
+            market={market}
+            onMarket={onMarket}
+            data={{ in: inSummary, us: holdsUs ? us.summary : holdingsSummary.us }}
+            hasMtf={hasMtf && !onOverall}
+            inView={inView}
+            onInView={setInView}
+          />
         </Inset>
       }
     >
@@ -31745,6 +32736,8 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
           <SheetContent>{body}</SheetContent>
         </>
       )}
+      <MtfBreakupSheet open={breakup} onClose={() => setBreakup(false)} />
+      <MtfIntroSheet open={intro} onClose={() => setIntro(false)} />
     </PortfolioPage>
   )
 }
@@ -31901,6 +32894,55 @@ export function HoldingsTab({ market, onMarket, sort, onSort, sheetRef }: { mark
 .ordersPage.ordersPage:has([data-sip-list]) {
   padding-top: var(--l3-spacing-16);
 }
+
+/* ---- Holdings states (28 Dec, every case the live app handles) ---- */
+
+/* TP/SL strip in the holding card's footer, as the stock page's Your Holdings strip (stocks StockPage.module.css
+   .tpslStrip): 8 × 12, success-light, a green tick, label 12 primary. FLAG (L3 gap): a filled Card footer is always
+   surface-secondary and 12 all round; the tint and the 8 come from here. */
+.tpslCard.tpslCard > :last-child {
+  padding: var(--l3-spacing-08) var(--l3-spacing-12);
+  background: var(--l3-surface-accent-success-light);
+}
+
+.tpslRow {
+  flex: 1;
+  min-width: 0;
+}
+
+.tpslCheck {
+  color: var(--l3-content-accent-success-default);
+}
+
+.tpsl {
+  min-width: 0;
+  font: var(--l3-text-label-12);
+  color: var(--l3-content-primary);
+}
+
+/* Importing your portfolio: the loader and its lines, centred in the space left. */
+.centre {
+  text-align: center;
+}
+
+.stateText {
+  margin: 0;
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-secondary);
+}
+
+/* Pledge banner (prod FloatingPledgeBanner): stays at the bottom of the view over the list while it scrolls, centred. */
+.pledge {
+  position: sticky;
+  bottom: var(--l3-spacing-16);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pledge > * {
+  pointer-events: auto;
+}
 ```
 
 ### `src/flows/us-stocks/screens/entry/portfolio/PortfolioPage.tsx`
@@ -32034,6 +33076,7 @@ export function PositionsTab({ sheetRef }: { sheetRef?: Ref<HTMLElement> }) {
 import { asset } from '../../asset'
 import { NVDA, NVDA_HOLDING } from '../../data'
 import { formatUsd } from '../../../../shared/money'
+import { getCompany } from '../../../../shared/data/companies'
 import type { HoldingsMarket, HoldingsSummary } from './components/HoldingsCards'
 import type { SortValue } from './sheets/SortSheet'
 
@@ -32060,13 +33103,41 @@ export type Holding = {
   day: number
   up: boolean
   logo: string
+  /** How it was bought (prod HoldingsUIState.productType / isSip): delivery (no tag), MTF (margin, "MTF · 4X") or SIP. */
+  product?: 'delivery' | 'mtf' | 'sip'
+  /** MTF only: the leverage, as the tag shows it. */
+  leverage?: string
+  /** TP/SL set on it (prod tpSlDetails): the strip under the card shows how far each sits from the average price. */
+  tpsl?: { tp?: string; sl?: string }
+  /** Imported (Overall tab): the brokers it is held with. */
+  brokers?: string[]
 }
 
-/** Indian holdings (the US side is empty). */
+/** Indian holdings bought on Lemonn. IRFC has a TP/SL set; NHPC was bought by a SIP. */
 export const holdings: Holding[] = [
-  { key: 'irfc', name: 'IRFC', qty: 8, current: '₹1,105.60', invested: '₹979.20', returns: '+₹126.40', pct: '+12.91%', day: 1.42, up: true, logo: asset('assets/home/in-irfc.png') },
-  { key: 'nhpc', name: 'NHPC', qty: 5, current: '₹394.65', invested: '₹353.00', returns: '+₹41.65', pct: '+11.80%', day: -0.37, up: true, logo: asset('assets/home/in-nhpc.png') },
+  { key: 'irfc', name: 'IRFC', qty: 8, current: '₹1,105.60', invested: '₹979.20', returns: '+₹126.40', pct: '+12.91%', day: 1.42, up: true, logo: asset('assets/home/in-irfc.png'), product: 'delivery', tpsl: { tp: '+8.50%', sl: '−5.00%' } },
+  { key: 'nhpc', name: 'NHPC', qty: 5, current: '₹394.65', invested: '₹353.00', returns: '+₹41.65', pct: '+11.80%', day: -0.37, up: true, logo: asset('assets/home/in-nhpc.png'), product: 'sip' },
 ]
+
+/**
+ * The MTF holding of a user with MTF (Settings → MTF holdings): 40 SUZLON at 4X — ₹1,528.00 bought, ₹382.00 of it the
+ * user's money, now worth ₹1,596.00. The card shows the user's part (prod's new MTF view): ₹450.00 now, ₹382.00
+ * invested, +₹68.00. The same numbers as inHoldingsSplit.mtf and mtfBreakup.
+ */
+export const mtfHolding: Holding = {
+  key: 'suzlon', name: 'SUZLON', qty: 40, current: '₹450.00', invested: '₹382.00', returns: '+₹68.00', pct: '+17.80%', day: -1.24, up: true,
+  logo: getCompany('SUZLON')?.logoUrl ?? '', product: 'mtf', leverage: '4X',
+}
+
+/** Imported holdings (Import portfolio → Overall): what the user holds with other brokers, plus Lemonn's own. */
+export const importedHoldings: Holding[] = [
+  { key: 'x-irfc', name: 'IRFC', qty: 28, current: '₹3,869.60', invested: '₹3,412.00', returns: '+₹457.60', pct: '+13.41%', day: 1.42, up: true, logo: asset('assets/home/in-irfc.png'), brokers: ['Lemonn', 'Zerodha'] },
+  { key: 'x-hdfc', name: 'HDFCBANK', qty: 6, current: '₹11,406.00', invested: '₹10,212.00', returns: '+₹1,194.00', pct: '+11.69%', day: 0.62, up: true, logo: getCompany('HDFCBANK')?.logoUrl ?? '', brokers: ['Groww'] },
+  { key: 'x-tcs', name: 'TCS', qty: 2, current: '₹6,402.20', invested: '₹7,050.00', returns: '−₹647.80', pct: '−9.19%', day: -0.84, up: false, logo: getCompany('TCS')?.logoUrl ?? '', brokers: ['Zerodha', 'Groww', 'Upstox'] },
+]
+
+/** The IN card on the Overall tab: every imported holding. */
+export const importedSummary: HoldingsSummary = { pnl: '+₹1,003.80', pct: '4.82%', up: true, invested: '₹20,674.00', current: '₹21,677.80' }
 
 /** '+₹126.40' -> 126.4 ; '-0.37' -> -0.37 */
 const numberOf = (text: string) => Number(text.replace(/[^0-9.-]/g, '')) || 0
@@ -32082,8 +33153,8 @@ const sortValue: Record<SortValue['key'], (h: Holding) => number | string> = {
 }
 
 /** The holdings, sorted the way the sort sheet says. */
-export const sortedHoldings = (sort: SortValue): Holding[] =>
-  [...holdings].sort((a, b) => {
+export const sortedHoldings = (sort: SortValue, list: Holding[] = holdings): Holding[] =>
+  [...list].sort((a, b) => {
     const x = sortValue[sort.key](a)
     const y = sortValue[sort.key](b)
     const order = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number)
@@ -32096,10 +33167,11 @@ export const holdingsSummary: Record<HoldingsMarket, HoldingsSummary> = {
   us: { pnl: '$0.00', pct: '0.00%', up: true, invested: '$0.00', current: '$0.00' },
 }
 
-/** A user who bought on MTF (margin): the IN card's total split into delivery stocks and MTF, the two adding up to
- * holdingsSummary.in. API: GET /portfolio/holdings/summary?market=in → { total, stocks, mtf }. */
-export const inHoldingsSplit: { stocks: HoldingsSummary; mtf: HoldingsSummary } = {
-  stocks: { pnl: '+₹100.05', pct: '10.53%', up: true, invested: '₹950.20', current: '₹1,050.25' },
+/** A user who bought on MTF (margin): the IN card's total split into delivery stocks (IRFC + NHPC) and MTF (SUZLON).
+ * API: GET /portfolio/holdings/summary?market=in → { total, stocks, mtf }. */
+export const inHoldingsSplit: { all: HoldingsSummary; stocks: HoldingsSummary; mtf: HoldingsSummary } = {
+  all: { pnl: '+₹236.05', pct: '13.77%', up: true, invested: '₹1,714.20', current: '₹1,950.25' },
+  stocks: { pnl: '+₹168.05', pct: '12.61%', up: true, invested: '₹1,332.20', current: '₹1,500.25' },
   mtf: { pnl: '+₹68.00', pct: '17.80%', up: true, invested: '₹382.00', current: '₹450.00' },
 }
 
@@ -32148,6 +33220,190 @@ export function usHoldingNow(): { holding: Holding; summary: HoldingsSummary } {
     },
     summary: { pnl: formatUsd(returns, { sign: true }), pct: `${Math.abs(pct).toFixed(2)}%`, up, invested: formatUsd(invested), current: formatUsd(current) },
   }
+}
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MfOrderSheet.module.css`
+
+```css
+/* The fund name beside its logo: L3 Heading 16, content/primary, wraps (prod shows it over two lines). */
+.fund {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font: var(--l3-text-heading-16);
+  color: var(--l3-content-primary);
+}
+
+/* No header: 16 (the L3 content slot) + 8 = 24 from the sheet's top edge, as the 24 above the dock. */
+.body {
+  padding-top: var(--l3-spacing-08);
+}
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MfOrderSheet.tsx`
+
+```tsx
+// MF order details (18 Dec, the user: "we missed this case, if order is pending then we show a bottom sheet").
+// Prod: MfOrderDetailsBottomSheet (lib/features/mf/mf_orders/presentation/widgets/), opened from an MF order card. It
+// shows the fund (logo + name), the server's chips (status + order type), Amount, a failure reason when the order
+// failed, and the server's steps as a timeline. Here in L3 (an L3 BottomSheet): the fund name (Heading 16, wraps) beside its Avatar, the chips as
+// tertiary Tags (status in `processing`, as the Indian order cards' Open), Amount in a KeyValueList, and the steps as L3 Steps under "Order status". An OK dock closes it (18 Dec, the user;
+// prod has no button while an order is in progress, only Contact support once it failed).
+import { Avatar } from '@l3/components/Avatar'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { BottomSheet } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { SectionHeader } from '@l3/components/SectionHeader'
+import { Stack } from '@l3/components/Stack'
+import { Steps, type StepItem } from '@l3/components/Steps'
+import { Tag, type TagColor } from '@l3/components/Tag'
+import { Aerobar } from '@l3/components/Aerobar'
+import { getCompany } from '../../../../../shared/data/companies'
+import { formatInr } from '../../../../../shared/money'
+import { emailSupport } from '../../../../../shared/support'
+import { useSheetLayer } from '../../../components/Phone'
+import styles from './MfOrderSheet.module.css'
+import { t } from '../copy'
+
+/** The sheet's states (prototype setting "MF order state", on MF home). Prod branches on three things only:
+ * FAILED (a Reason row + Contact support), reversed (no Contact support) and a withdrawal (the AMC note). */
+export type MfOrderState = 'pending' | 'completed' | 'failed' | 'refunded' | 'withdrawal'
+
+export const MF_ORDER_STATES: { value: MfOrderState; label: string }[] = [
+  { value: 'pending', label: 'In progress' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'refunded', label: 'Failed · refunded' },
+  { value: 'withdrawal', label: 'Withdrawal' },
+]
+
+/** One MF order as the order-detail API returns it (cardTitle, chips, amount, failure_reason, steps, reversed,
+ * showBottomInfo). The chips and steps are the server's; the sheet draws what it gets. */
+export type MfOrder = {
+  fund: string
+  /** The AMC's logo (the API's logoURL). */
+  logo?: string
+  amount: number
+  /** The server's chips: status first, then the order type. */
+  tags: { label: string; color: TagColor }[]
+  /** failure_reason: a FAILED order only. */
+  reason?: string
+  /** FAILED and not reversed: Contact support. */
+  support?: boolean
+  /** showBottomInfo: a withdrawal, where the AMC pays the bank directly. */
+  withdrawalNote?: boolean
+  steps: StepItem[]
+}
+
+const FUND = { fund: 'HDFC Pharma and Healthcare Fund Direct Growth', logo: getCompany('HDFCBANK')?.logoUrl }
+const ONE_TIME = { label: 'One time', color: 'neutral' as const }
+
+/** Sample orders, one per state (sample dates and reasons; prod's come from the server). */
+export const MF_ORDERS: Record<MfOrderState, MfOrder> = {
+  // A one-time ₹100 buy, paid, waiting for the AMC to allot units.
+  pending: {
+    ...FUND,
+    amount: 100,
+    tags: [{ label: 'In progress', color: 'processing' }, ONE_TIME],
+    steps: [
+      { label: 'Order created', description: '16 Dec 2026', state: 'done' },
+      { label: 'Payment success', description: '16 Dec 2026, 5:41 PM', state: 'done' },
+      { label: 'Units allocation pending', description: 'Expected by 18 Dec 2026', state: 'current' },
+    ],
+  },
+  completed: {
+    ...FUND,
+    amount: 100,
+    tags: [{ label: 'Completed', color: 'discover' }, ONE_TIME],
+    steps: [
+      { label: 'Order created', description: '16 Dec 2026', state: 'done' },
+      { label: 'Payment success', description: '16 Dec 2026, 5:41 PM', state: 'done' },
+      { label: 'Units allocated', description: '18 Dec 2026 · 3.214 units at ₹31.11', state: 'done' },
+    ],
+  },
+  failed: {
+    ...FUND,
+    amount: 100,
+    tags: [{ label: 'Failed', color: 'error' }, ONE_TIME],
+    reason: 'Payment declined by bank',
+    support: true,
+    steps: [
+      { label: 'Order created', description: '16 Dec 2026', state: 'done' },
+      { label: 'Payment failed', description: '16 Dec 2026, 5:41 PM', state: 'failed' },
+    ],
+  },
+  refunded: {
+    ...FUND,
+    amount: 100,
+    tags: [{ label: 'Failed', color: 'error' }, ONE_TIME],
+    reason: 'Rejected by the AMC',
+    steps: [
+      { label: 'Order created', description: '16 Dec 2026', state: 'done' },
+      { label: 'Payment success', description: '16 Dec 2026, 5:41 PM', state: 'done' },
+      { label: 'Order failed', description: '17 Dec 2026', state: 'failed' },
+      { label: 'Amount refunded', description: '18 Dec 2026 · to HDFC Bank ••4521', state: 'done' },
+    ],
+  },
+  withdrawal: {
+    ...FUND,
+    amount: 2450,
+    tags: [{ label: 'In progress', color: 'processing' }, { label: 'Withdraw', color: 'neutral' }],
+    withdrawalNote: true,
+    steps: [
+      { label: 'Withdrawal requested', description: '16 Dec 2026, 11:20 AM', state: 'done' },
+      { label: 'Units redeemed', description: '17 Dec 2026', state: 'done' },
+      { label: 'Amount transfer pending', description: 'Expected by 19 Dec 2026', state: 'current' },
+    ],
+  },
+}
+
+/** Over MF home, in the phone's sheet layer (above the navbar); `open` false plays L3's exit. */
+export function MfOrderSheet({ order, open, onClose }: { order: MfOrder; open: boolean; onClose: () => void }) {
+  const layer = useSheetLayer()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-label={order.fund}
+      // OK closes it (18 Dec, the user); one button, so the L3 dock as prod's other info sheets end.
+      footer={
+        // Failed and not refunded: prod's Contact support (email here, as every Contact support) beside OK.
+        <ButtonGroup aria-label={order.fund} direction={order.support ? 'horizontal' : 'vertical'}>
+          {order.support && <Button size="lg" variant="secondary" onClick={() => emailSupport(`MF order failed: ${order.fund}`)}>{t('mf.order.support')}</Button>}
+          <Button size="lg" onClick={onClose}>{t('mf.order.ok')}</Button>
+        </ButtonGroup>
+      }
+    >
+      {/* The L3 content slot brings 16 at the sides, 16 on top and 24 above the dock; with no header, .body adds 8 on
+          top so the fund sits 24 under the sheet's rounded edge, matching the 24 above OK. */}
+      <Stack gap="24" className={styles.body}>
+        <Stack gap="16">
+          {/* Prod: the 48 logo, then the fund name over two lines (it wraps, never cut). */}
+          <Stack direction="horizontal" gap="12" align="center">
+            <Avatar src={order.logo} initials="HD" size={48} label="" />
+            <h2 className={styles.fund}>{order.fund}</h2>
+          </Stack>
+          <Stack direction="horizontal" gap="08">
+            {order.tags.map((tag) => <Tag key={tag.label} variant="tertiary" color={tag.color} size="sm">{tag.label}</Tag>)}
+          </Stack>
+          {/* In an L3 card (18 Dec, the user: the rows looked hanging). */}
+          <KeyValueList variant="card">
+            <KeyValueRow label={t('mf.order.amount')} value={formatInr(order.amount)} />
+            {order.reason && <KeyValueRow label={t('mf.order.reason')} value={order.reason} />}
+          </KeyValueList>
+        </Stack>
+        <Stack gap="16">
+          <SectionHeader title={t('mf.order.status')} />
+          <Steps label={t('mf.order.status')} steps={order.steps} />
+        </Stack>
+        {/* Prod's grey NOTE under the timeline (showBottomInfo), as an L3 inline note. */}
+        {order.withdrawalNote && <Aerobar floating placement="inline" type="discover" paragraph={t('mf.order.withdrawalNote')} />}
+      </Stack>
+    </BottomSheet>
+  )
 }
 ```
 
@@ -32205,6 +33461,68 @@ export function MtfBreakupSheet({ open, onClose }: { open: boolean; onClose: () 
         <KeyValueRow label={t('portfolio.mtf.breakup.pnl')} value={b.pnl} tone={b.pnlUp ? 'up' : 'down'} />
         <KeyValueRow label={t('portfolio.mtf.breakup.interest', { rate: b.interestRate })} value={b.interest} />
       </KeyValueList>
+    </BottomSheet>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MtfIntroSheet.module.css`
+
+```css
+/* "Your MTF view got smarter" (MtfIntroSheet). Layout is L3 Stack / Grid; this holds type and the two tiles. */
+.label { font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
+.tile { padding: var(--l3-spacing-12); border-radius: var(--l3-radius-12); background: var(--l3-surface-secondary); }
+/* The new value is the one that counts now: a hairline ring marks it. */
+.tile[data-new] { box-shadow: inset 0 0 0 1px var(--l3-border-dark); }
+.tileLabel, .tileDesc { font: var(--l3-text-label-12); color: var(--l3-content-secondary); }
+.oldValue { font: var(--l3-text-heading-16); color: var(--l3-content-secondary); text-decoration: line-through; }
+.newValue { font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
+.why { margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-primary); }
+```
+
+### `src/flows/us-stocks/screens/entry/sheets/MtfIntroSheet.tsx`
+
+```tsx
+// "Your MTF view got smarter" (prod NewMtfCalculationsBottomSheet, 28 Dec): shown once on opening Holdings for a user
+// with MTF holdings, after the MTF invested value changed from the whole position (your margin + Lemonn's share) to
+// your margin only. Old vs new as two tiles with the user's own SUZLON numbers (mtfBreakup), then why, then Got it.
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Grid } from '@l3/components/Grid'
+import { Stack } from '@l3/components/Stack'
+import { useSheetLayer } from '../../../components/Phone'
+import { t } from '../copy'
+import { mtfBreakup as b } from '../portfolioData'
+import styles from './MtfIntroSheet.module.css'
+
+export function MtfIntroSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const layer = useSheetLayer()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      container={layer}
+      aria-labelledby="mtf-intro-title"
+      header={<BottomSheetHeader heading={t('portfolio.mtfIntro.title')} headingId="mtf-intro-title" />}
+      footer={<ButtonGroup aria-label={t('portfolio.mtfIntro.title')}><Button fullWidth size="lg" onClick={onClose}>{t('portfolio.mtfIntro.button')}</Button></ButtonGroup>}
+    >
+      <Stack gap="12">
+        <span className={styles.label}>{t('portfolio.mtfIntro.changed')}</span>
+        <Grid columns={2} gap="08">
+          <Stack gap="04" className={styles.tile}>
+            <span className={styles.tileLabel}>{t('portfolio.mtfIntro.old')}</span>
+            <span className={styles.oldValue}>{b.totalInvested}</span>
+            <span className={styles.tileDesc}>{t('portfolio.mtfIntro.oldDesc')}</span>
+          </Stack>
+          <Stack gap="04" className={styles.tile} data-new="">
+            <span className={styles.tileLabel}>{t('portfolio.mtfIntro.new')}</span>
+            <span className={styles.newValue}>{b.invested}</span>
+            <span className={styles.tileDesc}>{t('portfolio.mtfIntro.newDesc')}</span>
+          </Stack>
+        </Grid>
+        <p className={styles.why}>{t('portfolio.mtfIntro.why')}</p>
+      </Stack>
     </BottomSheet>
   )
 }
@@ -37222,6 +38540,11 @@ export function ChargesBreakdownSheet({ open, onClose, amount, rate, charges }: 
 .unsupportedBank {
   opacity: var(--l3-opacity-60);
 }
+
+/* The wallet notice sits 16 below the top bar (16 Dec, the user, as Add money); L3 Section has no top-only padding. */
+.notice {
+  padding-top: var(--l3-spacing-16);
+}
 ```
 
 ### `src/flows/us-stocks/screens/money/WithdrawBreakdownSheet.tsx`
@@ -37281,6 +38604,9 @@ import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { Usd, formatInr, useUsd, useUsdInrRate } from '../../../../shared/money'
 import { withdrawRate } from './amounts'
+import { msErrorFill } from '@l3/icons/material'
+import { Spot } from '../../../../shared/ui/Spot'
+import { t } from './copy'
 import { MaskImage } from './components/MaskImage'
 import { takeHandoff } from './handoff'
 import { moneyIds } from './ids'
@@ -37317,7 +38643,36 @@ export function WithdrawPlacedScreen({ initial, wallet = 'usd' }: { initial: num
           <KeyValueRow label="To" value="HDFC Bank XX4321" />
           <KeyValueRow label="Credited" value={inr ? 'Today, by 6 PM' : 'Usually 1–2 working days'} />
         </KeyValueList>
-        <p className={styles.resultFoot}>{inr ? 'Requests before 1 PM IST are credited the same day.' : 'Requests before 1 PM IST are reviewed the same day. Your bank sets the final rupee amount.'}</p>
+        <p className={styles.resultFoot}>{inr ? 'Requests before 1 PM IST are credited the same day, others within the next working day.' : 'Requests before 1 PM IST are reviewed the same day. Your bank sets the final rupee amount.'}</p>
+      </div>
+    </Phone>
+  )
+}
+
+/**
+ * INR withdraw request failed (not in Figma, 30 Nov; production WithdrawFeedbackPage, success = false): the request
+ * didn't go through, nothing left the wallet. Try again (brand, → the INR Withdraw) or Continue (→ the wallet's INR tab).
+ * Production has Continue only, and its failed message is the success text by mistake; this one says what happened.
+ */
+export function WithdrawRequestFailedScreen() {
+  const { go } = useUsNav()
+  return (
+    <Phone
+      label="Withdraw request failed"
+      gesture="none"
+      footer={
+        <ButtonGroup aria-label="Withdraw request failed">
+          <Button variant="brand" size="lg" fullWidth onClick={() => go(moneyIds.inr)}>{t('withdrawFailedResult.retry')}</Button>
+          <Button variant="secondary" size="lg" fullWidth onClick={() => go(FIGMA.walletInr)}>{t('withdrawFailedResult.continue')}</Button>
+        </ButtonGroup>
+      }
+    >
+      <div className={styles.result}>
+        <Spot icon={msErrorFill} tone="error" />
+        <div className={styles.resultTitle}>
+          <h1 className={styles.resultHeading}>{t('withdrawFailedResult.title')}</h1>
+          <p className={styles.resultSub}>{t('withdrawFailedResult.message')}</p>
+        </div>
       </div>
     </Phone>
   )
@@ -37346,11 +38701,11 @@ import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { BankRow, bankLine, type BankPickerCopy } from '../../../../shared/ui/BankPicker'
 import { usePreview } from '../../../../shared/prototype'
-import { startAddBank, useLinkedBanks } from '../../../../shared/userStatus'
+import { startAddBank, useInrBalance, useInrWithdrawable, useLinkedBanks } from '../../../../shared/userStatus'
 import { isUsSupported } from '../../../../shared/data/usBanks'
 import { AmountDock, AmountEntry, amountValue, typeAmount } from '../../../../shared/ui/AmountEntry'
 import { formatInr, formatUsd, useUsdInrRate } from '../../../../shared/money'
-import { MIN_WITHDRAW_USD, WALLET_BALANCE_INR, WALLET_BALANCE_USD, WITHDRAWABLE_INR, WITHDRAWABLE_USD, WITHDRAW_QUICK_PERCENT, withdrawRate } from './amounts'
+import { MIN_WITHDRAW_USD, WALLET_BALANCE_USD, WITHDRAWABLE_USD, WITHDRAW_QUICK_PERCENT, withdrawRate } from './amounts'
 import { BankPickSheet } from './BankPickSheet'
 import { t } from './copy'
 import { setHandoff, takeHandoff } from './handoff'
@@ -37360,6 +38715,9 @@ import { moneyIds } from './ids'
 import { WithdrawBreakdownSheet } from './WithdrawBreakdownSheet'
 import { WithdrawableSheet } from './WithdrawableSheet'
 import styles from './Money.module.css'
+import { PageNoticeCard } from '../../../../shared/ui/AppMessages'
+import { useWalletNotice } from '../../../../shared/appMessages'
+import { Section } from '@l3/components/Section'
 
 /** Add bank account (the deposit flow's screen; it goes back here when done). */
 const ADD_BANK = 'deposit-12'
@@ -37374,12 +38732,15 @@ const inrText = (inr: number) => formatInr(inr, { decimals: inr % 1 ? 2 : 0 })
  * what is left after the trades.
  * `wallet="inr"`: the INR wallet's Withdraw (us-stocks-112; 26 Nov, user: the INR wallet's Withdraw went nowhere). The
  * same screen in ₹: ₹ amount and chips, no "You get ≈ ₹" (it is ₹ already) and no breakdown, any linked bank, the INR
- * wallet's numbers (₹1,100.00, ₹10.00 withdrawable), back to the INR tab, Withdraw → the INR request placed (us-stocks-113).
+ * wallet's numbers (useInrBalance / useInrWithdrawable: ₹52,040.00, ₹48,210.75 withdrawable with money), back to the INR tab, Withdraw → the INR request placed (us-stocks-113).
  */
 export function WithdrawScreen({ id, initial, backdrop, wallet = 'usd', withdrawable: withdrawableProp, balance: balanceProp }: { id: string; initial: number; backdrop?: boolean; wallet?: 'usd' | 'inr'; withdrawable?: number; balance?: number }) {
   const inr = wallet === 'inr'
-  const withdrawable = withdrawableProp ?? (inr ? WITHDRAWABLE_INR : WITHDRAWABLE_USD)
-  const balance = balanceProp ?? (inr ? WALLET_BALANCE_INR : WALLET_BALANCE_USD)
+  // INR: the user's step (9 Dec) — the sample balance with money, a fresh deposit all withdrawable, ₹0 before it.
+  const inrBalance = useInrBalance()
+  const inrWithdrawable = useInrWithdrawable()
+  const withdrawable = withdrawableProp ?? (inr ? inrWithdrawable : WITHDRAWABLE_USD)
+  const balance = balanceProp ?? (inr ? inrBalance : WALLET_BALANCE_USD)
   const money = inr ? formatInr : formatUsd
   const amountText = inr ? inrText : usdText
   const { go, back } = useUsNav()
@@ -37423,6 +38784,8 @@ export function WithdrawScreen({ id, initial, backdrop, wallet = 'usd', withdraw
     </Button>
   ) : undefined
 
+  const withdrawNotice = useWalletNotice('withdraw')
+  const notice = inr ? withdrawNotice : null
   return (
     <Phone
       label={t('withdraw.title')}
@@ -37453,6 +38816,9 @@ export function WithdrawScreen({ id, initial, backdrop, wallet = 'usd', withdraw
         />
       }
     >
+      {/* The server's notice ("Withdrawals delayed"), prod's WithdrawPageWidget warning: INR only, at the top, 16 below
+          the top bar (16 Dec, the user, as Add money). */}
+      {notice && <Section paddingBlock="00" paddingInline="16" className={styles.notice}><PageNoticeCard notice={notice} /></Section>}
       <AmountEntry
         amount={typed}
         currency={inr ? '₹' : '$'}
@@ -37528,6 +38894,7 @@ export function WithdrawableSheet({ open, onClose, balance = WALLET_BALANCE_USD,
 ### `src/flows/us-stocks/screens/money/amounts.ts`
 
 ```ts
+import { INR_BALANCE, INR_WITHDRAWABLE } from '../../../../shared/data/wallet'
 // Rates, limits and the charges maths of add money / withdraw. All indicative sample numbers.
 
 /** What the add-money rate adds to the live ₹ per $ rate (the partner's markup): 94.87 live → ₹96.30 (indicative). */
@@ -37616,9 +38983,11 @@ export const WITHDRAW_QUICK_PERCENT = [25, 50, 75, 100]
 export const FAILED_WITHDRAWAL_USD = 100
 export const AFTER_TRADES_USD = 40.4
 
-/** INR wallet (as its wallet page and Balance Details): ₹1,100.00, of which ₹10.00 withdrawable; the rest is settling. */
-export const WALLET_BALANCE_INR = 1100
-export const WITHDRAWABLE_INR = 10
+/** INR wallet (as its wallet page and Balance Details), with money: the app's one ₹ balance (shared/data/wallet, 9 Dec),
+ *  ₹52,040.00, of which ₹48,210.75 withdrawable; the rest (today's sells) is settling. Screens read useInrBalance() /
+ *  useInrWithdrawable() for the user's step; these are the funded numbers. */
+export const WALLET_BALANCE_INR = INR_BALANCE
+export const WITHDRAWABLE_INR = INR_WITHDRAWABLE
 ```
 
 ### `src/flows/us-stocks/screens/money/components/MaskImage.tsx`
@@ -37756,6 +39125,8 @@ export const moneyIds = {
   inr: '9001:76',
   /** INR withdraw request placed (not in Figma) */
   inrPlaced: '9001:77',
+  /** INR withdraw request failed (not in Figma) */
+  inrFailed: '9001:88',
   /** H10 · Withdraw request placed */
   h10: '5852:100472',
   /** Wallet · US tab · active (screen of the wallet part) */
@@ -37775,7 +39146,7 @@ import type { UsScreenMap } from '../types'
 import { AddMoneyScreen } from './AddMoneyScreen'
 import { BankAppScreen } from './BankAppScreen'
 import { moneyIds } from './ids'
-import { WithdrawPlacedScreen } from './WithdrawPlacedScreen'
+import { WithdrawPlacedScreen, WithdrawRequestFailedScreen } from './WithdrawPlacedScreen'
 import { WithdrawScreen } from './WithdrawScreen'
 import { AFTER_TRADES_USD } from './amounts'
 
@@ -37818,6 +39189,7 @@ export const screens: UsScreenMap = {
   [moneyIds.retry]: WithdrawRetry,
   [moneyIds.inr]: WithdrawInr,
   [moneyIds.inrPlaced]: WithdrawInrPlaced,
+  [moneyIds.inrFailed]: WithdrawRequestFailedScreen,
 }
 ```
 
@@ -37914,6 +39286,44 @@ export function CancelOrderSheet({ open, order, onKeep, onCancel }: { open: bool
   flex: 1;
   min-width: 0;
   font: var(--l3-text-description-12);
+  color: var(--l3-content-primary);
+}
+
+/* The DASH look (1 Dec, the user: "match prod's aesthetics, so it feels like a DASH thing"). The note box is a soft
+   lime-green tint fading to the card's grey, with a thin green edge fading out to the right; "Place at market" gets the
+   DASH green → yellow edge. Colours are the DASH palette (--app-dash-*), mixed with L3 surfaces so dark mode follows.
+   1 Dec (user): the tint fades into surface default (not the grey strip), so it blends with the card.
+   FLAG (L3 gap): no AI / DASH accent family, no gradient surface for Card's footer strip, no gradient-bordered button. */
+.dashCard[data-footer] > :last-child {
+  border: 1px solid transparent; /* 1px: the green edge */
+  background:
+    linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--app-dash-glow-1) 22%, var(--l3-surface-default)),
+        color-mix(in srgb, var(--app-dash-union-edge-3) 10%, var(--l3-surface-default)) 55%,
+        var(--l3-surface-default)
+      )
+      padding-box,
+    linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--app-dash-green) 55%, transparent),
+        color-mix(in srgb, var(--app-dash-union-edge-3) 35%, transparent) 60%,
+        transparent
+      )
+      border-box;
+}
+
+.dashButton.dashButton {
+  --btn-border: transparent;
+  border: 1px solid transparent; /* 1px: the DASH edge */
+  background:
+    linear-gradient(var(--l3-surface-default), var(--l3-surface-default)) padding-box,
+    linear-gradient(90deg, var(--app-dash-union-edge-1), var(--app-dash-union-edge-2), var(--app-dash-union-edge-3)) border-box;
+}
+
+/* Total SIP amount: the figure at Heading 20, as Portfolio's summary values. */
+.total {
+  font: var(--l3-text-heading-20);
   color: var(--l3-content-primary);
 }
 ```
@@ -38032,12 +39442,12 @@ export function InOrderCard({ order, onOpen }: { order: InOrder; onOpen: () => v
     <Stack direction="horizontal" align="center" gap="08">
       <span className={own.orb} aria-hidden="true"><DashOrb size="sm" halo={false} /></span>
       <span className={own.dashNote}>{order.dash.message}</span>
-      {order.dash.placeAtMarket && <Button variant="tertiary" size="sm" onClick={placeAtMarket}>Place at market</Button>}
+      {order.dash.placeAtMarket && <Button variant="tertiary" size="sm" className={own.dashButton} onClick={placeAtMarket}>Place at market</Button>}
     </Stack>
   ) : undefined
   return (
     <Card
-      className={styles.noShadow}
+      className={[styles.noShadow, dash ? own.dashCard : ''].filter(Boolean).join(' ')}
       onClick={onOpen}
       footer={dash}
       footerFilled={Boolean(dash)}
@@ -38076,26 +39486,49 @@ export function InOrderCard({ order, onOpen }: { order: InOrder; onOpen: () => v
 
 /** A stock SIP: "Regular SIP" / "Boosted SIP 4x" (prod's subtext) · frequency, status; symbol and amount; instalments
  *  done and the next date. */
+/** "5 Dec" → "5th of every month" (prod SipUtils.getInvestmentDateText; "N/A" without a next date). */
+function sipDayText(nextOn?: string) {
+  const day = Number(nextOn?.split(' ')[0])
+  if (!day) return 'N/A'
+  const suffix = day % 10 === 1 && day !== 11 ? 'st' : day % 10 === 2 && day !== 12 ? 'nd' : day % 10 === 3 && day !== 13 ? 'rd' : 'th'
+  return `${day}${suffix} of every month`
+}
+
+/** An Indian SIP as prod's SipInvestmentCardV2 (1 Dec, the user: "match the prod card"): the instalment day, a
+ *  "Boosted SIP • 4X" tag (boosted only) and the status tag; then the stock and the amount. Prod shows no instalment
+ *  count, next date or "Regular SIP" here (they belong to SIP details). Paused takes the neutral tag (prod: always green). */
 export function InSipCard({ sip }: { sip: InSip }) {
   const active = sip.status === 'active'
-  const kind = sip.boosted ? `Boosted SIP ${sip.boosted}x` : 'Regular SIP'
+  const amount = formatInr(sip.amount, { decimals: 0 })
   return (
-    <Card className={styles.noShadow} aria-label={`${sip.sym} ${kind}, ${formatInr(sip.amount, { decimals: 0 })} ${sip.frequency.toLowerCase()}, ${active ? 'active' : 'paused'}`}>
-      <Stack gap="08">
+    <Card className={styles.noShadow} aria-label={`${sip.sym} SIP, ${amount} on the ${sipDayText(sip.nextOn)}, ${active ? 'active' : 'paused'}`}>
+      <Stack gap="04">
         <Stack direction="horizontal" align="center" justify="between" gap="08">
-          <span className={styles.meta}>{kind} · {sip.frequency}</span>
-          <Tag variant="tertiary" size="sm" color={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Paused'}</Tag>
+          <span className={styles.meta}>{sipDayText(sip.nextOn)}</span>
+          <Stack direction="horizontal" align="center" gap="04">
+            {sip.boosted ? <Tag variant="tertiary" size="sm" color="discover">Boosted SIP • {sip.boosted}X</Tag> : null}
+            <Tag variant="tertiary" size="sm" color={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Paused'}</Tag>
+          </Stack>
         </Stack>
         <Stack direction="horizontal" align="center" justify="between" gap="08">
           <span className={[styles.name, styles.sym].join(' ')}>{sip.sym}</span>
-          <span className={styles.figure}><span className={styles.label}>Amount </span>{formatInr(sip.amount, { decimals: 0 })}</span>
+          <span className={styles.sym}>{amount}</span>
         </Stack>
-        <Stack direction="horizontal" align="center" justify="between" gap="08">
-          <span className={styles.figure}><span className={styles.label}>Instalments </span>{sip.done}</span>
-          <span className={styles.figure}>
-            {sip.nextOn ? <><span className={styles.label}>Next on </span>{sip.nextOn}</> : <span className={styles.label}>Paused by you</span>}
-          </span>
-        </Stack>
+      </Stack>
+    </Card>
+  )
+}
+
+/** Total SIP amount (1 Dec, the user; prod ActiveStockSipsList._buildHeader): "Total SIP Amount" over the amount, nothing
+ *  else. Prod's API sends it (UserSipData.totalSipAmount); here it is the active SIPs' monthly instalments added up
+ *  (prod SIPs are monthly only). A bordered card above the SIP list. */
+export function InSipTotal({ sips }: { sips: InSip[] }) {
+  const total = sips.filter((s) => s.status === 'active').reduce((sum, s) => sum + s.amount, 0)
+  return (
+    <Card className={styles.noShadow} aria-label={`Total SIP amount ${formatInr(total, { decimals: 0 })}`}>
+      <Stack gap="04">
+        <span className={styles.meta}>Total SIP amount</span>
+        <span className={own.total}>{formatInr(total, { decimals: 0 })}</span>
       </Stack>
     </Card>
   )
@@ -38152,8 +39585,9 @@ import { Skeleton, SkeletonListRow } from '@l3/components/Skeleton'
 import { Stack } from '@l3/components/Stack'
 import { Steps, type StepItem } from '@l3/components/Steps'
 import { Tag, type TagColor } from '@l3/components/Tag'
-import { msChevronRight } from '@l3/icons/material'
+import { msChevronRight, msEdit, msHistory } from '@l3/icons/material'
 import { getCompany } from '../../../../shared/data/companies'
+import { openStock as openInStock } from '../../../../shared/data/openStock'
 import { useLiveQuote } from '../../../../shared/data/live'
 import { formatInr } from '../../../../shared/money'
 import { setPadMarket } from '../../../../shared/padMarket'
@@ -38166,7 +39600,7 @@ import { PadCurrencyProvider } from '../trade/padMoney'
 import { TPSL_INDIA, type Tpsl, type TpslLeg } from '../trade/Tpsl'
 import { TpslSheetB } from '../trade/TpslSheetB'
 import {
-  IN_OPEN_STATUSES, IN_STATUS_TAG, IN_TYPE_LABEL, getCurrentInOrder, inOrderById, inOrderId, inStatusLabel, inTimeline,
+  IN_OPEN_STATUSES, IN_STATUS_TAG, IN_TYPE_LABEL, getCurrentInOrder, inOrderById, inOrdersReturn, inOrderId, inStatusLabel, inTimeline,
   inTpslLine, type InOrder, type InOrderStatus, type InTpsl, type InTpslLeg,
 } from './indianOrders'
 import { OrderCancelled } from './OrderCancelled'
@@ -38174,6 +39608,11 @@ import styles from './OrderDetails.module.css'
 
 /** Portfolio on its Orders tab — where back and a confirmed cancel land (it opens on the IND side, inOrdersReturn). */
 const PORTFOLIO_ORDERS = '9001:31'
+/** Back goes to the screen the page was opened from; opened straight, it lands on Orders, IND side, the order's list. */
+function returnToInOrders(order: InOrder) {
+  inOrdersReturn.pending = true
+  inOrdersReturn.list = IN_OPEN_STATUSES.includes(order.status) ? 'open' : 'history'
+}
 /** Buy pads by order type (T01 Buy · Amount, T07 Buy · Limit, T08 Buy · SL); SL-M opens the SL pad. */
 const BUY_PAD_FOR = { market: BUY_PAD, limit: '5837:95972', sl: '5837:95888', 'sl-m': '5837:95888' } as const
 
@@ -38248,6 +39687,13 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
   const statusTone = IN_STATUS_TAG[order.status].tone
   const statusLabel = inStatusLabel(order)
   const sideLabel = order.side === 'buy' ? 'Buy' : 'Sell'
+  const name = order.contract ? contractName(order) : company?.name ?? order.sym
+  const exchange = order.exchange ?? 'NSE'
+  // The chevron stays with the name's last word, so a long name never leaves it alone on a line.
+  const cut = name.lastIndexOf(' ') + 1
+  const nameHead = name.slice(0, cut)
+  const nameTail = name.slice(cut)
+  const unitWord = order.unit ?? 'shares'
   const open = IN_OPEN_STATUSES.includes(order.status)
   const filledAny = order.filled > 0 && order.avgPrice !== undefined
   const leg = order.leg?.of
@@ -38257,6 +39703,8 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
   }))
 
   const act = (fn: () => void) => () => { if (!backdrop) fn() }
+  // The stock row opens the stock's page (1 Dec, user), as the US order details' row does.
+  const openAsset = act(() => { openInStock(order.sym); go('stocks-32') })
   const openPad = act(() => {
     setPadMarket('india')
     go(order.side === 'buy' ? BUY_PAD_FOR[order.type] : SELL_PAD_HOLDING)
@@ -38323,24 +39771,21 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
   }
 
   const doneLabel = order.status === 'executed' || order.status === 'partial-executed' ? 'Executed at'
-    : order.status === 'cancelled' ? 'Cancelled at' : order.status === 'rejected' ? (leg ? 'Failed at' : 'Rejected at') : 'Expired on'
+    : order.status === 'cancelled' ? 'Cancelled at' : order.status === 'rejected' ? 'Failed at' : 'Expired on'
   const product = order.mtf ? `${order.mtf.boosted ? 'Boosted MTF' : 'MTF'} · ${order.mtf.x}x` : order.product
-  const via = order.sip === 'boosted' ? `Boosted SIP${order.mtf ? ` · ${order.mtf.x}x` : ''}` : order.sip === 'regular' ? 'Regular SIP'
-    : order.source === 'strategy' ? 'Strategy' : order.source === 'chart' ? 'Chart' : undefined
   const validity = order.validity === 'GTT' ? (order.product === 'Intraday' ? 'GTT · till 3:20 PM today' : 'GTT · 1 year') : order.validity
   const typeLabel = leg ? `${leg.toUpperCase()} order type` : 'Order type'
   const tpslEditable = !!tpsl && [tpsl.tp, tpsl.sl].some((l) => l?.status === 'pending')
-  // The banner: why it ended (a failed TP/SL leg's too, 30 Nov, the user), or why Cancel / Modify can't be used.
-  const banner = order.reason
-    ? <Aerobar type={REASON_BAR[order.status] ?? 'primary'} floating placement="inline" heading={order.reason} />
-    : order.locked && <Aerobar type="primary" floating placement="inline" heading={order.locked.why} />
+  // 11 Dec (the user: "match prod, don't add things"): no reason banner. Prod shows only a failed order's reason, as
+  // the table's last row ("Failure reason"). The banner stays only for why Cancel / Modify can't be used.
+  const banner = order.locked && <Aerobar type="primary" floating placement="inline" heading={order.locked.why} />
 
   return (
     <Phone
       label={`Order details: ${sideLabel} ${order.sym}, ${statusLabel}`}
       header={
         <Actionbar
-          onBack={act(() => back(PORTFOLIO_ORDERS))}
+          onBack={act(() => { returnToInOrders(order); back(PORTFOLIO_ORDERS) })}
           title="Order details"
           actions={<Button variant="tertiary" size="sm" onClick={act(() => setHelpOpen(true))}>Help</Button>}
         />
@@ -38354,9 +39799,10 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
           <ListCell
             density="breathable"
             iconLeft={<Avatar src={company?.logoUrl} initials={company?.initials ?? order.sym.slice(0, 2)} size={40} />}
-            label={company?.name ?? order.sym}
-            description={`${order.sym} · NSE`}
+            label={<span className={styles.nameLink}>{nameHead}<span className={styles.nameTail}>{nameTail}<span className={styles.nameChevron}><Icon icon={msChevronRight} size={20} /></span></span></span>}
+            description={`${order.contract ? exchange : `${order.sym} · ${exchange}`} · ${product}`}
             trailing={<Tag variant="tertiary" color={order.side === 'buy' ? 'profit' : 'loss'} size="sm">{sideLabel}</Tag>}
+            onClick={openAsset}
           />
           <Section paddingInline="16" paddingBlock="08" gap="12">
             <Stack direction="horizontal" justify="between" align="center" gap="12">
@@ -38364,7 +39810,7 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
                 <span className={styles.statusDot} aria-hidden="true" />
                 {statusLabel}
               </span>
-              <span className={styles.filled}>{order.filled}/{order.qty} shares</span>
+              <span className={styles.filled}>{order.filled}/{order.qty} {unitWord}</span>
             </Stack>
             {banner}
           </Section>
@@ -38374,29 +39820,29 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
 
         <Section paddingInline="16" paddingBlock="24" gap="16">
           <KeyValueList aria-label="Order details">
-            {open && market && <LastPrice sym={order.sym} price={market.price} changePct={market.changePct} />}
+            {/* Rows, labels and order as prod's order details table (nats_order_enrichment.dart, 11 Dec, the user: "match
+                prod"): type, price, avg. executed price, last price (open orders), trigger, disclosed qty, validity,
+                exchange, timings, order ID, parent order ID (a TP / SL leg), exchange ID, created at, then when it ended. A
+                failed order's reason is the last row (Failure reason). The product is in the header line, as prod; no Placed via row. */}
             <KeyValueRow label={typeLabel} value={IN_TYPE_LABEL[order.type]} />
-            <KeyValueRow label="Product" value={product} />
-            {via && <KeyValueRow label="Placed via" value={via} />}
-            {order.triggerPrice !== undefined && <KeyValueRow label="Trigger price" value={inr(order.triggerPrice)} />}
             {order.limitPrice !== undefined && <KeyValueRow label="Limit price" value={inr(order.limitPrice)} />}
-            <KeyValueRow label="Avg. price" value={filledAny ? inr(order.avgPrice!) : '–'} />
+            {order.limitPrice === undefined && <KeyValueRow label="Price" value="Market" />}
+            <KeyValueRow label="Avg. executed price" value={filledAny ? inr(order.avgPrice!) : '–'} />
+            {open && market && <LastPrice sym={order.sym} price={market.price} changePct={market.changePct} />}
+            {order.triggerPrice !== undefined && <KeyValueRow label="Trigger price" value={inr(order.triggerPrice)} />}
+            {order.disclosedQty !== undefined && <KeyValueRow label="Disclosed qty" value={`${order.disclosedQty} of ${order.qty}`} />}
             <KeyValueRow label="Validity" value={validity} />
-            <KeyValueRow label="Placed on" value={order.placedAt} />
-            {order.doneAt && !open && <KeyValueRow label={doneLabel} value={order.doneAt} />}
-            <KeyValueRow label="Exchange" value="NSE" />
+            <KeyValueRow label="Exchange" value={exchange} />
+            <KeyValueRow label="Timings" value={order.status === 'amo' ? 'After market order' : 'In market order'} />
             <KeyValueRow label="Order ID" value={inOrderId(order)} copy />
-            {AT_EXCHANGE.includes(order.status) && <KeyValueRow label="Exchange order ID" value={exchOrderId(order)} copy />}
+            {order.leg && <KeyValueRow label="Parent order ID" value={inOrderId({ ...order, id: order.leg.parent })} copy />}
+            {AT_EXCHANGE.includes(order.status)
+              ? <KeyValueRow label="Exchange ID" value={exchOrderId(order)} copy />
+              : <KeyValueRow label="Exchange ID" value="–" />}
+            <KeyValueRow label="Created at" value={order.placedAt} />
+            {order.doneAt && !open && <KeyValueRow label={doneLabel} value={order.doneAt} />}
+            {order.status === 'rejected' && order.reason && <KeyValueRow label="Failure reason" value={order.reason} layout="stacked" />}
           </KeyValueList>
-          {order.fills && order.fills.length > 0 && (
-            <ListCell
-              variant="card"
-              label="Trade history"
-              description={`${order.fills.length} ${order.fills.length === 1 ? 'trade' : 'trades'} on NSE`}
-              iconRight={<Icon icon={msChevronRight} size={20} />}
-              onClick={act(() => setTradesOpen(true))}
-            />
-          )}
         </Section>
 
         {tpsl && (
@@ -38406,9 +39852,10 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
               <Card>
               <Stack gap="12">
               {/* Edit as Tertiary Small (30 Nov, the user). FLAG (L3 gap): SectionHeader's action is only Ghost "view all". */}
-              <Stack direction="horizontal" align="center" gap="12">
+              {/* 1 Dec (user): Edit sits in the card's top-right corner, as far from the top as from the right, with the edit icon. */}
+              <Stack direction="horizontal" align="start" gap="12">
                 <SectionHeader className={styles.grow} title="TP/SL" description={inTpslLine(tpsl)} />
-                {tpslEditable && !backdrop && <Button variant="tertiary" size="sm" onClick={openTpsl}>Edit</Button>}
+                {tpslEditable && !backdrop && <Button variant="tertiary" size="sm" iconLeft={<Icon icon={msEdit} />} onClick={openTpsl}>Edit</Button>}
               </Stack>
               <KeyValueList aria-label="Target and stop loss">
                 {tpsl.tp && <TpslRows leg={tpsl.tp} name="Target" short="TP" sign="+" />}
@@ -38427,6 +39874,18 @@ function InOrderPage({ backdrop, order, tpslFails }: { backdrop?: boolean; order
           <div className={styles.timeline} data-tone={tone(order)}>
             <Steps label="Order status" steps={steps} />
           </div>
+          {/* 1 Dec (user): at the bottom of the page, "View trade history" with the history icon, no description, no shadow, 24 below the timeline. */}
+          {order.fills && order.fills.length > 0 && (
+            <ListCell
+              variant="card"
+              raised={false}
+              className={styles.tradesRow}
+              iconLeft={<Icon icon={msHistory} />}
+              label="View trade history"
+              iconRight={<Icon icon={msChevronRight} size={20} />}
+              onClick={act(() => setTradesOpen(true))}
+            />
+          )}
         </Section>
       </div>
 
@@ -38553,28 +40012,47 @@ function InCancelSheet({ open, order, onKeep, onCancel }: { open: boolean; order
   )
 }
 
-/** Trade history: each trade NSE filled the order in, and the total. */
+/** Trade history: each trade NSE filled the order in, and the total. The line under the heading always names the count
+ * with its unit — "Bought 42 shares in 2 trades" (1 Dec, QA on the dev build: "Bought 42  in 2 trades" left the unit
+ * out). Shares = the sum of the trades' qty (F&O: qty × lot size, as prod's fnoShares). */
+/** The contract in full on the details page (1 Dec, user): "CRUDEOILM 16 Dec 26 - 7800 Call", "NIFTY 30 Dec - FUT". */
+function contractName(o: InOrder): string {
+  const { expiry, strike, kind } = o.contract!
+  const kindWord = kind === 'CE' ? 'Call' : kind === 'PE' ? 'Put' : 'FUT'
+  return `${o.sym} ${expiry} -${strike === undefined ? '' : ` ${strike}`} ${kindWord}`
+}
+
 function TradesSheet({ open, order, onClose }: { open: boolean; order: InOrder; onClose: () => void }) {
   const layer = useSheetLayer()
   const fills = order.fills ?? []
   const shares = fills.reduce((n, f) => n + f.qty, 0)
   const total = fills.reduce((n, f) => n + f.qty * f.price, 0)
+  // Prod: F&O counts shares (qty × lot); MCX names the contract's unit (barrels for crude oil).
+  const unit = order.unit ? order.unit[0].toUpperCase() + order.unit.slice(1) : 'Shares'
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       container={layer}
       aria-labelledby="in-trades-title"
-      header={<BottomSheetHeader size="sm" heading="Trade history" headingId="in-trades-title" description={`${order.side === 'buy' ? 'Bought' : 'Sold'} ${shares} ${order.sym} in ${fills.length} ${fills.length === 1 ? 'trade' : 'trades'}`} />}
+      header={<BottomSheetHeader heading="Trade history" headingId="in-trades-title" />}
     >
-      <KeyValueList
-        aria-label="Trades"
-        total={{ label: 'Total', value: inr(total), caption: `${shares} shares` }}
-      >
-        {fills.map((f, i) => (
-          <KeyValueRow key={i} label={`${f.qty} × ${inr(f.price)}`} value={inr(f.qty * f.price)} />
-        ))}
-      </KeyValueList>
+      {/* Prod's table (1 Dec, user: "match the design exactly"): Price per share | Shares | Total price, one row per
+          trade, a line, then Total with the shares and the amount. FLAG (L3 gap): L3 has no table, so a plain
+          <table> laid out with L3 type and colour tokens. */}
+      <table className={styles.trades} aria-label="Trades">
+        <thead>
+          <tr><th scope="col">Price per share</th><th scope="col">{unit}</th><th scope="col">Total price</th></tr>
+        </thead>
+        <tbody>
+          {fills.map((f, i) => (
+            <tr key={i}><td>{inr(f.price)}</td><td>{f.qty}</td><td>{inr(f.qty * f.price)}</td></tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr><th scope="row">Total</th><td>{shares}</td><td>{inr(total)}</td></tr>
+        </tfoot>
+      </table>
     </BottomSheet>
   )
 }
@@ -38872,125 +40350,6 @@ function Cancelled({ order, fromLoader, onDone }: { order: CancelledOrder; fromL
 .noShadow[data-interactive][data-variant] {
   box-shadow: inset 0 0 0 1px var(--l3-border-light);
 }
-
-/* Orders grouped by day (OrderDateGroups): the groups end 16 above what's below, as the flat list did; a day's cards
-   sit 8 under its row. */
-.dayGroups {
-  padding-bottom: var(--l3-spacing-16);
-}
-
-.dayList {
-  list-style: none;
-  margin: 0;
-  padding: var(--l3-spacing-08) 0 var(--l3-spacing-16);
-}
-
-/* Each day is a plain row in the page margin, so it drops the plain row's own 16 inset (L3 rule for plain rows inside a
-   margin): the date lines up with the cards' edge. A hairline above and below it (30 Nov, the user: separators, not a
-   card per day); two closed days share one line (the next group tucks 1 under). */
-.dayRow.dayRow[data-variant='plain'][data-size] {
-  padding-inline: 0;
-  padding-block: var(--l3-spacing-12);
-  border-radius: 0;
-  box-shadow:
-    inset 0 1px 0 var(--l3-border-light),
-    inset 0 -1px 0 var(--l3-border-light); /* 1px hairlines */
-}
-/* Open, only the line above: its cards follow straight under it (30 Nov, the user). */
-.dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
-  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
-}
-.dayGroup + .dayGroup {
-  margin-top: -1px; /* 1px: the shared hairline */
-}
-
-/* Opening and closing a day (26 Nov, user): the row's border fades and its padding eases to the plain row's, the
-   chevron turns, and the cards' block grows from 0 to its height (grid row 0fr → 1fr) as they fade in. */
-.dayRow.dayRow {
-  transition:
-    padding var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
-    box-shadow var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
-    border-radius var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
-}
-
-.dayChevron {
-  transition: rotate var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
-}
-
-.dayGroup[data-open] .dayChevron {
-  rotate: 180deg;
-}
-
-.dayBody {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows var(--l3-motion-duration-long) var(--l3-motion-easing-standard),
-    opacity var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
-}
-
-.dayBody[data-open] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.dayBodyInner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* B · one card per day (30 Nov, the user): the day is a bordered card (1px border/light, radius 12, as the closed card
-   cell was) that grows open with its orders inside it — edge to edge, no corners or edge of their own, a hairline
-   above each. */
-.dayGroups[data-look='card'] .dayGroup {
-  overflow: hidden;
-  border-radius: var(--l3-radius-12);
-  box-shadow: inset 0 0 0 1px var(--l3-border-light); /* 1px edge */
-}
-.dayGroups[data-look='card'] .dayGroup + .dayGroup {
-  margin-top: 0;
-}
-.dayGroups[data-look='card'] .dayRow.dayRow[data-variant='plain'][data-size],
-.dayGroups[data-look='card'] .dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
-  padding-inline: var(--l3-spacing-16);
-  box-shadow: none;
-}
-.dayGroups[data-look='card'] .dayList {
-  gap: 0;
-  padding: 0;
-}
-.dayGroups[data-look='card'] .dayList > li {
-  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
-}
-.dayGroups[data-look='card'] .dayList > li > [data-interactive][data-variant] {
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  padding: var(--l3-spacing-16); /* 30 Nov, the user: 16 inside, the date row lines up */
-}
-/* A card with a footer strip (the Indian card's DASH note, 30 Nov, the user): the body keeps its 16; the grey strip is a
-   rounded box (radius 12) inset 16 from the left, right and bottom, like the rest of the card's content — not edge to
-   edge. FLAG (L3 gap): L3's Card footer strip is full-bleed only; no inset / rounded option. */
-.dayGroups[data-look='card'] .dayList > li > [data-interactive][data-variant][data-footer] {
-  padding: 0;
-}
-.dayGroups[data-look='card'] .dayList > li > [data-footer] > :first-child {
-  padding: var(--l3-spacing-16);
-}
-.dayGroups[data-look='card'] .dayList > li > [data-footer] > :last-child {
-  margin: 0 var(--l3-spacing-16) var(--l3-spacing-16);
-  padding: var(--l3-spacing-12);
-  border-radius: var(--l3-radius-12);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dayRow.dayRow,
-  .dayChevron,
-  .dayBody {
-    transition: none;
-  }
-}
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderCard.tsx`
@@ -39077,91 +40436,6 @@ export function OrderCard({ order, onOpen }: { order: UsOrder; onOpen: () => voi
         </Stack>
       </Stack>
     </Card>
-  )
-}
-```
-
-### `src/flows/us-stocks/screens/orders/OrderDateGroups.tsx`
-
-```tsx
-// Portfolio → Orders: the cards grouped by the day they were placed (26 Nov, the user: "segregation of all the orders by
-// date", as the current app's Orders page). Each day is an L3 List cell ("24 Nov 2026" + a chevron) that opens or closes
-// its cards; the newest day starts open, the rest closed. A calendar icon leads the date (30 Nov, the user). Every day is a plain row between hairlines (30 Nov, the user: a separator above and below each date, not a card). Used by both the Indian and the US lists (Open and History).
-// FLAG (L3 gap): L3 has no accordion / disclosure row — a tappable ListCell renders a button with aria-pressed and takes
-// no aria-label / aria-expanded, so a screen reader hears the date but not whether it's open.
-import { useState, type ReactNode } from 'react'
-import { Icon } from '@l3/components/Icon'
-import { ListCell } from '@l3/components/ListCell'
-import { Stack } from '@l3/components/Stack'
-import { msCalendarToday, msKeyboardArrowDown } from '@l3/icons/material'
-import styles from './OrderCard.module.css'
-
-/** The sample orders carry no year unless it isn't this one ("24 Nov, 10:42 AM" / "24 Nov 2025, 10:10 AM"). */
-const SAMPLE_YEAR = 2026
-
-/** "24 Nov, 10:42 AM" → "24 Nov 2026"; "24 Nov 2025, 10:10 AM" → "24 Nov 2025". */
-export function orderDay(placedAt: string): string {
-  const day = placedAt.split(',')[0].trim()
-  return /\d{4}$/.test(day) ? day : `${day} ${SAMPLE_YEAR}`
-}
-
-export function OrderDateGroups<T extends { id: string; placedAt: string }>({
-  orders,
-  label,
-  renderCard,
-}: {
-  /** Newest first (the lists already are); groups keep that order. */
-  orders: T[]
-  /** The list's accessible name ("Indian order history"). */
-  label: string
-  renderCard: (order: T) => ReactNode
-}) {
-  const groups: { day: string; orders: T[] }[] = []
-  for (const order of orders) {
-    const day = orderDay(order.placedAt)
-    const group = groups.find((g) => g.day === day)
-    if (group) group.orders.push(order)
-    else groups.push({ day, orders: [order] })
-  }
-  // "Orders by day" archived 30 Nov (the user's call): B · one card per day, its orders inside it. A · rows between
-  // hairlines ('rows') is archived; its styles stay in OrderCard.module.css.
-  const look: 'card' | 'rows' = 'card'
-  const [open, setOpen] = useState<Set<string>>(() => new Set(groups.slice(0, 1).map((g) => g.day)))
-  const toggle = (day: string) => {
-    const next = new Set(open)
-    if (next.has(day)) next.delete(day)
-    else next.add(day)
-    setOpen(next)
-  }
-
-  return (
-    <Stack gap={look === 'card' ? '12' : '00'} className={styles.dayGroups} data-look={look} aria-label={label}>
-      {groups.map((group) => {
-        const isOpen = open.has(group.day)
-        return (
-          <section key={group.day} aria-label={group.day} className={styles.dayGroup} data-open={isOpen || undefined}>
-            {/* A plain row with a hairline above and below, open or closed (30 Nov, the user: was a card when closed). */}
-            <ListCell
-              size="sm"
-              className={styles.dayRow}
-              label={group.day}
-              iconLeft={<Icon icon={msCalendarToday} />}
-              iconRight={<Icon icon={msKeyboardArrowDown} className={styles.dayChevron} />}
-              onClick={() => toggle(group.day)}
-            />
-            {/* Always there, so it can open and close: its height eases between 0 and its cards' (a 0fr → 1fr grid
-                row), the cards fade in; closed, it's inert (26 Nov, user: "should feel like expanding"). */}
-            <div className={styles.dayBody} data-open={isOpen || undefined} inert={!isOpen}>
-              <div className={styles.dayBodyInner}>
-                <Stack as="ul" gap="16" className={styles.dayList}>
-                  {group.orders.map((order) => <li key={order.id}>{renderCard(order)}</li>)}
-                </Stack>
-              </div>
-            </div>
-          </section>
-        )
-      })}
-    </Stack>
   )
 }
 ```
@@ -39267,6 +40541,49 @@ export function OrderDateGroups<T extends { id: string; placedAt: string }>({
 
 /* TP/SL header: the title takes the row, Edit hugs the end. */
 .grow{flex:1;min-width:0}
+
+/* Trade history (Indian, 1 Dec): prod's three-column table in L3's key-value type (KeyValueList): column titles
+   Description/14 secondary, trades Label/14 primary, Total Label/14 + amounts Label/16 under a border/light line.
+   Price left, shares centred, total right. L3 gap: no table component. */
+.trades {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.trades th,
+.trades td {
+  padding: var(--l3-spacing-06) 0;
+  text-align: center;
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-primary);
+}
+.trades :is(th, td):first-child { text-align: left; }
+.trades :is(th, td):last-child { text-align: right; }
+.trades thead th {
+  padding-top: 0;
+  font: var(--l3-text-description-14);
+  color: var(--l3-content-secondary);
+}
+.trades tfoot :is(th, td) {
+  padding-top: var(--l3-spacing-12);
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px divider, as KeyValueList's total */
+}
+.trades tfoot td { font: var(--l3-text-label-16); }
+
+/* The name with a chevron right after its last word (1 Dec, user): the row opens the stock page. A long contract name
+   ("CRUDEOILM 16 Dec 26 - 7800 Call") wraps to a second line rather than cutting the strike and Call / Put, then ends
+   in … past two lines. */
+.nameLink {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal; /* ListCell keeps its label to one line */
+  overflow: hidden;
+}
+.nameChevron { display: inline-flex; vertical-align: middle; margin-left: var(--l3-spacing-02); }
+.nameTail { white-space: nowrap; }
+/* View trade history: 24 below the Order status timeline (the section's 16 + 8; 1 Dec, user). */
+.tradesRow { margin-top: var(--l3-spacing-08); }
 ```
 
 ### `src/flows/us-stocks/screens/orders/OrderDetailsScreen.tsx`
@@ -39680,7 +40997,7 @@ import { msCalendarMonth, msCategory, msClose, msDomain, msSearch, msSwapVert, m
 import { useSheetLayer } from '../../components/Phone'
 import { catalogue } from '../../data'
 import { t } from '../entry/copy'
-import { orderDay } from './OrderDateGroups'
+import { orderDay } from '../../../../shared/ui/OrderDateGroups'
 import styles from './OrderFilterSheet.module.css'
 import { STATUS_TAG, TYPE_LABEL, type OrderStatus, type OrderType } from './data'
 import { IN_STATUS_TAG, IN_TYPE_LABEL, type InOrderStatus, type InOrderType } from './indianOrders'
@@ -40961,6 +42278,8 @@ export type InOrder = {
   tpsl?: InTpsl
   /** This order is the TP or SL leg of another order (placed when that one executed). */
   leg?: { of: 'tp' | 'sl'; parent: string }
+  /** Disclosed quantity: shares shown to the market at a time (prod's "Disclosed Qty." row). */
+  disclosedQty?: number
   /** Prototype: the exchange refuses the cancel (the "cancellation failed" toast). */
   cancelFails?: boolean
   // ── For the orders list card (30 Nov, the user's call: every case of the developer's prod card) ──
@@ -40974,6 +42293,10 @@ export type InOrder = {
   contract?: { expiry: string; strike?: number; kind: 'CE' | 'PE' | 'FUT' }
   /** The last price when `sym` isn't a listed company (an F&O contract). */
   ltp?: number
+  /** Where it trades, when not NSE (a commodity contract on MCX). */
+  exchange?: 'MCX'
+  /** What the quantity counts, when not shares (MCX: the contract's unit, prod's quantityUnitLabel). */
+  unit?: string
 }
 
 /** One trade: shares filled at a price, at a time. */
@@ -40986,7 +42309,7 @@ export type InTpsl = { tp?: InTpslLeg; sl?: InTpslLeg & { trailing?: boolean } }
 /** Orders still working — the Open list (today is Mon 24 Nov). */
 export const inOpenOrders: InOrder[] = [
   // A busy day (30 Nov, the user: "20–30 orders in one day, to test an open day with many"): 22 more on 24 Nov.
-  { id: 'in-o6', sym: 'ITC', side: 'sell', type: 'limit', product: 'Delivery', qty: 40, filled: 0, limitPrice: 262.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 3:12 PM', violations: 2 },
+  { id: 'in-o6', sym: 'ITC', side: 'sell', type: 'limit', product: 'Delivery', qty: 40, filled: 0, limitPrice: 262.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 3:12 PM', violations: 2, disclosedQty: 10 },
   { id: 'in-o7', sym: 'SBIN', side: 'buy', type: 'limit', product: 'Intraday', qty: 15, filled: 0, limitPrice: 960.5, status: 'open', validity: 'Day', placedAt: '24 Nov, 2:58 PM', source: 'strategy', strategyName: 'Momentum breakout' },
   { id: 'in-o8', sym: 'ICICIBANK', side: 'buy', type: 'sl', product: 'Delivery', qty: 50, filled: 0, triggerPrice: 1427, limitPrice: 1431, status: 'trigger-pending', validity: 'Day', placedAt: '24 Nov, 2:41 PM' },
   { id: 'in-o9', sym: 'AXISBANK', side: 'sell', type: 'limit', product: 'Delivery', qty: 5, filled: 0, limitPrice: 1243, status: 'open', validity: 'Day', placedAt: '24 Nov, 2:27 PM' },
@@ -41033,6 +42356,8 @@ export const inHistoryOrders: InOrder[] = [
   { id: 'in-h9', sym: 'ADANIENT', side: 'buy', type: 'limit', product: 'Intraday', qty: 20, filled: 0, limitPrice: 2540, status: 'rejected', validity: 'Day', placedAt: '24 Nov, 12:10 PM', doneAt: '24 Nov, 12:10 PM', violations: 1, reason: 'Not enough margin: ₹50,800.00 needed, ₹32,410.55 available.' },
   { id: 'in-h10', sym: 'GRASIM', side: 'sell', type: 'limit', product: 'Delivery', qty: 4, filled: 0, limitPrice: 2930, status: 'cancelled', validity: 'Day', placedAt: '24 Nov, 11:48 AM', doneAt: '24 Nov, 12:02 PM', source: 'strategy', strategyName: 'Momentum breakout' },
   { id: 'in-h11', sym: 'NESTLEIND', side: 'buy', type: 'limit', product: 'Delivery', qty: 15, filled: 9, limitPrice: 1188, avgPrice: 1187.6, status: 'partial-executed', validity: 'IOC', placedAt: '24 Nov, 11:20 AM', doneAt: '24 Nov, 11:20 AM', reason: 'An IOC order: 9 of 15 shares filled at once, the rest was cancelled.', fills: [{ qty: 9, price: 1187.6 }] },
+  // MCX (1 Dec, user): a crude oil option with a long name, "CRUDEOILM 16 Dec 26 - 7800 Call".
+  { id: 'in-h17', sym: 'CRUDEOILM', side: 'buy', type: 'market', product: 'Intraday', qty: 10, filled: 10, avgPrice: 214.6, ltp: 221.3, status: 'executed', validity: 'Day', placedAt: '24 Nov, 7:42 PM', doneAt: '24 Nov, 7:42 PM', contract: { expiry: '16 Dec 26', strike: 7800, kind: 'CE' }, exchange: 'MCX', unit: 'barrels', fills: [{ qty: 10, price: 214.6 }] },
   { id: 'in-h12', sym: 'NIFTY', side: 'buy', type: 'market', product: 'Intraday', qty: 75, filled: 75, avgPrice: 96.4, ltp: 101.2, status: 'executed', validity: 'Day', placedAt: '24 Nov, 10:55 AM', doneAt: '24 Nov, 10:55 AM', contract: { expiry: '2 Dec', strike: 25900, kind: 'PE' }, fills: [{ qty: 75, price: 96.4 }] },
   { id: 'in-h14', sym: 'ULTRACEMCO', side: 'buy', type: 'market', product: 'Delivery', qty: 2, filled: 2, avgPrice: 10962.5, status: 'executed', validity: 'Day', placedAt: '24 Nov, 10:20 AM', doneAt: '24 Nov, 10:20 AM', mtf: { x: 4 }, fills: [{ qty: 2, price: 10962.5 }] },
   { id: 'in-h15', sym: 'BAJAJ-AUTO', side: 'buy', type: 'market', product: 'Delivery', qty: 2, filled: 2, avgPrice: 10148, status: 'executed', validity: 'Day', placedAt: '24 Nov, 10:02 AM', doneAt: '24 Nov, 10:02 AM', mtf: { x: 4, boosted: true }, fills: [{ qty: 2, price: 10148 }] },
@@ -41055,6 +42380,7 @@ export type InSip = {
   sym: string
   /** ₹ per instalment. */
   amount: number
+  /** Prod SIPs are monthly only (an instalment day: "5th of every month"); 'Weekly' kept for the type, unused. */
   frequency: 'Monthly' | 'Weekly'
   /** "5 Dec". */
   nextOn?: string
@@ -41067,18 +42393,24 @@ export type InSip = {
 
 export const inSips: InSip[] = [
   { id: 'in-s1', sym: 'RELIANCE', amount: 5000, frequency: 'Monthly', nextOn: '5 Dec', status: 'active', done: 7 },
-  { id: 'in-s2', sym: 'IRFC', amount: 1000, frequency: 'Weekly', nextOn: '1 Dec', status: 'active', done: 22, boosted: 4 },
-  { id: 'in-s3', sym: 'INFY', amount: 2500, frequency: 'Monthly', status: 'paused', done: 4 },
+  { id: 'in-s2', sym: 'IRFC', amount: 1000, frequency: 'Monthly', nextOn: '1 Dec', status: 'active', done: 22, boosted: 4 },
+  { id: 'in-s3', sym: 'INFY', amount: 2500, frequency: 'Monthly', nextOn: '10 Dec', status: 'paused', done: 4 },
 ]
 
 // ── Filters (24 Nov, the user's call: the Indian side gets the US filter row) ──────────────────────────────────────
 // The picker steps All orders → Delivery → Intraday (the product, as Stocks / ETFs on the US side); the Filters sheet
 // (OrderFilterSheet, inFilterGroups) narrows by segment, company, date, side, order type and, on History, status.
 
-export type InProductPick = 'all' | InProduct
-export const IN_PRODUCT_LABEL: Record<InProductPick, string> = { all: 'All orders', Delivery: 'Delivery', Intraday: 'Intraday' }
-export const nextInProduct = (p: InProductPick): InProductPick => (p === 'all' ? 'Delivery' : p === 'Delivery' ? 'Intraday' : 'all')
-export const ofInProduct = (orders: InOrder[], p: InProductPick) => (p === 'all' ? orders : orders.filter((o) => o.product === p))
+/** The Orders product switch: All → Delivery → Intraday → MTF (1 Dec, user). An MTF order is a Delivery order bought on margin
+ * (`mtf`), so Delivery shows only the ones paid in full. */
+export type InProductPick = 'all' | InProduct | 'MTF'
+export const IN_PRODUCT_LABEL: Record<InProductPick, string> = { all: 'All orders', Delivery: 'Delivery', Intraday: 'Intraday', MTF: 'MTF' }
+const IN_PRODUCT_ORDER: InProductPick[] = ['all', 'Delivery', 'Intraday', 'MTF']
+export const nextInProduct = (p: InProductPick): InProductPick => IN_PRODUCT_ORDER[(IN_PRODUCT_ORDER.indexOf(p) + 1) % IN_PRODUCT_ORDER.length]
+export const ofInProduct = (orders: InOrder[], p: InProductPick) =>
+  p === 'all' ? orders
+    : p === 'MTF' ? orders.filter((o) => o.mtf)
+      : orders.filter((o) => o.product === p && !(p === 'Delivery' && o.mtf))
 
 
 // ── Order Details (24 Nov, the user's call: "we need the details page of the Indian stocks also") ───────────────────
@@ -41093,23 +42425,22 @@ export const inOrderId = (o: InOrder) => `25112400${String(o.id).replace(/\D/g, 
  * (order_details_stepper.dart) gets the step names, no times (30 Nov, the user). */
 export type InStep = { label: string; done: boolean }
 
-/** The timeline, from the status (the API would send it). */
+/** The timeline, exactly as prod builds it (nats_order_enrichment.dart `_orderExecutionSteps`, 11 Dec, the user: "keep what
+ * we have in the dev code, don't add things"): Request received → Order placed with exchange (only once the exchange has
+ * the order) → one end step by the status group: pending → Order execution pending; executed → Order executed
+ * successfully; cancelled → Order cancelled; rejected → Order failed. Prod's words, in sentence case. */
 export function inTimeline(o: InOrder): InStep[] {
-  const received = { label: 'Request received', done: true }
-  const placed = { label: 'Order placed with NSE', done: true }
-  const price = o.limitPrice ?? o.triggerPrice
+  const steps: InStep[] = [{ label: 'Request received', done: true }]
+  const atExchange = ['open', 'partial', 'trigger-pending', 'executed', 'partial-executed', 'cancelled'].includes(o.status)
+  if (atExchange) steps.push({ label: 'Order placed with exchange', done: true })
   switch (o.status) {
-    case 'open': return [received, placed, { label: `Waiting for ₹${price?.toLocaleString('en-IN', { minimumFractionDigits: 2 })} or ${o.side === 'buy' ? 'lower' : 'higher'}`, done: false }]
-    case 'amo': return [received, { label: 'Sent to NSE when the market opens at 9:15 AM', done: false }]
-    case 'partial': return [received, placed, { label: `${o.filled} of ${o.qty} shares filled, the rest waiting`, done: false }]
-    case 'trigger-pending': return [received, placed, { label: `Waiting for the trigger at ₹${o.triggerPrice?.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, done: false }]
-    case 'gtt': return [received, { label: 'GTT active: placed with NSE when the trigger is hit, for up to a year', done: false }]
-    case 'executed': return [received, placed, { label: 'Executed', done: true }]
-    case 'partial-executed': return [received, placed, { label: `${o.filled} of ${o.qty} shares executed, the rest cancelled at 3:30 PM`, done: false }]
-    case 'rejected': return [received, { label: 'Rejected', done: false }]
-    case 'cancelled': return [received, placed, { label: o.leg ? 'Cancelled: the other leg executed first' : 'Cancelled by you', done: false }]
-    case 'expired': return [received, { label: 'Expired after a year', done: false }]
+    case 'open': case 'partial': case 'trigger-pending': case 'amo': case 'gtt':
+      steps.push({ label: 'Order execution pending', done: false }); break
+    case 'executed': steps.push({ label: 'Order executed successfully', done: true }); break
+    case 'partial-executed': case 'cancelled': case 'expired': steps.push({ label: 'Order cancelled', done: false }); break
+    case 'rejected': steps.push({ label: 'Order failed', done: false }); break
   }
+  return steps
 }
 
 // The order Order Details shows (set by the card that opens it). Portfolio comes back on the Indian side, same list.
@@ -41172,11 +42503,17 @@ export const IN_DETAILS_STATES: { value: string; label: string }[] = [
   { value: 'tapped', label: 'The order you tapped' },
   { value: 'loading', label: 'Page · Loading' },
   { value: 'error', label: 'Page · Couldn’t load' },
-  ...inAllOrders.map((o) => ({
+  // Every order with TP/SL — attached, or a TP / SL leg — grouped first, each starting "TP/SL ·" (11 Dec, the user: easy
+  // to find), then the rest.
+  ...inAllOrders.filter((o) => o.tpsl || o.leg).map((o) => ({
     value: o.id,
-    label: `${inStatusLabel(o)} · ${o.sym}${o.leg ? '' : o.tpsl ? ` · ${inTpslLine(o.tpsl)}` : o.mtf ? ` · MTF ${o.mtf.x}x` : o.sip ? ` · ${o.sip === 'boosted' ? 'Boosted SIP' : 'SIP'}` : o.source ? ` · from ${o.source}` : o.locked ? ' · locked' : o.cancelFails ? ' · cancel fails' : ` · ${IN_TYPE_LABEL[o.type]}`}`,
+    label: `TP/SL · ${inStatusLabel(o)} · ${o.sym} · ${o.tpsl ? inTpslLine(o.tpsl) : `${o.leg!.of === 'tp' ? 'TP' : 'SL'} leg`}`,
   })),
   { value: 'in-t1:tpsl-fails', label: 'TP/SL · saving fails · RELIANCE' },
+  ...inAllOrders.filter((o) => !o.tpsl && !o.leg).map((o) => ({
+    value: o.id,
+    label: `${inStatusLabel(o)} · ${o.sym}${o.mtf ? ` · MTF ${o.mtf.x}x` : o.sip ? ` · ${o.sip === 'boosted' ? 'Boosted SIP' : 'SIP'}` : o.source ? ` · from ${o.source}` : o.locked ? ' · locked' : o.cancelFails ? ' · cancel fails' : ` · ${IN_TYPE_LABEL[o.type]}`}`,
+  })),
 ]
 ```
 
@@ -41189,12 +42526,15 @@ export const IN_DETAILS_STATES: { value: string; label: string }[] = [
    state layer). An action pill has a border and fill of its own (L3 gap). */
 .pill[data-action] { --tab-surface: transparent; --tab-border: transparent; }
 
-/* 12 above the pill or the card (27 Nov, user: "keep 12px"). The TP/SL control above is a 0-high row on this pad (its collapsed US-only fractional line) that still takes a 16 gap, so pull up 16 + 4. */
-.tight.tight[data-open] { margin-top: calc(-1 * (var(--l3-spacing-16) + var(--l3-spacing-04))); }
+/* 12 above the pill or the card (27 Nov, user: "keep 12px"): the Stack's 16 less 4. 1 Dec (the user: "card colliding with
+   TP/SL card"): the TP/SL control no longer has a 0-high row taking its own 16, so the old pull-up of 16 + 4 overlapped.
+   1 Dec (the user: "3 cards not equally spaced"): only the pill keeps 12; the applied card takes the Stack's 16, like
+   Boost → TP/SL above it. */
+.tight.tight[data-open] { margin-top: calc(-1 * var(--l3-spacing-04)); }
 
 /* The applied card: one PriceField-style row (12 padded), label over the value, Edit · Remove at the right. */
 .row { padding: var(--l3-spacing-12); }
-.text { min-width: 0; }
+.text { flex: 1; min-width: 0; } /* fills between the icon tile and the value (11 Dec) */
 .label { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
 .value { font: var(--l3-text-heading-16); color: var(--l3-content-primary); }
 .of { font: var(--l3-text-label-14); color: var(--l3-content-secondary); }
@@ -41203,6 +42543,36 @@ export const IN_DETAILS_STATES: { value: string; label: string }[] = [
 .help { margin: 0; padding-left: var(--l3-spacing-04); font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
 .error { margin: 0; padding: var(--l3-spacing-04) 0 0 var(--l3-spacing-04); font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); }
 .help + .error, .help.error { padding-top: 0; }
+
+/* Advance options sheet (9 Dec): each part's title, and the Disclosed quantity row with its switch at the right. */
+.sectionTitle { font: var(--l3-text-label-14); color: var(--l3-content-primary); }
+.switchRow { display: block; cursor: pointer; }
+.divided { background: linear-gradient(var(--l3-border-light), var(--l3-border-light)) top center / calc(100% - 2px) 1px no-repeat; } /* 1px hairline between the switch and the shares shown, stopping 1px short of each side so the card's border (red in error) runs over it (11 Dec, the user) */
+/* The tappable Validity card: the text left-aligned (a Card button centres by default); the value + swap icon like an L3 Select (sm). */
+.choiceCard.choiceCard { text-align: left; width: 100%; box-shadow: var(--card-border); } /* no soft elevation (9 Dec, the user): the hairline only, like the card under it */
+.swapValue { display: inline-flex; align-items: center; gap: var(--l3-spacing-04); font: var(--l3-text-label-14); color: var(--l3-content-primary); white-space: nowrap; }
+
+/* V2's Advance options card (AdvanceCard): a button that looks like the Boost card beside it; reset its own box. */
+.advanceButton { width: 100%; border: 0; background: none; font: inherit; color: inherit; }
+
+/* The GTD intro tooltip on the Advance options entry (11 Dec, the user): the TP/SL hint's blue. */
+.gtdHint [role='tooltip'] {
+  --tt-surface: var(--l3-surface-accent-discover-default);
+  color: var(--l3-static-white);
+}
+/* One line (11 Dec, the user): the GTD tip is short enough for the phone width, so it doesn't wrap at L3's tooltip max. */
+.gtdHint [role='tooltip'] { max-width: none; }
+.gtdHint [role='tooltip'] > span:first-child { white-space: nowrap; }
+/* Room under the Advance options pill for its tooltip (L3 Tooltip fits inside the nearest clipping box). Clips sideways
+   only; the 80 below is taken back so nothing moves. */
+.hintRoom {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  overflow-x: clip;
+  padding-bottom: var(--l3-size-80);
+  margin-bottom: calc(-1 * var(--l3-size-80));
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/DisclosedQty.tsx`
@@ -41215,15 +42585,23 @@ export const IN_DETAILS_STATES: { value: string; label: string }[] = [
 // Before: the "Advance options" text pill (the TP/SL V2 pill's look). Tap → the sheet: one PriceField row ("Shares shown
 // to the market", a Stepper typed from the sheet's keypad) and Apply. Applied: the pill gives way to one card row,
 // "Disclosed quantity · 3 of 25 QTY" with an edit icon (opens the sheet) and a delete icon (back to the pill). Both swap with Reveal.
+// 9 Dec (the user): the sheet is "Advance options": the order's Validity (moved off the pad: Day / Instant / Year, as the
+// order type allows) as L3 pill tabs, then Disclosed quantity behind an L3 Switch. Apply sets both.
 // FLAG: copy hard-coded like the rest of the pad (no copy.ts in this flow yet).
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MutableRefObject } from 'react'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Badge } from '@l3/components/Badge'
 import { Button } from '@l3/components/Button'
 import { ButtonGroup } from '@l3/components/ButtonGroup'
 import { Icon } from '@l3/components/Icon'
 import { Stack } from '@l3/components/Stack'
+import { Switch } from '@l3/components/Switch'
+import { Card } from '@l3/components/Card'
 import { Tab } from '@l3/components/Tabs'
-import { msDelete, msEdit, msTune } from '@l3/icons/material'
+import { Tooltip } from '@l3/components/Tooltip'
+import { msChevronRight, msDelete, msEdit, msSchedule, msTune, msVisibility } from '@l3/icons/material'
+import { PadCard, PadCardTile, padCard } from './PadCard'
+import { lmAutoTpSl, lmSwitchArrowVertical } from '@l3/icons/lemonnade'
 import { Reveal } from '../../../../shared/ui/Reveal'
 import { Keyboard } from '../../../../shared/ui/Keyboard'
 import { useSheetLayer } from '../../components/Phone'
@@ -41234,66 +42612,135 @@ const qtyText = (n: number) => n.toLocaleString('en-IN')
 /** NSE / BSE: the disclosed part is at least 10% of the order. */
 const minFor = (orderQty: number) => Math.max(1, Math.ceil(orderQty * 0.1))
 
-/** The pill, or the applied card, plus the sheet. `orderQty`: the shares on the pad now. */
-export function DisclosedQtyControl({ orderQty }: { orderQty: number }) {
+/** The order's validity, as the pad has it: the label, the picked value, the choices and the setter. */
+export type ValidityChoice = { label: string; value: string; defaultValue: string; options: { value: string; label: string }[]; onChange: (value: string) => void }
+
+/** What each validity means, under the pills. */
+const VALIDITY_HELP: Record<string, string> = {
+  day: 'Cancelled at the end of the day if it doesn’t fill.',
+  instant: 'Fills right away, or is cancelled.',
+  year: 'Stays open for up to a year until it fills.',
+}
+
+/** The pill, or the applied card, plus the sheet. `orderQty`: the shares on the pad now. `validity`: the order's
+ *  validity, set in the sheet (none on the sell pad's TP/SL tab). */
+/** `pill`: false when V2's Advance options card (AdvanceCard, beside Boost) opens the sheet instead, through `openRef`. */
+/** Clean pad (flow option "Order pad layout"): the sheet is "Order settings" and opens with a TP/SL row (its own sheet). */
+export type SettingsTpsl = { title: string; status: string; onOpen: () => void }
+/** The GTD intro tooltip shown on the Advance options entry (OrderPadV2). */
+export type EntryHint = { text: string; open: boolean; onClose: () => void }
+
+export function DisclosedQtyControl({ orderQty, validity, pill = true, openRef, tpsl, hint }: { orderQty: number; validity?: ValidityChoice; pill?: boolean; openRef?: MutableRefObject<(() => void) | null>; tpsl?: SettingsTpsl; hint?: EntryHint }) {
   const [disclosed, setDisclosed] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  if (openRef) openRef.current = () => setSheetOpen(true)
   // The order shrank under the disclosed part (or under its 10%): the card says so, and Sell would be refused.
   const error = disclosed === null ? null
     : disclosed > orderQty ? `More than your order of ${qtyText(orderQty)}`
       : disclosed < minFor(orderQty) ? `At least ${qtyText(minFor(orderQty))} (10% of your order)`
         : null
+  // A changed validity has no card (9 Dec, the user, replacing that day's card): a dot on the Advance options pill says
+  // something in there is set away from the order type's default.
+  const validityChanged = Boolean(validity && validity.value !== validity.defaultValue)
   return (
     <>
-      <Reveal show={disclosed === null} space="16" align="center" className={styles.tight}>
-        <Tab appearance="pill" size="md" emphasis="tertiary" action raised="none" className={styles.pill} iconLeft={<Icon icon={msTune} size={16} />} onClick={() => setSheetOpen(true)}>
-          Advance options
-        </Tab>
-      </Reveal>
-      <Reveal show={disclosed !== null} space="16" className={styles.tight}>
+      <Reveal show={disclosed !== null} space="16">
         <Stack gap="04">
-          <PriceFieldBox error={Boolean(error)}>
-            <Stack direction="horizontal" justify="between" align="center" gap="08" className={styles.row}>
-              <Stack gap="04" className={styles.text}>
-                <span className={styles.label}>Disclosed quantity</span>
-                <span className={styles.value}>
-                  {qtyText(disclosed ?? 0)} <span className={styles.of}>of {qtyText(orderQty)} QTY</span>
-                </span>
-              </Stack>
-              <Stack direction="horizontal" gap="08" align="center" data-button-row>
-                {/* Icons only, neutral primary (27 Nov, user). A button row (data-button-row), so L3 draws each ghost as a full 40 × 40 Medium button and their 48 tap areas no longer overlap. */}
-                <Button variant="ghost" size="md" iconLeft={<Icon icon={msEdit} size={20} />} aria-label="Edit disclosed quantity" onClick={() => setSheetOpen(true)} />
-                <Button variant="ghost" size="md" iconLeft={<Icon icon={msDelete} size={20} />} aria-label="Remove disclosed quantity" onClick={() => setDisclosed(null)} />
-              </Stack>
-            </Stack>
-          </PriceFieldBox>
+          <AppliedCard label="Disclosed quantity" value={qtyText(disclosed ?? 0)} of={`of ${qtyText(orderQty)} QTY`} error={Boolean(error)} name="disclosed quantity" onEdit={() => setSheetOpen(true)} onRemove={() => setDisclosed(null)} />
           <Reveal show={Boolean(error)}><p className={styles.error}>{error}</p></Reveal>
         </Stack>
       </Reveal>
+      {/* The pill stays under the cards (9 Dec, the user): with a disclosed quantity set, validity is still one tap away. */}
+      <Reveal show={pill} space="16" align="center" className={styles.tight}>
+        {/* The dot sits on the icon's top-right (9 Dec, the user). */}
+        {/* hintRoom: the pad's body ends at this pill, so the tooltip would flip above it (onto the price card); this
+            box reaches lower and becomes what the tooltip fits inside. */}
+        <span className={styles.hintRoom}>
+        <Tooltip content={hint?.text} placement="bottom" open={Boolean(hint?.open)} onClose={hint?.onClose} className={styles.gtdHint}>
+          <Tab appearance="pill" size="md" emphasis="tertiary" action raised="none" className={styles.pill} iconLeft={<Badge dot={validityChanged} color="discover" label={`Validity: ${validity?.label ?? ''}`}><Icon icon={msTune} size={16} /></Badge>} onClick={() => { hint?.onClose(); setSheetOpen(true) }}>
+            Advance options
+          </Tab>
+        </Tooltip>
+        </span>
+      </Reveal>
       {/* Always mounted: L3 BottomSheet animates open from closed. */}
-      <DisclosedQtySheet
+      <AdvanceOptionsSheet
           open={sheetOpen}
           orderQty={orderQty}
-          start={disclosed ?? minFor(orderQty)}
+          validity={validity}
+          disclosed={disclosed}
+          tpsl={tpsl}
           onClose={() => setSheetOpen(false)}
-          onApply={(n) => { setDisclosed(n); setSheetOpen(false) }}
+          onApply={(n, v) => { setDisclosed(n); if (v && validity) validity.onChange(v); setSheetOpen(false) }}
         />
     </>
   )
 }
 
-/** The sheet: what it is in one line, the shares shown (typed or stepped), Apply. */
-function DisclosedQtySheet({ open, orderQty, start, onClose, onApply }: { open: boolean; orderQty: number; start: number; onClose: () => void; onApply: (n: number) => void }) {
+/** V2 (10 Dec, the user): "Advance options" as a half-width pad card beside Boost, one 48 row: the tune icon (a dot on it
+ *  when the validity isn't the order type's default) and the title. `validityLabel` names it for screen readers. */
+export function AdvanceCard({ validityLabel, changed, onOpen, plain = false, hint }: { validityLabel?: string; changed: boolean; onOpen: () => void; plain?: boolean; hint?: EntryHint }) {
+  return (
+    <Tooltip content={hint?.text} placement="bottom" open={Boolean(hint?.open)} onClose={hint?.onClose} className={styles.gtdHint}>
+    <PadCard className={padCard.fill} plain={plain}>
+      <button type="button" className={`${padCard.compact} ${styles.advanceButton}`} aria-label={validityLabel ? `Advance options. Validity ${validityLabel}` : 'Advance options'} onPointerDown={(e) => e.preventDefault()} onClick={() => { hint?.onClose(); onOpen() }}>
+        <Badge dot={changed} color="discover" label={changed ? 'Changed from default' : ''}><span className={padCard.compactIcon} aria-hidden="true"><Icon icon={msTune} size={16} /></span></Badge>
+        <span className={padCard.compactTitle}>Advance options</span>
+      </button>
+    </PadCard>
+    </Tooltip>
+  )
+}
+
+/** An applied option (the disclosed quantity) as one card row: label over the value, Edit · Remove at the right (icons only, neutral primary,
+ *  27 Nov, user). A button row (data-button-row), so L3 draws each ghost as a full 40 × 40 Medium button. */
+function AppliedCard({ label, value, of, error = false, name, onEdit, onRemove }: { label: string; value: string; of?: string; error?: boolean; name: string; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <PriceFieldBox error={error}>
+      <Stack direction="horizontal" justify="between" align="center" gap="08" className={styles.row}>
+        <Stack gap="04" className={styles.text}>
+          <span className={styles.label}>{label}</span>
+          <span className={styles.value}>{value}{of && <> <span className={styles.of}>{of}</span></>}</span>
+        </Stack>
+        <Stack direction="horizontal" gap="08" align="center" data-button-row>
+          <Button variant="ghost" size="md" iconLeft={<Icon icon={msEdit} size={20} />} aria-label={`Edit ${name}`} onClick={onEdit} />
+          <Button variant="ghost" size="md" iconLeft={<Icon icon={msDelete} size={20} />} aria-label={`Remove ${name}`} onClick={onRemove} />
+        </Stack>
+      </Stack>
+    </PriceFieldBox>
+  )
+}
+
+/** The sheet: Validity (pill tabs, with what the picked one means), then Disclosed quantity behind a switch (the shares
+ *  shown, typed or stepped), Apply. */
+function AdvanceOptionsSheet({ open, orderQty, validity, disclosed, tpsl, onClose, onApply }: {
+  open: boolean
+  tpsl?: SettingsTpsl
+  orderQty: number
+  validity?: ValidityChoice
+  disclosed: number | null
+  onClose: () => void
+  onApply: (disclosed: number | null, validity?: string) => void
+}) {
   const layer = useSheetLayer()
-  const [text, setText] = useState(String(start))
+  const [pickedValidity, setPickedValidity] = useState(validity?.value)
+  const [discloseOn, setDiscloseOn] = useState(disclosed !== null)
+  const [text, setText] = useState(String(disclosed ?? minFor(orderQty)))
   const [fresh, setFresh] = useState(true) // the first key replaces the prefilled value, as on the pad
-  // Each opening starts from the applied value (or 10% of the order).
-  useEffect(() => { if (open) { setText(String(start)); setFresh(true) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Each opening starts from what the order has now.
+  useEffect(() => {
+    if (!open) return
+    setPickedValidity(validity?.value)
+    setDiscloseOn(disclosed !== null)
+    setText(String(disclosed ?? minFor(orderQty)))
+    setFresh(true)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const value = Number(text) || 0
   const min = minFor(orderQty)
-  const error = value > orderQty ? `Can't be more than your order (${qtyText(orderQty)})`
-    : value > 0 && value < min ? `At least ${qtyText(min)}, 10% of your order`
-      : null
+  const error = !discloseOn ? null
+    : value > orderQty ? `Can't be more than your order (${qtyText(orderQty)})`
+      : value > 0 && value < min ? `At least ${qtyText(min)}, 10% of your order`
+        : null
   const type = (key: string) => {
     const base = fresh ? '' : text
     setFresh(false)
@@ -41305,34 +42752,87 @@ function DisclosedQtySheet({ open, orderQty, start, onClose, onApply }: { open: 
       open={open}
       onClose={onClose}
       container={layer}
-      aria-labelledby="disclosed-title"
-      header={<BottomSheetHeader size="sm" heading="Disclosed quantity" headingId="disclosed-title" description="Show only part of your order in the market at a time. The rest is shown as each part fills." />}
+      aria-labelledby="advance-title"
+      header={<BottomSheetHeader size="sm" heading={tpsl ? 'Order settings' : 'Advance options'} headingId="advance-title" />}
       footer={
-        <ButtonGroup aria-label="Disclosed quantity">
-          <Button size="lg" fullWidth disabled={value <= 0 || Boolean(error)} onClick={() => onApply(value)}>Apply</Button>
+        <ButtonGroup aria-label="Advance options">
+          <Button size="lg" fullWidth disabled={discloseOn && (value <= 0 || Boolean(error))} onClick={() => onApply(discloseOn ? value : null, pickedValidity)}>Apply</Button>
         </ButtonGroup>
       }
-      utility={<Keyboard onKey={type} />}
+      // The keypad slides in with the switch (9 Dec, the user: it popped in at once); Reveal grows it from 0 height.
+      utility={<Reveal show={discloseOn}><Keyboard onKey={type} /></Reveal>}
     >
-      <Stack gap="08">
-        <PriceFieldBox error={Boolean(error)}>
-          <PriceField
-            label={`Shares shown, of ${qtyText(orderQty)}`}
-            primaryLabel
-            stepper={{
-              label: 'Shares shown to the market',
-              value,
-              onChange: (v) => { setText(String(v)); setFresh(true) },
-              step: 1,
-              min: 1,
-              max: Math.max(1, orderQty),
-              format: qtyText,
-            }}
-          />
-        </PriceFieldBox>
-        {/* The hint gives way to the error, both through Reveal (27 Nov, user: "error should appear animated"). */}
-        <Reveal show={!error} space="08"><p className={styles.help}>At least {qtyText(min)} (10% of your order)</p></Reveal>
-        <Reveal show={Boolean(error)} space="08"><p className={`${styles.help} ${styles.error}`}>{error}</p></Reveal>
+      <Stack gap="16">
+        {/* Clean pad (11 Dec, the user): TP/SL first — a card like Validity's; it opens the TP/SL sheet in this one's place. */}
+        {tpsl && (
+          <Card padding="none" className={styles.choiceCard} onClick={() => { onClose(); setTimeout(tpsl.onOpen, 250) }} aria-label={`${tpsl.title}. ${tpsl.status}`}>
+            <Stack direction="horizontal" align="center" justify="between" gap="12" className={styles.row}>
+              {/* Each card leads with its icon on the pad cards' 32 tile (11 Dec, the user). */}
+              <PadCardTile icon={lmAutoTpSl} tone="neutral" />
+              <Stack gap="04" className={styles.text}>
+                <span className={styles.sectionTitle}>{tpsl.title}</span>
+                <span className={styles.label}>Book profit or cap your loss on this order.</span>
+              </Stack>
+              <span className={styles.swapValue} aria-hidden="true">{tpsl.status}<Icon icon={msChevronRight} size={16} /></span>
+            </Stack>
+          </Card>
+        )}
+        {/* Each part in a card (9 Dec, the user). Validity: what the picked one means under the title, and one tap on the
+            swap pill moves to the next (Day → Instant → Year, as the order allows), like the pad's old validity pill. */}
+        {validity && (() => {
+          const current = pickedValidity ?? validity.value
+          const at = validity.options.findIndex((o) => o.value === current)
+          const next = validity.options[(at + 1) % validity.options.length]
+          const label = validity.options[at]?.label ?? validity.label
+          return (
+            // The whole card is the tap target (9 Dec, the user): an L3 Card button (hover layer, press scale); the value
+            // and the swap icon show at the right, as the old pill did.
+            <Card padding="none" className={styles.choiceCard} onClick={() => setPickedValidity(next.value)} aria-label={`Validity ${label}. Switch to ${next.label}`}>
+              <Stack direction="horizontal" align="center" justify="between" gap="12" className={styles.row}>
+                <PadCardTile icon={msSchedule} tone="neutral" />
+                <Stack gap="04" className={styles.text}>
+                  <span className={styles.sectionTitle}>Validity</span>
+                  <span className={styles.label}>{VALIDITY_HELP[current]}</span>
+                </Stack>
+                <span className={styles.swapValue} aria-hidden="true">{label}<Icon icon={lmSwitchArrowVertical} size={12} /></span>
+              </Stack>
+            </Card>
+          )
+        })()}
+        <Stack gap="08">
+          {/* surface primary, as the Validity card above (11 Dec, the user: it was black in dark mode). */}
+          <PriceFieldBox error={Boolean(error)} surface="primary">
+            <label className={styles.switchRow}><Stack direction="horizontal" align="center" justify="between" gap="12" className={styles.row}>
+              <PadCardTile icon={msVisibility} tone="neutral" />
+              <Stack gap="04" className={styles.text}>
+                <span className={styles.sectionTitle}>Disclosed quantity</span>
+                <span className={styles.label}>Show only part of your order in the market at a time.</span>
+              </Stack>
+              <Switch checked={discloseOn} onChange={(e) => setDiscloseOn(e.currentTarget.checked)} aria-label="Disclosed quantity" />
+            </Stack></label>
+            {/* On: the shares shown, under a hairline in the same card. */}
+            <Reveal show={discloseOn}>
+              <div className={styles.divided}>
+                <PriceField
+                  label={`Shares shown, of ${qtyText(orderQty)}`}
+                  primaryLabel
+                  stepper={{
+                    label: 'Shares shown to the market',
+                    value,
+                    onChange: (v) => { setText(String(v)); setFresh(true) },
+                    step: 1,
+                    min: 1,
+                    max: Math.max(1, orderQty),
+                    format: qtyText,
+                  }}
+                />
+              </div>
+            </Reveal>
+          </PriceFieldBox>
+          {/* The hint gives way to the error, both through Reveal (27 Nov, user: "error should appear animated"). */}
+          <Reveal show={discloseOn && !error} space="08"><p className={styles.help}>At least {qtyText(min)} (10% of your order)</p></Reveal>
+          <Reveal show={Boolean(error)} space="08"><p className={`${styles.help} ${styles.error}`}>{error}</p></Reveal>
+        </Stack>
       </Stack>
     </BottomSheet>
   )
@@ -41595,6 +43095,19 @@ export function FeeBreakdownSheet({ onClose, orderUsd }: { onClose: () => void; 
   font: var(--l3-text-description-12);
   color: var(--l3-content-secondary);
 }
+
+/* V2: the warning line under the two cards (LeverageInfo), a plain button. */
+.infoLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l3-spacing-06);
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/LeverageCard.tsx`
@@ -41621,10 +43134,13 @@ import { PadCard, PadCardTile, padCard } from './PadCard'
 import { LeverageSheet, leverageSheetSeen } from './LeverageSheet'
 import styles from './LeverageCard.module.css'
 
-const LEVERAGE = 4
+export const LEVERAGE = 4
 
-export function LeverageCard() {
-  const [on, setOn] = useState(false)
+/** `on` / `onChange`: the pad holds the switch, so the quantity and the Buy button can show the boosted quantity (1 Dec). */
+/** `layout`: 'row' (V1, full width: tile · title · switch in one 56 row) or 'tile' (V2, 10 Dec, the user: a half-width card
+ *  beside Advance options, one 48 row: bolt · "Boost 4x" · switch; the info line goes under both cards, LeverageInfo). */
+export function LeverageCard({ on = false, onChange, layout = 'row', plain = false }: { on?: boolean; onChange: (on: boolean) => void; layout?: 'row' | 'tile'; plain?: boolean }) {
+  const setOn = onChange
   const [sheet, setSheet] = useState(false)
   const [explainer, setExplainer] = useState(false)
   const titleId = useId()
@@ -41633,10 +43149,41 @@ export function LeverageCard() {
     else if (leverageSheetSeen()) setOn(true)
     else setSheet(true)
   }
+  const sheets = (
+    <>
+      <LeverageSheet
+        multiplier={LEVERAGE}
+        open={sheet}
+        onClose={() => setSheet(false)}
+        onConfirm={() => {
+          setSheet(false)
+          setOn(true)
+        }}
+      />
+      <LeverageSheet mode="explain" multiplier={LEVERAGE} open={explainer} onClose={() => setExplainer(false)} onConfirm={() => setExplainer(false)} />
+    </>
+  )
+  if (layout === 'tile') {
+    return (
+      <>
+        <PadCard className={padCard.fill} plain={plain}>
+          {/* One 48 row: bolt · "Boost 4x" · switch (production's "Boost returns by 4x" doesn't fit half a pad). */}
+          <div className={padCard.compact} onPointerDown={(e) => e.preventDefault()} onClick={toggle}>
+            <span className={padCard.compactIcon} data-tone="success" aria-hidden="true"><Icon icon={msBoltFill} size={16} /></span>
+            <p id={titleId} className={padCard.compactTitle}>
+              Boost <span className={styles.chosen}>{LEVERAGE}x</span>
+            </p>
+            <Switch size="sm" checked={on} onChange={toggle} onClick={(e) => e.stopPropagation()} aria-labelledby={titleId} />
+          </div>
+        </PadCard>
+        {sheets}
+      </>
+    )
+  }
   return (
     <>
       {/* The pad card (PadCard.tsx), shared with TP/SL: Raised soft, the 56 head row (19 Nov, the user's call). */}
-      <PadCard className={on ? styles.on : undefined}>
+      <PadCard className={on ? styles.on : undefined} plain={plain}>
           {/* The header row toggles (pointer-down kept off the amount field, so the keypad stays on it). */}
           <div className={padCard.head} onPointerDown={(e) => e.preventDefault()} onClick={toggle}>
             <PadCardTile icon={msBoltFill} tone="success" />
@@ -41657,15 +43204,20 @@ export function LeverageCard() {
             </div>
           </div>
       </PadCard>
-      <LeverageSheet
-        multiplier={LEVERAGE}
-        open={sheet}
-        onClose={() => setSheet(false)}
-        onConfirm={() => {
-          setSheet(false)
-          setOn(true)
-        }}
-      />
+      {sheets}
+    </>
+  )
+}
+
+/** V2 (10 Dec, the user): with Boost on, the warning sits under the two cards as one tappable line (opens the explainer). */
+export function LeverageInfo() {
+  const [explainer, setExplainer] = useState(false)
+  return (
+    <>
+      <button type="button" className={styles.infoLine} onPointerDown={(e) => e.preventDefault()} onClick={() => setExplainer(true)}>
+        <Icon icon={msInfo} size={14} />
+        Leverage can multiply your profits and losses.
+      </button>
       <LeverageSheet mode="explain" multiplier={LEVERAGE} open={explainer} onClose={() => setExplainer(false)} onConfirm={() => setExplainer(false)} />
     </>
   )
@@ -42334,6 +43886,7 @@ import { al, forCurrentStock, il } from './format'
 import type { Derived, OrderPadConfig, OrderType, PadMode } from './types'
 import { OrderPadV2 } from './OrderPadV2'
 import { useOrderPadVersion } from './version'
+import { Reveal } from '../../../../shared/ui/Reveal'
 import styles from './OrderPad.module.css'
 
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
@@ -42528,7 +44081,8 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
               />
             </div>
           ))}
-          {derived.error && <p className={styles.error}>{forCurrentStock(derived.error)}</p>}
+          {/* Grows into place instead of popping in (16 Dec, the user: new elements and errors animate, the layout eases). */}
+          <Reveal show={Boolean(derived.error)} space="16"><p className={styles.error}>{derived.error ? forCurrentStock(derived.error) : null}</p></Reveal>
           {(derived.left || derived.right) && (
             <div className={styles.helper}>
               <span>{derived.left}</span>
@@ -42572,6 +44126,22 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 
 .body { padding: var(--l3-spacing-32) var(--l3-spacing-16) var(--l3-spacing-16); overflow-x: clip; }
 .fields { align-self: stretch; }
+/* No quantity pills (10 Dec, the user): 8 more between the number and the cards under it (16 + 8 = 24). */
+.fieldsNoPills { padding-top: var(--l3-spacing-12); }
+/* No pills (10 Dec, the user): 24 above the label over the number and 24 under the number — equal (the pad's gaps are 16
+   above and 12 below, so +8 / +12). */
+.amountNoPills { margin-top: var(--l3-spacing-08); }
+/* Indian pad with quantity pills (10 Dec, the user): 24 under the pills too, as with no pills (the card's Reveal leaves 12, so +12). */
+.pillsEnd { margin-bottom: var(--l3-spacing-12); }
+/* With an error line (10 Dec, the user: "even it out"): it sits 16 under the number (or the pills) and 16 above the cards,
+   so the extra 12 that makes the 24 above the cards goes. */
+.fieldsNoPills[data-has-error] { padding-top: 0; }
+/* The error belongs to the quantity (11 Dec, the user: it read as far below the number). It sits 4 under the number's
+   box (the digits have no descenders, so ~14 to the glyphs), and 24 above whatever follows, so the number, its label and
+   the error read as one group. */
+.fieldsNoPills[data-has-error] { margin-top: calc(-1 * var(--l3-spacing-12)); }
+.fieldsNoPills .error { padding-bottom: var(--l3-spacing-08); }
+[data-has-error] > .pillsEnd { margin-bottom: var(--l3-spacing-04); } /* the Reveal leaves 12 under the pills, so +4 */
 
 /* The big amount: "$" and the typed digits, centred; the input is focused (Typing) with the keypad up. */
 .amountRow { display: inline-flex; align-items: center; justify-content: center; gap: var(--l3-spacing-04); max-width: 100%; }
@@ -42587,6 +44157,9 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 
 .helper { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-secondary); text-align: center; white-space: nowrap; }
 .helperLine + .helperLine { margin-left: var(--l3-spacing-08); }
+/* Smart pills: can't afford one share → this line in the pills' place (smartChips.ts). */
+.chipNote { margin: 0; font: var(--l3-text-description-12); color: var(--l3-content-secondary); text-align: center; }
+.lotLabel { font: var(--l3-text-label-14); color: var(--l3-content-secondary); } /* SME lots, where the Shares / Amount switch sits */
 .netPositions { margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-secondary); text-align: center; }
 .error { margin: 0; font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); text-align: center; }
 
@@ -42594,7 +44167,7 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 
 /* Dock: the note strip, Balance · Approx. req., the main button, then the keypad. The note sits above the dock's
    hairline (on the page, outside the button dock); the hairline opens the dock itself. */
-.dock { --app-dock-surface: var(--l3-surface-default); background: var(--app-dock-surface); }
+.dock { position: relative; --app-dock-surface: var(--l3-surface-default); background: var(--app-dock-surface); }
 .note { margin: 0; padding: var(--l3-spacing-08) var(--l3-spacing-16); font: var(--l3-text-label-12); color: var(--l3-content-secondary); text-align: center; }
 .dockBody { padding: var(--l3-spacing-12) var(--l3-spacing-16); border-top: 1px solid var(--l3-border-light); }
 .funds { font: var(--l3-text-label-12); }
@@ -42621,10 +44194,16 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 .tpslSettings.tpslSettings { position: absolute; inset-inline-end: 0; inset-block: 0; margin-block: auto; } /* no transform: the press scale uses it */
 /* TP/SL card V3's settings button: at the row's right edge, out of the flow (Market / Limit / SL stays centred);
    round like the tab track, border only, no fill (23 Nov, the user's call; L3 gap: no outline-only icon button). */
+.shareAction.shareAction { --btn-icon-size: var(--l3-icon-size-16); position: absolute; inset-inline-end: var(--l3-spacing-04); inset-block: 0; margin-block: auto; } /* Share: right of the order types, out of the flow (9 Dec, the user) */
 .tpslSettings.tpslSettings { --btn-surface: transparent; --btn-radius: var(--l3-radius-full); }
 .ctaInr { font: var(--l3-text-heading-14); white-space: pre; } /* 2 smaller than the label (Heading/16), same weight */
-/* "QTY" after the share count, smaller than the label (30 Nov, user: "make QTY small"). */
-.qty { font: var(--l3-text-heading-12); white-space: pre; }
+/* "qty" after the share count: small case at the label's own size (1 Dec, user: "same font size … but make it small case"; it was Heading 12, smaller, from 30 Nov). */
+.qty { white-space: pre; }
+/* Boost on: the "4x" tag right of the quantity and in the Buy button (L3 Tag, tertiary). */
+/* The boost "4x" (1 Dec, user): secondary text at the bottom right of the quantity, out of the row's flow so the
+   quantity stays centred whether it shows or not. */
+.amountRow { position: relative; }
+.boostTag { position: absolute; left: 100%; bottom: var(--l3-spacing-06); margin-inline-start: var(--l3-spacing-04); font: var(--l3-text-label-14); color: var(--l3-content-secondary); white-space: nowrap; }
 
 /* "Req." opens the fee sheet: secondary text, underlined like a link (L3 gap: no link-style Button). */
 .reqLink.reqLink { color: var(--l3-content-secondary); text-decoration: underline; text-underline-offset: var(--l3-spacing-02); }
@@ -42657,6 +44236,11 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 /* Validity switch V3 (20 Nov, the user's call): both switches above the amount — Amount ⇕ | Day ⇕ — each hugging its label;
    OrderPadV2 slides them when a label changes size. */
 .switchRow { max-width: 100%; }
+/* The label over the number sits 4 from it, not the section's 8 (10 Dec, the user). */
+.switchReveal + .amountRow { margin-top: calc(-1 * var(--l3-spacing-04)); }
+/* The Quantity / Amount switch's text size A/B (10 Dec, the user): L3 Select sm is label-12. */
+.unitFont14.unitFont14 { font: var(--l3-text-label-14); }
+.unitFont16.unitFont16 { font: var(--l3-text-label-16); }
 
 /* TP/SL settings hint (first time, 23 Nov, user: "a simple blue tooltip with text and cross"): L3 Tooltip in the
    discover blue. FLAG (L3 gap): Tooltip has no colour option (it's always surface/inverted), so this sets its surface. */
@@ -42678,6 +44262,8 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 .amountBox.amountGlow { background: linear-gradient(to bottom, var(--l3-surface-secondary), var(--l3-surface-primary) 85%); }
 /* Orderpad V5 (23 Nov, user): 16 above the order types, not 32. */
 .body.bodyTight { padding-top: var(--l3-spacing-16); }
+/* Indian pad (18 Dec, the user): 24 between the header's Delivery / Intraday / MTF tabs and Market · Limit · SL (was 32). */
+.body.bodyIndia { padding-top: var(--l3-spacing-24); }
 /* "Amount size" option (23 Nov, user): the amount at a local size above L3's 36; "$" stays 2 under it, the caret scales. */
 .amountRow[data-size] .amount { font-size: var(--pad-amount); line-height: 1.2; height: calc(var(--pad-amount) * 1.2); }
 .amountRow[data-size] .prefix { font-size: calc(var(--pad-amount) - 2px); }
@@ -42732,7 +44318,19 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 /* Indian pad: "Quantity" above the big share count (27 Nov, user: the number had no label). */
 /* "QTY" in front of the Indian pad's share count (27 Nov, user), 8 off the number. */
 /* Out of the flow, so the number stays centred (27 Nov, user: "keep the number center aligned"). */
-.amountRow:has(.qtyPrefix) { position: relative; }
+.amountRow:has(.qtyPrefix, .qtyUnit) { position: relative; }
+/* Shares symbol A/B (10 Dec, the user): V4 "shares" after the number (out of the flow, so the number stays centred), V5 the
+   lots / shares under it, V6 the company logo in the ₹'s place. */
+.qtyUnit { position: absolute; left: calc(100% + var(--l3-spacing-08)); top: 50%; transform: translateY(-50%); white-space: nowrap; font: var(--l3-text-label-16); color: var(--l3-content-secondary); }
+.qtyUnder { margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-secondary); }
+.qtyLogo { display: inline-flex; }
+/* The number always stays centred (10 Dec, the user): the icon / logo / × sit out of the flow, 8 to its left. */
+.qtySide { position: absolute; right: calc(100% + var(--l3-spacing-08)); top: 50%; transform: translateY(-50%); }
+.amountRow[data-error] .qtyUnit, .amountRow[data-error] + * .qtyUnder { color: var(--l3-content-accent-error-default); }
+/* Shares symbol (10 Dec, the user): a stocks icon in front of a share count, in the ₹'s place and colour. */
+.qtyIcon { display: inline-flex; color: var(--l3-content-secondary); }
+.qtyIcon > * { --icon-size: var(--app-orderpad-qty-icon); }
+.amountRow[data-error] .qtyIcon { color: var(--l3-content-accent-error-default); }
 .qtyPrefix { position: absolute; right: calc(100% + var(--l3-spacing-08)); top: 50%; transform: translateY(-50%); white-space: nowrap; font: var(--l3-text-label-14); color: var(--l3-content-secondary); }
 
 /* The dock's button row: one button, or Buy (secondary) + Add money side by side when the balance is short. The second
@@ -42768,6 +44366,85 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
   --btn-sell-surface-disabled: var(--l3-button-brand-surface-disabled);
   --btn-sell-content-disabled: var(--l3-button-brand-content-disabled);
 }
+
+/* Boost layout V2 (10 Dec, the user): the two cards span the pad's full width, no side margin (the grid and its Stack both stretch). */
+.boostGrid { align-self: stretch; }
+
+
+/* Clean pad: Boost as a small pill (11 Dec, the user: the card looked very big). 32 tall, the chips' size: bolt, "Boost 4x",
+   a small Switch; grey, a green tint when on. The whole pill is the tap target. FLAG (L3 gap): no switch pill in L3. */
+.boostPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  height: var(--l3-size-32);
+  /* Even edges (11 Dec, the user: "uneven"): the bolt glyph sits ~3 inside its 16 box, so 8 before it reads as 11, the
+     same as the 12 after the switch; the switch gets 4 more so text → switch matches bolt → text. */
+  padding: 0 var(--l3-spacing-12) 0 var(--l3-spacing-08);
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-secondary);
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-primary);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .2s ease;
+}
+.boostPill[data-on] { background: color-mix(in srgb, var(--l3-content-accent-success-default) 12%, var(--l3-surface-default)); }
+.boostPillIcon { color: var(--l3-content-accent-success-default); }
+.boostPillX { color: var(--l3-content-accent-success-default); }
+.boostPill > :last-child { margin-inline-start: var(--l3-spacing-04); }
+
+/* Clean pad: the settings button is a round pill with its label "Advance" (11 Dec, the user). FLAG (L3 gap): Button has no round shape. */
+.settingsRound.settingsRound { border-radius: var(--l3-radius-full); }
+
+/* The GTD intro tooltip on the Advance options entry (11 Dec, the user): the same blue as the TP/SL hint. */
+.gtdHint [role='tooltip'] {
+  --tt-surface: var(--l3-surface-accent-discover-default);
+  color: var(--l3-static-white);
+}
+/* One line (11 Dec, the user): the GTD tip is short enough for the phone width, so it doesn't wrap at L3's tooltip max. */
+.gtdHint [role='tooltip'] { max-width: none; }
+.gtdHint [role='tooltip'] > span:first-child { white-space: nowrap; }
+
+/* Prod's red footer note (an illiquid stock: trading is blocked), 11 Dec. */
+.note[data-tone='error'] { color: var(--l3-content-accent-error-default); }
+/* A T2T stock: Intraday dimmed to 40% (prod), still tappable for its toast. FLAG (L3 gap): Tabs has no disabled tab. */
+.t2tTabs [role='tab']:nth-of-type(2) { opacity: .4; } /* Intraday, the second tab */
+/* The pad's toast floats just above the dock, 16 from the sides. */
+.padToast { position: absolute; inset-inline: var(--l3-spacing-16); top: calc(100% + var(--l3-spacing-08)); z-index: 2; } /* floats under the top bar (11 Dec) */
+.padToast.padToast > [role='status'][data-floating] > div { padding-inline-end: calc(var(--l3-spacing-08) + var(--l3-size-32) + var(--l3-spacing-04)); } /* room for the ✕ (beats L3's floating .body padding) */
+.padToastClose { position: absolute; inset-inline-end: var(--l3-spacing-08); top: 50%; translate: 0 -50%; }
+
+/* Indian Limit / SL (11 Dec, the user): "Quantity" as a plain label where Market has the Quantity ⇄ Amount switch —
+   the switch's text and colour, no underline or swap icon (nothing to tap). */
+.qtyStatic { font: var(--l3-text-label-12); color: var(--l3-content-secondary); }
+.qtyStatic.unitFont14 { font: var(--l3-text-label-14); }
+
+/* Boost layout V3 · two pills (11 Dec, the user): the clean pad's .boostPill for both; TP/SL's icon in discover blue. */
+.tpslPillIcon { color: var(--l3-content-accent-discover-default); }
+/* The TP/SL pill leaves / comes back by narrowing (0fr ⇄ 1fr) and fading; the row's gap goes with it. */
+.pillCollapse {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns var(--l3-motion-duration-medium) ease, opacity var(--l3-motion-duration-medium) ease, margin var(--l3-motion-duration-medium) ease;
+}
+.pillCollapse[data-hidden] { grid-template-columns: 0fr; opacity: 0; margin-inline-start: calc(-1 * var(--l3-spacing-08)); }
+.pillCollapseInner { min-width: 0; overflow: hidden; display: flex; }
+.pillCollapseInner > label { flex: none; }
+/* Boost pill's "Boost 4x" (11 Dec, the user): a dotted underline marks the text as tappable — it opens the explainer.
+   FLAG (L3 gap): no inline term / glossary link in L3. */
+.pillTerm {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--l3-content-secondary);
+  text-underline-offset: var(--l3-spacing-04);
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/OrderPadV2.tsx`
@@ -42791,7 +44468,7 @@ function OrderPadV1({ config, backdrop, sheet }: OrderPadProps) {
 // / MTF tabs under it (no MTF on BSE), a validity at the right of Market / Limit / SL (Market: Day / Instant; Limit: Day → Instant → Year, cycled; SL: Day / Year; Intraday: Day / Instant on all three), SL's second
 // price Limit ⇄ Market ("At market"), Intraday's "Margin (5x)" in place of Req.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
-import { Actionbar, ActionbarAction } from '@l3/components/Actionbar'
+import { Actionbar } from '@l3/components/Actionbar'
 import { Avatar } from '@l3/components/Avatar'
 import { Button } from '@l3/components/Button'
 import { Grid } from '@l3/components/Grid'
@@ -42801,33 +44478,47 @@ import { Stack } from '@l3/components/Stack'
 import { Icon } from '@l3/components/Icon'
 import { Switch } from '@l3/components/Switch'
 import { Tab, Tabs } from '@l3/components/Tabs'
-import { msAdd, msShare } from '@l3/icons/material'
+import { msAdd, msBoltFill, msCandlestickChart, msClose, msShare, msStacks, msTune } from '@l3/icons/material'
+import { Badge } from '@l3/components/Badge'
+import { Aerobar } from '@l3/components/Aerobar'
+import { BottomSheetHeader } from '@l3/components/BottomSheet'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Sheet } from '../../../../shared/ui/Sheet'
+import { RotatingLabel } from './RotatingLabel'
 import { Tooltip } from '@l3/components/Tooltip'
 import { lmAutoTpSl, lmSwitchArrowVertical } from '@l3/icons/lemonnade' // lmAutoTpSl: the V3 / V4 TP/SL button, not a gear (23 Nov, user)
 import { SlGuide } from './SlGuide'
+import { PadCardPlain } from './PadCard'
 import { Keyboard, KeypadSlide, keypadFieldProps, typeKey } from '../../../../shared/ui/Keyboard'
 import { Phone } from '../../components/Phone'
 import { currentStock, logoFor } from '../../data'
 import { asset } from '../../asset'
 import { useUsNav } from '../../nav'
 import { formatInr, useUsdInrRate } from '../../../../shared/money'
+import { useInrBalance, useKycPending, useNewUser } from '../../../../shared/userStatus'
+import { INR_BALANCE } from '../../../../shared/data/wallet'
 import { getCompany, useMarketSnapshot } from '../../../../shared/data/companies'
+import { useFlowOption } from '../../../../shared/prototype'
 import { usShortName } from '../../../../shared/data/usShortNames'
 import { inShortName } from '../../../../shared/data/inShortNames'
 import { al, forCurrentStock } from './format'
 import type { Derived, OrderPadConfig, OrderType, PadChip, PadMode } from './types'
 import { usePadVersion, usePriceCards, useTpslCard, useAmountBox, useAmountCard, useAmountCardStacked, useAmountGlow, useAmountSize, useOrderTypesLeft, useValidityPlace, useIntradayPosition, useShareIcon } from './version'
-import { LeverageCard } from './LeverageCard'
+import { LEVERAGE, LeverageCard, LeverageInfo } from './LeverageCard'
+import { LeverageSheet, leverageSheetSeen } from './LeverageSheet'
+import { percentChips } from './smartChips'
 import { tradeIds } from './ids'
 import { TPSL_INDIA, TPSL_US, TpslControl } from './Tpsl'
-import { DisclosedQtyControl } from './DisclosedQty'
+import { AdvanceCard, DisclosedQtyControl } from './DisclosedQty'
+import { PadDash, type PadDashPhase } from './PadDash'
+import { dashCarry, setDashCarry, setDashOrder, setLastInOrder } from './dashOrder'
 import { SELL_TPSL, useSellTpsl } from './SellTpsl'
 import { FeeBreakdownSheet } from './FeeBreakdown'
 import { CHARGE_FACTOR } from './orderPads'
 import { PriceField, PriceFieldBox } from './PriceField'
 import { PadAmount, PadCurrencyProvider, usePadMoney, usePadSymbol } from './padMoney'
 import { marketPadNote, usePadMarket } from './marketNotes'
-import { LIMIT_VALIDITY_LABELS, NEXT_LIMIT_VALIDITY, PRODUCT_LABELS, indianPadFor, productsOn, requiredFor, setIndianPad, useIndianPad, validityPrefix, type Product } from './indianPad'
+import { LIMIT_VALIDITY_LABELS, NEXT_LIMIT_VALIDITY, PRODUCT_LABELS, indianPadFor, productsOn, setIndianPadStock, setIndianPadLeverage, setIndianPadSituation, setIndianPadMarketOpen, toTick, isT2t, placeConfirm, INTRADAY_MARGIN, type StockSituation, padLot, padMaxQty, testStockName, INDIAN_SYMBOL, requiredFor, setIndianPad, useIndianPad, validityPrefix, type Product } from './indianPad'
 import styles from './OrderPadV2.module.css'
 import { Reveal } from '../../../../shared/ui/Reveal'
 
@@ -42855,6 +44546,10 @@ const padSwitchedFrom = () => (shownPad && (shownPad.closedAt === null || perfor
 let keypadOnSwitch: boolean | null = null
 /** V7's stop loss guide shows once per session (prototype). */
 let slGuideSeen = false
+/** The clean pad's Advance FTUC guide shows once per session (prototype). */
+let advanceGuideSeen = false
+/** The Indian stock page (Stocks flow) the Indian pad is opened from. */
+const INDIAN_STOCK_PAGE = 'stocks-32'
 
 const MAX_DIGITS = 7
 
@@ -42876,18 +44571,34 @@ type PadProps = { config: OrderPadConfig; backdrop?: boolean; sheet?: ReactNode 
 
 /** The TP/SL settings hint shows until it's closed once (per session: the prototype keeps no account). */
 let tpslHintSeen = false
+/** Prod's GTD intro (order_pad_order_type_row.dart, opGttIntroductionShownCounter): once per user, "Get up to 1 Year
+ *  validity with GTD order type" when the validity is a year. Here the validity is inside Advance options, so the tooltip
+ *  points at that entry (11 Dec, the user). Per session in the prototype. */
+let gtdHintSeen = false
+export const GTD_HINT = 'Get up to 1 year validity with GTD order type'
 
 /** The pad for the flow option "Order pad": US (the config as it is, in $) or Indian (the same state as RELIANCE, in ₹).
  *  Switching remounts the pad. */
+/** The amount or quantity as typed, with thousands commas (13 Dec, the user): Indian grouping on the Indian pad
+ *  (1,23,456), US grouping on the US pad (123,456). Decimals and a trailing "." stay as typed. */
+function groupTyped(text: string, india: boolean) {
+  if (!text) return text
+  const [whole, decimals] = text.split('.')
+  const grouped = Number(whole || 0).toLocaleString(india ? 'en-IN' : 'en-US')
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`
+}
+
 export function OrderPadV2(props: PadProps) {
   const padVersion = usePadVersion()
   // The Indian pad reads RELIANCE's price from the market snapshot and its settings (exchange, product …) from a store.
   useMarketSnapshot()
   useIndianPad()
+  const padStock = useFlowOption('us-stocks', 'padStock', INDIAN_SYMBOL)
+  setIndianPadStock(padStock)
   const config = padVersion === 'india' ? indianPadFor(props.config) : props.config
   return (
     <PadCurrencyProvider value={config.currency ?? 'usd'}>
-      <OrderPadV2Body key={padVersion} {...props} config={config} />
+      <OrderPadV2Body key={padVersion + padStock} {...props} config={config} />
     </PadCurrencyProvider>
   )
 }
@@ -42897,6 +44608,24 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const money = usePadMoney()
   const symbol = usePadSymbol()
   const india = config.currency === 'inr'
+  // Quantity pills on the Indian pad (10 Dec, the user): On, or Off — no pills, and 8 more between the number and the cards under it.
+  const padPills = useFlowOption('us-stocks', 'padPills', 'off')
+  const noPills = india && padPills === 'off'
+  // Boost + Advance options layout (10 Dec, the user: the full-width Boost card looked too big): V1 · Boost full width,
+  // the Advance options pill under it; V2 · two half-width cards side by side, Boost left, Advance options right; V3 · V2 with plain cards (no gradient).
+  // 'v3' (two cards, plain) was folded into V2 + the one Plain switch (11 Dec): a saved 'v3' reads as V2, plain.
+  const boostLayoutSaved = useFlowOption('us-stocks', 'padBoostLayout', 'pills')
+  const boostLayout = boostLayoutSaved === 'v3' ? 'v2' : boostLayoutSaved
+  // Every pad card's background, one switch (11 Dec, the user): Gradient (the raised sheen) or Plain (surface-default + hairline).
+  const boostPlain = useFlowOption('us-stocks', 'padBoostBg', 'plain') === 'plain' || boostLayoutSaved === 'v3'
+  const advanceOpen = useRef<(() => void) | null>(null)
+  // What sits in front of a share count, as ₹ / $ sits in front of an amount (10 Dec, the user: it wasn't clear what the
+  // number counts): a stocks icon (default), "QTY", or nothing.
+  // Finalised 10 Dec (the user): no shares symbol (was the V1–V9 A/B; the other versions' code stays for reference).
+  const qtySymbol = 'off' as string
+  // The Quantity / Amount switch's text size, A/B: 12 · 14 · 16 (10 Dec, the user).
+  const unitFont = '14' as string // finalised 10 Dec (the user): 14
+  const unitFontClass = unitFont === '12' ? undefined : unitFont === '14' ? styles.unitFont14 : styles.unitFont16
   const indian = useIndianPad()
   // The prototype's Market setting: pre-open / closed / holiday change the note (marketNotes.ts).
   const padMarket = usePadMarket()
@@ -42910,7 +44639,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   // (usShortNames: NVIDIA, Apple); Indian — the short name (inShortNames: Reliance, SBI).
   const usStock = currentStock()
   const stockName = india
-    ? inShortName(config.stock.symbol, getCompany(config.stock.symbol)?.name ?? config.stock.symbol)
+    ? inShortName(config.stock.symbol, getCompany(config.stock.symbol)?.name ?? testStockName(config.stock.symbol) ?? config.stock.symbol)
     : usShortName(config.stock.symbol, usStock.sym === config.stock.symbol ? usStock.name : config.stock.symbol)
   // Indian pad: SL's second price at market (no limit price).
   const slAtMarket = india && config.type === 'sl' && indian.slAtMarket
@@ -42921,10 +44650,27 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const sellTpslPad = india && config.side === 'sell'
   const sellTpslTab = sellTpslPad && config.type === 'sl'
   const [tpslAvg] = useState(() => Math.round(config.stock.price * 0.95 * 20) / 20) // prototype: the average buy price, 5% under the LTP
+  // The Indian buy pad's balance is the user's ₹ balance (9 Dec, the user: one balance for the whole app, ₹0 before the
+  // first deposit). Pads that show a set balance on purpose (T03 empty wallet, T04 short of money) keep theirs.
+  const userInr = useInrBalance()
+  const kycPending = useKycPending()
+  const newUser = useNewUser()
+  const followsUser = india && config.side === 'buy' && config.avail === formatInr(INR_BALANCE)
+  const avail = followsUser ? formatInr(userInr) : config.avail
   const sellTpsl = useSellTpsl({ ltp: config.stock.price, avg: tpslAvg, held: sellTpslPad ? Number(config.avail) || 0 : 0 })
   // Intraday (27 Nov, user): Day ⇄ Instant on every order type (the order ends with the day either way, no Year).
   const intraday = indian.product === 'intraday'
-  const validity = india && !sellTpslTab
+  // Validity lives in the Advance options sheet now (9 Dec, the user), not on the pad: `validityOn` = the order has one.
+  const validityOn = india && !sellTpslTab
+  const validity: boolean = false
+  // Amount ⇄ Shares on the Indian pad too (9 Dec, the user: the US pad's switch, ₹ in amount mode; was shares only, 24 Nov).
+  // SME (traded in lots): shares only, no Amount switch (9 Dec, the user).
+  const lot = india ? padLot() : 1
+  // SME has the switch too (10 Dec, the user): Quantity (1 lot = N) ⇄ Amount.
+  // Indian pad (11 Dec, the user): Quantity ⇄ Amount only on Market. Limit, SL and every other pad take a quantity
+  // only, under a plain "Quantity" label (no switch).
+  const modeSwitch = india ? config.type === 'market' : Boolean(config.toggle)
+  const qtyOnlyLabel = india && !modeSwitch
   const validityPlace = useValidityPlace()
   const validityLabel =
     intraday ? (indian.intradayValidity === 'instant' ? 'Instant' : 'Day')
@@ -42941,6 +44687,27 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       : config.type === 'market' ? { marketValidity: indian.marketValidity === 'day' ? 'instant' : 'day' }
         : config.type === 'limit' ? { limitValidity: NEXT_LIMIT_VALIDITY[indian.limitValidity] }
           : { validity: indian.validity === 'day' ? 'year' : 'day' })
+  // The validities this order can have, for the Advance options sheet (same rules as the old ⇕ cycle).
+  const validityOptions: { value: string; label: string }[] =
+    intraday || config.type === 'market' ? [{ value: 'day', label: 'Day' }, { value: 'instant', label: 'Instant' }]
+      : config.type === 'limit' ? (['day', 'instant', 'year'] as const).map((v) => ({ value: v, label: LIMIT_VALIDITY_LABELS[v] }))
+        : [{ value: 'day', label: 'Day' }, { value: 'year', label: 'Year' }]
+  const validityValue = intraday ? indian.intradayValidity : config.type === 'market' ? indian.marketValidity : config.type === 'limit' ? indian.limitValidity : indian.validity
+  const [gtdHintOpen, setGtdHintOpen] = useState(!gtdHintSeen)
+  const hideGtdHint = () => { gtdHintSeen = true; setGtdHintOpen(false) }
+  // The GTD tooltip on the Advance options entry: a year's validity, the order has one, not seen yet.
+  // Opens 0.6 s after the pad does: the Advance options entry grows in (Reveal clips it meanwhile), and the tooltip
+  // measures where it fits — under the entry — once that has settled.
+  const [gtdHintReady, setGtdHintReady] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setGtdHintReady(true), 600); return () => clearTimeout(t) }, [])
+  const gtdHint = { text: GTD_HINT, open: gtdHintReady && gtdHintOpen && validityOn && validityValue === 'year', onClose: hideGtdHint }
+  // The validity an order type starts on (indianPad.ts): Market and Intraday Day, Limit and SL Year. A card shows once it differs.
+  const validityDefault = intraday || config.type === 'market' ? 'day' : 'year'
+  const setValidity = (v: string) =>
+    setIndianPad(intraday ? { intradayValidity: v as typeof indian.intradayValidity }
+      : config.type === 'market' ? { marketValidity: v as typeof indian.marketValidity }
+        : config.type === 'limit' ? { limitValidity: v as typeof indian.limitValidity }
+          : { validity: v as typeof indian.validity })
   const priceCards = usePriceCards()
   // TP/SL card V3 (flow option "TP/SL card", 23 Nov, the user's call): Market / Limit / SL centred, with a settings
   // button at the row's right edge that opens the TP/SL sheet (TpslControl, through tpslOpen).
@@ -42956,11 +44723,45 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const [tpslHint, setTpslHint] = useState(!tpslHintSeen)
   const hideTpslHint = () => { tpslHintSeen = true; setTpslHint(false) }
   const tpslOpen = useRef<(() => void) | null>(null)
+  const tpslClear = useRef<(() => void) | null>(null)
+  // Boost pills (11 Dec, the user): the first switch-on opens the "Activate leverage" explainer (LeverageSheet, with
+  // "Don't show this again"), as the Boost card does; Confirm turns it on. Once skipped, the switch just turns on.
+  const [boostSheet, setBoostSheet] = useState(false)
+  const [boostExplain, setBoostExplain] = useState(false)
+  const turnBoost = (on: boolean) => {
+    if (!on) return setBoostOn(false)
+    if (leverageSheetSeen()) return setBoostOn(true)
+    setBoostSheet(true)
+  }
   // V7 (23 Nov, user): the top bar's Stop loss switch; on → the stop loss card in the pad (TpslControl `on`).
   const [slOn, setSlOn] = useState(false)
+  // Clean pad (flow option "Order pad layout", 11 Dec, the user: "the pad looks cluttered"): the top bar's TP/SL switch
+  // becomes a settings button that opens one "Order settings" sheet — TP/SL, Validity, Disclosed quantity — and Boost is a
+  // small pill, not a card. Indian buy pad only (the sell pad's TP/SL is a tab).
+  const cleanPad = useFlowOption('us-stocks', 'padLayout', 'classic') === 'clean' && india && !sellTpslPad
+  // Boost layout V3 · two pills (11 Dec, the user): at the bottom, a Boost pill and a TP/SL pill side by side. Turning TP/SL
+  // on opens its sheet; once applied, the TP/SL card (with edit) shows above the pills. Advance options (validity,
+  // disclosed qty) move to the top bar.
+  const pillsPad = india && !cleanPad && boostLayoutSaved === 'pills'
+  // Back with no app history to return to (opened from the list or a link, after a reload): the Indian pad goes to the
+  // Indian stock page (stocks-32), not the US one in its config (11 Dec, the user: back sometimes landed on the US stock).
+  const padBack = india ? INDIAN_STOCK_PAGE : config.back
+  // Clean pad's Boost (11 Dec, the user, A/B): the small pill, or the big full-width card, plain (no gradient).
+  const cleanBoostCard = useFlowOption('us-stocks', 'cleanBoost', 'pill') === 'card'
   // Turning it on (24 Nov, user): the keypad closes (the card would sit behind the dock), and the first time the guide
   // (SlGuide) lights the new stop loss card, which the user must tap to set it.
   const [slGuide, setSlGuide] = useState(false)
+  // FTUC (11 Dec, the user): the first time the clean pad opens (once per session in the prototype), a torch guide lights
+  // the new Advance button. Waits 0.8 s for the button to grow in; a tap on it opens the sheet, a tap on the dim closes.
+  const [advanceGuide, setAdvanceGuide] = useState(false)
+  // Pills pad too (11 Dec, the user). Setting "Advance tip (FTUX)": first time (once per visit) · every time (testing) · off.
+  const advanceTip = useFlowOption('us-stocks', 'advanceTip', 'once')
+  useEffect(() => {
+    if (!(cleanPad || pillsPad) || advanceTip === 'off' || (advanceTip === 'once' && advanceGuideSeen)) return
+    const t = window.setTimeout(() => { advanceGuideSeen = true; setAdvanceGuide(true) }, 800)
+    return () => window.clearTimeout(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleanPad, pillsPad, advanceTip])
   const tpslBlock = useRef<(() => void) | null>(null)
   const turnSl = (on: boolean) => {
     // US, fractional shares: no stop loss. The switch stays off and only the red line shows, shaking (24 Nov, user).
@@ -42972,11 +44773,15 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     if (!slGuideSeen) { slGuideSeen = true; setSlGuide(true) }
   }
   // The unit the field is showing; `value` is always kept in the config's own unit (config.mode).
-  // Indian stocks: quantity only — the pad shows shares, no Amount / Shares switch (24 Nov, user).
+  // Indian stocks open on shares; the Amount / Shares switch turns it to ₹ (9 Dec, the user; was shares only).
+  // DASH's Apply opens the Limit pad at DASH's price with the same quantity (read once, then cleared).
+  const [dashFrom] = useState(() => (india && config.type === 'limit' ? dashCarry() : null))
+  useEffect(() => { if (dashFrom) setDashCarry(null) }, [dashFrom])
   const [mode, setMode] = useState<PadMode>(india ? 'shares' : config.mode)
-  const [value, setValue] = useState(config.value)
-  const [amountText, setAmountText] = useState(config.value ? String(Number(config.value.toFixed(4))) : '')
-  const [pcts, setPcts] = useState(() => (config.prices ?? []).map((price) => price.pct))
+  // `value` is in the config's unit: shares, or ₹ (then the shares × DASH's price, a hair over so it floors to the count).
+  const [value, setValue] = useState(dashFrom ? (config.mode === 'amount' ? dashFrom.qty * al(config.stock.price, dashFrom.pct) + 0.001 : dashFrom.qty) : config.value)
+  const [amountText, setAmountText] = useState(dashFrom ? String(dashFrom.qty) : config.value ? String(Number(config.value.toFixed(4))) : '')
+  const [pcts, setPcts] = useState(() => (config.prices ?? []).map((price, i, all) => (dashFrom && i === all.length - 1 ? dashFrom.pct : price.pct)))
   // The field the keypad types into: the amount, or a price card (its index). Tapping a field picks it; the blue caret
   // shows on that one. A typed price is kept as text while you type and sets its % (the Stepper follows).
   const [active, setActive] = useState<'amount' | number>('amount')
@@ -42989,6 +44794,12 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   // Read once: cleared after mount (not in the initializer, which React may run twice).
   useEffect(() => { keypadOnSwitch = null }, [])
   const [keypad, setKeypad] = useState(startKeypad)
+  // Boost (the leverage card, Delivery · Market · NSE): on, the pad shows how far the quantity is boosted — a "4x" tag
+  // right of the quantity and in the Buy button (1 Dec, user, from production's "1 (x2.5)").
+  const [boostOn, setBoostOn] = useState(false)
+  const boostShown = india && indian.product === 'delivery' && indian.exchange === 'NSE' && config.type === 'market' && lot === 1 // no Boost on SME stocks (10 Dec, the user)
+  const boosted = boostShown && boostOn && mode !== 'amount'
+  const boostTag = <span className={styles.boostTag}>{`x${LEVERAGE}`}</span>
   // Flow option "Order pad": us · SL only, no leverage (the default); india · leverage card + TP/SL + trailing..
   const padVersion = usePadVersion()
   const keypadRef = useRef(startKeypad)
@@ -42998,18 +44809,46 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     setKeypad(open)
   }
 
-  const prices = pcts.map((pct) => al(config.stock.price, pct))
+  // Typed prices count exactly as typed (11 Dec: so prod's price checks — tick, > 0, circuit — can be hit); the % steppers
+  // land on the ₹0.05 tick on the Indian pad, so the pad's own prices never show a tick error.
+  const [typedPrices, setTypedPrices] = useState<(number | undefined)[]>([])
+  const prices = pcts.map((pct, i) => typedPrices[i] ?? (config.currency === 'inr' ? toTick(al(config.stock.price, pct)) : al(config.stock.price, pct)))
   // The price one share costs: market price, or the last price field (limit / SL limit).
   const unitPrice = config.type === 'market' ? config.stock.price : slAtMarket ? prices[0] : (prices[prices.length - 1] ?? config.stock.price)
   // Indian stocks trade in whole shares: an amount shown as shares rounds down.
-  const toShares = (amount: number) => (india ? Math.floor(amount / unitPrice) : Number((amount / unitPrice).toFixed(4)))
+  // Whole shares for Indian stocks; SME whole lots (10 Dec: an amount switched to quantity drops to the lots it buys).
+  const toShares = (amount: number) => (india ? Math.floor(amount / unitPrice / lot) * lot : Number((amount / unitPrice).toFixed(4)))
   const shown = (m: PadMode) => (m === config.mode ? value : m === 'shares' ? toShares(value) : Number((value * unitPrice).toFixed(2)))
   const current = shown(mode)
+  // SME: a fixed label above the number, where the Shares / Amount switch sits — the lot size, not a live count of lots
+  // (9 Dec, the user: "Quantity (1 lot = …)", don't update it as the quantity changes).
+  const lotLine = lot > 1 ? `Quantity (1 lot = ${lot.toLocaleString('en-IN')})` : undefined
   const setShown = (next: number) => setValue(mode === config.mode ? next : config.mode === 'amount' ? next * unitPrice : next / unitPrice)
 
   const tpslFeatures = padVersion === 'india' ? TPSL_INDIA : TPSL_US
   const tpslOrder = { symbol: config.stock.symbol, ltp: config.stock.price, change: config.stock.change, qty: config.mode === 'shares' ? value : unitPrice ? value / unitPrice : 0, entry: unitPrice }
   const tpslFractional = tpslOrder.qty > 0 && !Number.isInteger(Number(tpslOrder.qty.toFixed(4)))
+  // Stock situation (flow option, 11 Dec): T2T, illiquid, under watch, pledged, next-day sell — prod's notes, toasts and
+  // confirm dialogs. The circuit check runs only while NSE is open.
+  const situation = useFlowOption('us-stocks', 'padSituation', 'normal') as StockSituation
+  // The pad's toast (a tapped Intraday on a T2T stock, the Intraday margin): floats above the dock, gone after 4 s.
+  const [padToast, setPadToast] = useState<string | null>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+  // The pad toast (5x margin…) floats under the top bar, blue (discover) with a ✕ (11 Dec, the user).
+  // L3 gap: a floating Aerobar has no ✕, so an L3 ghost icon Button sits over its right end.
+  const padToastNode = padToast && (
+    <div className={styles.padToast}>
+      <Aerobar type="discover" floating placement="inline" icon={false} heading={padToast} />
+      <Button variant="ghost" size="sm" className={styles.padToastClose} iconLeft={<Icon icon={msClose} />} aria-label="Dismiss" onClick={() => { window.clearTimeout(toastTimer.current); setPadToast(null) }} />
+    </div>
+  )
+  const showPadToast = (text: string) => {
+    setPadToast(text)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setPadToast(null), 4000)
+  }
+  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
+  if (india) { setIndianPadSituation(situation); setIndianPadMarketOpen(!padMarket.queued) }
   const derived: Derived = config.derive(value, prices, mode, { usd: money, inr: (n) => inr(n) })
   // What the order is worth in the pad's currency (the field is kept in the config's unit), for the ₹ on the Buy / Sell button.
   const orderValue = config.mode === 'amount' ? value : value * unitPrice
@@ -43017,41 +44856,116 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const required = (order: number) => (india ? requiredFor(order, indian.product) : order * CHARGE_FACTOR)
   // Buying for more than the balance (the order + charges, = Req.): the button becomes "Add money" — no amount on it
   // (19 Nov, the user's call) — and goes to Add money (M01). Whole again under the balance: back to Buy.
-  const balance = config.side === 'buy' ? Number(config.avail.replace(/[^\d.]/g, '')) : NaN
-  const short = config.side === 'buy' && required(orderValue) > balance
+  const balance = config.side === 'buy' ? Number(avail.replace(/[^\d.]/g, '')) : NaN
+  // Boost on (MTF): the wallet buys LEVERAGE× as much, so the order only needs 1/LEVERAGE of it.
+  const leverage = boosted && boostShown ? LEVERAGE : 1 // SME: no Boost, so never leveraged even if it was on for another stock
+  setIndianPadLeverage(leverage)
+  const short = config.side === 'buy' && required(orderValue) / leverage > balance
+  // Indian pad: smart pills from the wallet, the price and what's held (smartChips.ts; 9 Dec, the user). A tap sets the
+  // field; no pill stays selected (9 Dec, the user).
+  const lakhs = (n: number) => (n >= 1e5 && n % 1e5 === 0 ? `₹${n / 1e5}L` : n >= 1000 && n % 1000 === 0 ? `₹${n / 1000}K` : formatInr(n, { decimals: 0 }))
+  const smart = india
+    ? percentChips({ lot, maxQty: padMaxQty(), side: config.side === 'sell' ? 'sell' : 'buy', mode, price: unitPrice, required, balance: config.side === 'buy' ? balance : 0, leverage, held: config.side === 'sell' ? Math.floor(Number(String(config.avail).replace(/[^\d.]/g, ''))) : 0, money: lakhs })
+    : null
   // Quick chips for the mode on screen. A buy pad keeps a row of 4 in both modes so the layout doesn't jump when the
   // amount ⇄ shares switch flips (20 Nov, the user's call): shares get +1 / +5 / +10 / +20; an amount the pad has no
   // chips for gets +$10 / +$50 / +$100 / Max (Max = what the balance buys after charges). The pad's own chips win.
-  const chips: PadChip[] | undefined =
-    mode === config.mode && config.chips
+  const chips: PadChip[] | undefined = smart
+    ? smart.chips.map((c) => ({ label: c.label, apply: () => c.value }))
+    : mode === config.mode && config.chips
       ? config.chips
       : config.side !== 'buy'
         ? undefined
         : mode === 'shares'
           ? SHARE_CHIPS
-          : [...(india ? [1000, 5000, 10000] : [10, 50, 100]).map(addAmountChip), { label: 'Max', apply: () => balance / required(1) }]
+          : [...[10, 50, 100].map(addAmountChip), { label: 'Max', apply: () => balance / required(1) }]
   const ctaInr = !india && orderValue > 0 && !short ? formatInr(orderValue * rate, { decimals: 0 }) : undefined
-  const ctaLabel = short ? 'Add money' : config.cta.label
+  // KYC pending (9 Dec): nothing can be bought or sold yet; the button finishes KYC instead.
+  const kycGate = india && kycPending
+  const ctaLabel = kycGate ? 'Complete KYC' : short ? 'Add money' : config.cta.label
   // Indian pad: the button says how many shares it places, "Buy 22 QTY" (27 Nov, user: the number typed had no label).
-  const ctaQty = india && !short && mode === 'shares' && Number(amountText) > 0 ? Number(amountText).toLocaleString('en-IN') : undefined
+  // 9 Dec, the user: the quantity shows in the amount mode too (the whole shares the amount buys).
+  const orderShares = mode === 'shares' ? Number(amountText) : Math.floor(tpslOrder.qty)
+  // DASH (11 Dec; prod's order_pad_dash.dart, PadDash.tsx): a floating helper above the dock on the Indian pad that offers
+  // a cheaper limit price. Shown on a new Buy order (not the sell pad's TP/SL tab, not with the stop loss switch on, not on
+  // SME stocks): on Market, and on Limit only once a DASH price is applied. Flow option "DASH on the pad": On · Error
+  // (the price never comes: Retry) · Off.
+  const dashOption = useFlowOption('us-stocks', 'padDash', 'on')
+  const padMarketNow = usePadMarket()
+  const [dashPhase, setDashPhase] = useState<PadDashPhase>(dashFrom ? 'applied' : padMarketNow.queued ? 'amo' : 'intro')
+  const [dashHidden, setDashHidden] = useState(false)
+  const dashShown = dashOption !== 'off' && india && config.side === 'buy' && !sellTpslTab && !slOn && lot === 1 && !dashHidden &&
+    (config.type === 'market' || (config.type === 'limit' && dashPhase === 'applied'))
+  const dashTimer = useRef(0)
+  useEffect(() => () => clearTimeout(dashTimer.current), [])
+  // Asking DASH: "Getting a smart price for you", then the price (or, on the Error setting, Retry). Sample: 1.2 s.
+  const askDash = () => {
+    if (padMarketNow.queued) return
+    clearTimeout(dashTimer.current)
+    setDashPhase('loading')
+    dashTimer.current = window.setTimeout(() => setDashPhase(dashOption === 'error' ? 'error' : 'suggest'), 1200)
+  }
+  // DASH's price: 0.4% under the market price, on the 0.05 tick (sample; prod gets it from DASH's analysis). The saving is
+  // on the whole quantity, × the leverage with Boost on (prod: × the stock's MTF multiplier).
+  const dashPrice = dashFrom ? al(config.stock.price, dashFrom.pct) : Math.floor(config.stock.price * 0.996 * 20) / 20
+  const dashSavings = dashFrom ? dashFrom.saved : Math.max(0, (config.stock.price - dashPrice) * orderShares * (boosted ? LEVERAGE : 1))
+  // A quantity over 1 on open: DASH asks by itself after 200 ms (prod).
+  // Prototype (11 Dec, the user): DASH never asks by itself — prod asks on open (quantity > 1) and when the keypad
+  // closes; here only a tap on the orb opens it and asks. Dev builds prod's auto-ask.
+  // The quantity changed after a price came: ask again (the saving changes with it).
+  useEffect(() => {
+    if (dashPhase === 'suggest' && orderShares <= 0) setDashPhase('intro')
+  }, [orderShares]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Apply: a Limit order at DASH's price, same quantity. Revert: back to Market.
+  const applyDash = () => {
+    const target = config.to?.limit
+    if (!target) return
+    setDashCarry({ pct: (dashPrice / config.stock.price - 1) * 100, qty: orderShares, saved: dashSavings })
+    keypadOnSwitch = keypadRef.current
+    leaveTo(target)
+  }
+  const revertDash = () => {
+    const target = config.to?.market
+    if (target) { keypadOnSwitch = keypadRef.current; leaveTo(target) }
+  }
+  const ctaQty = india && !short && orderShares > 0 ? orderShares.toLocaleString('en-IN') : undefined
   // Nothing entered (amount or shares at 0): Buy / Sell is disabled until there is (20 Nov, the user's call). Only the
   // button that places the order: Add money (an empty wallet) stays live.
   const placesOrder = config.cta.label === 'Buy' || config.cta.label === 'Sell'
-  const ctaDisabled = short
+  // Indian pad (11 Dec, prod): any quantity / price / trigger error, or an illiquid stock, disables Buy / Sell. Money
+  // errors don't: they turn the dock into Add money (or Buy what the balance covers + Add money).
+  const ctaDisabled = kycGate
+    ? false
+    : (india && placesOrder && (derived.blocked || (Boolean(derived.error) && !short))) ? true
+    : short
     ? false
     : (placesOrder && !(value > 0)) || (typeof config.cta.disabled === 'function' ? config.cta.disabled(derived) : config.cta.disabled)
   const goTo = (key: keyof NonNullable<OrderPadConfig['to']>) => (config.to?.[key] ? () => go(config.to![key]!) : undefined)
-  const onCta = short ? () => go(ADD_MONEY) : goTo('cta')
+  // Indian pad: Add money is the ₹ one (the first-deposit offer before any money; 9 Dec), not the US wallet's.
+  const placeNow = goTo('cta')
+  // A surveillance or T2T stock asks "Are you sure?" before placing (prod's confirm dialogs, 11 Dec).
+  const [confirmPlace, setConfirmPlace] = useState(false)
+  const confirmText = india ? placeConfirm() : undefined
+  const placeOrder = placeNow && (confirmText ? () => setConfirmPlace(true) : placeNow)
+  const onCta = kycGate ? () => go('kyc-01') : short ? () => go(india ? (newUser ? 'deposit-28' : 'deposit-09') : ADD_MONEY) : placeOrder && (() => {
+    // Placed at DASH's price: the result page shows the DASH success (OrderResultV2), with this saving.
+    setDashOrder(dashShown && dashPhase === 'applied' ? { saved: dashSavings } : null)
+    // Indian pad: the order as placed, for the processing and result screens (in ₹, this stock).
+    if (india) setLastInOrder({ sym: config.stock.symbol, name: stockName, side: config.side === 'sell' ? 'sell' : 'buy', qty: Math.floor(tpslOrder.qty), price: unitPrice, type: config.type === 'market' ? 'Market' : config.type === 'limit' ? 'Limit' : 'Stop loss', validity: validityOn ? validityLabel : 'Day' })
+    placeOrder()
+  })
   // Buying more than the balance covers, with some balance (27 Nov, user; the live Indian pad): the dock splits into
   // "Buy <what the balance buys>" (secondary, places that smaller order) and Add money (brand). Shares on the Indian pad
   // and in the shares mode ("Buy 356 qty"); the amount in the amount mode ("Buy $412.30"). Nothing affordable → Add money alone.
-  const affordableShares = unitPrice > 0 ? (india ? Math.floor(balance / required(unitPrice)) : Math.floor((balance / required(unitPrice)) * 10000) / 10000) : 0
+  // SME: whole lots only (9 Dec).
+  const affordableShares = unitPrice > 0 ? (india ? (lot > 1 ? Math.min(Math.floor(balance / required(unitPrice * lot)) * lot, padMaxQty() ?? Infinity) : Math.floor(balance / required(unitPrice))) : Math.floor((balance / required(unitPrice)) * 10000) / 10000) : 0
   const affordableAmount = Math.floor((balance / required(1)) * 100) / 100
   const partial = short && balance > 0 && (mode === 'shares' ? affordableShares > 0 : affordableAmount > 0)
-  // 30 Nov, the user: "QTY" smaller than the count (styles.qty).
-  const partialLabel = mode === 'shares' ? <>Buy {affordableShares.toLocaleString('en-IN')}<span className={styles.qty}> QTY</span></> : `Buy ${money(affordableAmount)}`
+  // 30 Nov, the user: "QTY" smaller than the count (styles.qty); 1 Dec, the user: in small case, "qty".
+  const partialInShares = mode === 'shares' || india
+  const partialLabel = partialInShares ? <>Buy {affordableShares.toLocaleString('en-IN')}<span className={styles.qty}> qty</span></> : `Buy ${money(affordableAmount)}`
   const onPartial = () => {
-    setValue(config.mode === 'amount' ? (mode === 'shares' ? affordableShares * unitPrice : affordableAmount) : mode === 'shares' ? affordableShares : affordableAmount / unitPrice)
+    setValue(config.mode === 'amount' ? (partialInShares ? affordableShares * unitPrice : affordableAmount) : partialInShares ? affordableShares : affordableAmount / unitPrice)
     // The pad's own order target; a pad whose button is always Add money (T04 Short of money) places it via Order processing.
     go(config.cta.label === 'Buy' && config.to?.cta ? config.to.cta : tradeIds.T12)
   }
@@ -43061,6 +44975,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const onReq = goTo('req') ?? (() => setFeesOpen(true))
 
   const textOf = (n: number) => (n ? String(Number(n.toFixed(4))) : '') // no float noise (31227.9999999996 → 31228)
+  // A pad with no switch types a quantity (Indian Limit / SL, 11 Dec): an amount carried in falls back to shares.
+  useEffect(() => { if (!modeSwitch && india && mode === 'amount') switchMode() }, [modeSwitch]) // eslint-disable-line react-hooks/exhaustive-deps
   const switchMode = () => {
     const next: PadMode = mode === 'amount' ? 'shares' : 'amount'
     setAmountText(textOf(shown(next)))
@@ -43085,6 +45001,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       if (text === undefined) return
       setPriceDraft(text)
       const price = Number(text) || 0
+      if (india) setTypedPrices((all) => { const next = [...all]; next[active] = price; return next })
       // The price sets its % from the last price (not rounded, so the card shows exactly what was typed).
       if (price > 0) setPcts((all) => all.map((old, j) => (j === active ? (price / config.stock.price - 1) * 100 : old)))
       return
@@ -43150,7 +45067,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     <Actionbar
       headingLevel={1}
       className={[styles.bar, india && styles.barTabs].filter(Boolean).join(' ')}
-      onBack={() => back(config.back)}
+      onBack={() => back(padBack)}
       title={
         // Spans, not Stack: the title sits inside the Actionbar's <h1>, where L3's block-level Stack isn't valid.
         // L3 gap: Actionbar has no centred "logo + symbol over price" title.
@@ -43158,7 +45075,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         // in front of both the name and the price.
         tpslCard === 'v4' || tpslCard === 'v7' ? (
           <span className={styles.contractRow}>
-            <Avatar src={logo} initials={config.stock.symbol.slice(0, 1)} size={32} />
+            {/* The logo is hidden (10 Dec, the user): name and price only, right after the back button. */}
             <span className={styles.contract} data-align="start">
               <span className={styles.contractName}>
                 <span className={styles.contractTitle}>{stockName}</span>
@@ -43188,24 +45105,47 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       // Indian pad: the exchange switch (NSE ⇄ BSE), as the production pad's top right.
       // TP/SL card V4: the settings button (opens the TP/SL sheet) at the right, on both pads; the Indian pad's NSE ⇄ BSE left of it.
       actions={
-        tpslCard === 'v7' ? (
+        pillsPad ? (
+          // V3 · two pills: NSE ⇄ BSE, then Advance (validity, disclosed qty) as a round labelled button; a dot when the
+          // validity is away from its default.
+          <>
+            {tpslCard !== 'v7' && exchangeSwitch /* V7 has it after the name */}
+            <Button
+              size="sm"
+              variant="tertiary"
+              aria-label="Advance: validity, disclosed quantity"
+              className={styles.settingsRound}
+              data-advance-entry
+              iconLeft={<Badge dot={validityOn && validityValue !== validityDefault} color="discover" label="Changed from default"><Icon icon={msTune} size={16} /></Badge>}
+              onClick={() => advanceOpen.current?.()}
+            >
+              Advance
+            </Button>
+          </>
+        ) : cleanPad ? (
+          // Clean pad: one settings button (tune, L3 tertiary small, icon only) — TP/SL, Validity, Disclosed quantity in one
+          // sheet. A dot when something there is set away from its default. NSE ⇄ BSE stays where the TP/SL card puts it.
+          <>
+            {tpslCard !== 'v7' && tpslCard !== 'v4' && exchangeSwitch}
+            {tpslCard === 'v4' && exchangeSwitch}
+            <Tooltip content={gtdHint.text} placement="bottom" open={gtdHint.open} onClose={gtdHint.onClose} className={styles.gtdHint}>
+            <Button
+              size="sm"
+              variant="tertiary"
+              aria-label="Advance: TP/SL, validity, disclosed quantity"
+              className={styles.settingsRound}
+              data-advance-entry
+              iconLeft={<Badge dot={tpslSet || (validityOn && validityValue !== validityDefault)} color="discover" label="Changed from default"><Icon icon={msTune} size={16} /></Badge>}
+              onClick={() => { hideGtdHint(); advanceOpen.current?.() }}
+            >
+              {/* Rolls through what's inside, once, back to Advance (11 Dec, the user). */}
+              <RotatingLabel words={['Advance', 'TP/SL', 'Validity', 'Disclosed qty']} />
+            </Button>
+            </Tooltip>
+          </>
+        ) : tpslCard === 'v7' ? (
           // V7 (23 Nov, user): V4's top bar with a labelled L3 Switch in place of the settings button.
           <>
-            {/* Share, as the live app's pad (26 Nov, user): an L3 ghost action, then a hairline, then the TP/SL switch.
-                EDGE CASE: in the live app it shows only on some (internal staff) accounts, not for a normal user; the
-                condition and what it shares are unknown (maybe internal testing). Developers: confirm with product and
-                show it only when that condition holds. The prototype hides it by default: Settings → Trade → "Share icon (edge case)". */}
-            {shareIcon && (
-              <>
-                <ActionbarAction
-                  variant="ghost"
-                  icon={msShare}
-                  label={`Share ${stockName}`}
-                  onClick={() => { navigator.share?.({ title: stockName, url: window.location.href }).catch(() => {}) }}
-                />
-                <span className={styles.barDivider} aria-hidden="true" />
-              </>
-            )}
             {/* The whole pill (text, switch and the room round them) is the tap target (24 Nov, user). Not on the
                 Indian sell pad: its TP/SL is a tab (27 Nov, user). */}
             {!sellTpslPad && (
@@ -43244,7 +45184,13 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             aria-label="Product"
             items={productsOn(indian.exchange).map((product) => ({ value: product, label: PRODUCT_LABELS[product] }))}
             value={indian.product}
-            onChange={(product) => setIndianPad({ product: product as Product })}
+            className={isT2t() ? styles.t2tTabs : undefined}
+            onChange={(product) => {
+              // T2T: Intraday is off (dimmed; L3 Tabs has no disabled tab — L3 gap), a tap says why (prod toast).
+              if (product === 'intraday' && isT2t()) { showPadToast('Intraday is disabled for this stock.'); return }
+              if (product === 'intraday') showPadToast(`You are eligible to receive ${INTRADAY_MARGIN}x margin on this stock!`)
+              setIndianPad({ product: product as Product })
+            }}
           />
         ) : undefined
       }
@@ -43258,14 +45204,14 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   // A Market order says nothing unless it's Instant.
   const notePrefix = india ? validityPrefix(indian, config.type) : config.type === 'market' ? '' : 'Day order · '
   const marketNote = marketPadNote(padMarket, config.type, config.side, derived.note)
-  const note = marketNote ? `${notePrefix}${forCurrentStock(marketNote)}` : undefined
+  const note = derived.noteTone === 'error' ? derived.note : marketNote ? `${notePrefix}${forCurrentStock(marketNote)}` : undefined
   // Indian sell pad, TP/SL tab: TP/SL Qty · Est. P/L, and Apply (not a money button: it places no trade now). Apply goes
   // back to the stock page (prototype; the live app confirms there).
   const footer = sellTpslTab ? (
     <div className={styles.dock}>
       <Stack gap="12" className={styles.dockBody}>
         {sellTpsl.funds}
-        <Button size="lg" fullWidth disabled={!sellTpsl.valid} onClick={() => back(config.back)}>{SELL_TPSL.apply}</Button>
+        <Button size="lg" fullWidth disabled={!sellTpsl.valid} onClick={() => back(padBack)}>{SELL_TPSL.apply}</Button>
       </Stack>
       <KeypadSlide open={sellTpsl.typing}>
         <Keyboard onKey={sellTpsl.onKey} decimal />
@@ -43273,10 +45219,13 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
     </div>
   ) : (
     <div className={styles.dock}>
-      <Reveal show={Boolean(note)}><p className={styles.note}>{note}</p></Reveal>
+      {dashShown && <PadDash phase={dashPhase} savings={dashSavings} price={dashPrice} onAsk={askDash} onApply={applyDash} onRevert={revertDash} onRetry={askDash} />}
+      {/* Indian pad: the market note ("NSE is open till 3:30 PM") hides while the keypad is up (11 Dec, the user). */}
+      {/* A red note (an illiquid stock) stays up with the keypad: it says why Buy is off. */}
+      <Reveal show={Boolean(note) && (!(india && keypad) || derived.noteTone === 'error')}><p className={styles.note} data-tone={derived.noteTone}>{note}</p></Reveal>
       <Stack gap="12" className={styles.dockBody}>
         <Stack direction="horizontal" justify="between" align="center" className={styles.funds}>
-          <span><span className={styles.muted}>{config.availLabel === 'Avail.' ? 'Balance:' : config.availLabel}</span> <strong><PadAmount text={config.avail} /></strong></span>
+          <span><span className={styles.muted}>{config.availLabel === 'Avail.' ? 'Balance:' : config.availLabel}</span> <strong><PadAmount text={avail} /></strong></span>
           <Stack direction="horizontal" gap="04" align="center">{reqLabel}{derived.req && <strong>{derived.req}</strong>}</Stack>
         </Stack>
         {/* One row for both states (27 Nov, user: animate it): not enough balance for the shares → the Buy button shrinks to
@@ -43295,7 +45244,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             {partial ? partialLabel : (
               <>
                 {ctaLabel}
-                {ctaQty && <>{` ${ctaQty}`}<span className={styles.qty}> QTY</span></>}
+                {ctaQty && <>{` ${ctaQty}`}<span className={styles.qty}> qty</span></>}
+                {ctaQty && boosted && <span className={styles.qty}>{` (x${LEVERAGE})`}</span>}
                 {/* The order's value in ₹ after the label ("Buy · ₹9,345"), same weight as the label, 2 smaller. */}
                 {ctaInr && <span className={styles.ctaInr}> · {ctaInr}</span>}
               </>
@@ -43307,7 +45257,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         </div>
       </Stack>
       <KeypadSlide open={keypad}>
-        <Keyboard onKey={onKey} decimal={decimals > 0} />
+        <Keyboard onKey={onKey} decimal={typeof active === 'number' || decimals > 0} />{/* a price takes paise (11 Dec) */}
       </KeypadSlide>
     </div>
   )
@@ -43425,6 +45375,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         value: pcts[i],
         onChange: (pct) => {
           setPcts((all) => all.map((old, j) => (j === i ? pct : old)))
+          setTypedPrices((all) => { const next = [...all]; next[i] = undefined; return next })
           if (active === i) { setPriceDraft(null); setFresh(true) }
         },
         min: -20,
@@ -43443,7 +45394,9 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
   const coversPosition = netPositions !== null && netPositions > 0 && config.side === 'sell'
   const noSharesError = coversPosition && !!derived.error && /no shares/i.test(derived.error)
   const fieldError = noSharesError ? false : typeof config.fieldError === 'function' ? config.fieldError(derived) : config.fieldError
-  const unitLabel = mode === 'amount' ? 'Amount' : 'Shares'
+  // SME in amount mode shows what one lot costs at the pad's price (10 Dec, the user), as quantity mode shows its size.
+  const amountLabel = lot > 1 ? `Amount (1 lot = ${formatInr(unitPrice * lot, { decimals: Number.isInteger(unitPrice * lot) ? 0 : 2 })})` : 'Amount'
+  const unitLabel = mode === 'amount' ? amountLabel : lot > 1 ? `Quantity (1 lot = ${lot.toLocaleString('en-IN')})` : india ? 'Quantity' : 'Shares' /* Indian pad: "Quantity" (10 Dec, the user) */
   const switchLabel = `${unitLabel}. Switch to ${mode === 'amount' ? 'shares' : 'amount'}`
 
   // FLAG: the order type switch is L3 Tabs (pill-group, toggle) but its choice also goes to another screen of the same page group.
@@ -43478,7 +45431,10 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       {mode === 'amount' && <span className={styles.prefix}>{symbol}</span>}
       {/* Indian pad (27 Nov, user): the big number is a share count — "QTY" in front of it, like the ₹ of an amount. */}
       {/* Hidden for now (27 Nov, user: "keep it hidden for now"): set QTY_PREFIX to true to bring it back. */}
-      {QTY_PREFIX && india && mode !== 'amount' && <span className={styles.qtyPrefix} aria-hidden="true">QTY</span>}
+      {mode !== 'amount' && (qtySymbol === 'icon' || qtySymbol === 'stack') && <span className={`${styles.qtyIcon} ${styles.qtySide}`} aria-hidden="true"><Icon icon={qtySymbol === 'stack' ? msStacks : msCandlestickChart} size={24} /></span>}
+      {mode !== 'amount' && qtySymbol === 'logo' && <span className={`${styles.qtyLogo} ${styles.qtySide}`} aria-hidden="true"><Avatar src={logo} initials={config.stock.symbol.slice(0, 1)} size={32} /></span>}
+      {mode !== 'amount' && qtySymbol === 'times' && <span className={`${styles.prefix} ${styles.qtySide}`} aria-hidden="true">×</span>}
+      {(QTY_PREFIX || qtySymbol === 'qty' || qtySymbol === 'symbol') && mode !== 'amount' && <span className={styles.qtyPrefix} aria-hidden="true">{qtySymbol === 'symbol' ? config.stock.symbol : 'QTY'}</span>}{/* V9: the stock's short name in QTY's place (10 Dec, the user) */}
       <input
         className={styles.amount}
         {...keypadFieldProps()}
@@ -43489,27 +45445,31 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         autoComplete="off"
         aria-label={mode === 'amount' ? (india ? 'Amount in rupees' : 'Amount in dollars') : 'Number of shares'}
         placeholder="0"
-        value={amountText}
-        size={Math.max(amountText.length, 1)}
+        value={groupTyped(amountText, india)}
+        size={Math.max(groupTyped(amountText, india).length, 1)}
         onChange={() => undefined}
       />
       {keypad && active === 'amount' && <span className={styles.caret} aria-hidden="true" />}
+      {mode !== 'amount' && qtySymbol === 'unit' && <span className={styles.qtyUnit} aria-hidden="true">{Number(amountText) === 1 ? 'share' : 'shares'}</span>}
+      {boosted && boostTag}
     </label>
   )
   // The amount section and its chips, drawn in the body or (V5) together in a bounding box.
   const amountSection = (
-    <Stack gap="08" align="center">
+    <Stack gap="08" align="center" className={india ? styles.amountNoPills : undefined}>{/* 24 above the label, pills or not (10 Dec, the user) */}
       {/* V3: Amount / Shares and the validity sit together above the amount, each hugging its label (20 Nov, the user's
           call); when a label changes size the row re-centres with a slide (switchRowRef). */}
       {/* Appears / leaves with the order (the sell pad's TP/SL tab has no validity): it makes room for itself (Reveal, 27 Nov, user). */}
-      <Reveal show={validityPlace === 'v3' && ((config.toggle && !india) || validity)} space="08" align="center">
+      <Reveal show={validityPlace === 'v3' && (modeSwitch || validity || Boolean(lotLine) || qtyOnlyLabel)} space="08" align="center" className={validityPlace === 'v3' && (modeSwitch || validity || lotLine || qtyOnlyLabel) ? styles.switchReveal : undefined}>
         <Stack direction="horizontal" align="center" gap="12" className={styles.switchRow} ref={switchRowRef}>
-          {config.toggle && !india && ( /* Indian stocks: shares only, no switch (24 Nov, user) */
-            <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel}>
+          {lotLine && !modeSwitch && <span className={styles.lotLabel}>{lotLine}</span>}{/* SME: the switch carries it (10 Dec) */}
+          {qtyOnlyLabel && !lotLine && <span className={[styles.qtyStatic, unitFontClass].filter(Boolean).join(' ')}>Quantity</span>}
+          {modeSwitch && (
+            <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel} className={unitFontClass}>
               {unitLabel}
             </Select>
           )}
-          {config.toggle && !india && validity && <span className={styles.trackDivider} aria-hidden />}
+          {modeSwitch && validity && <span className={styles.trackDivider} aria-hidden />}
           {validity && (
             <Select size="sm" subtle icon="swap" onClick={onValidity} aria-label={`Validity ${validityLabel}. Switch to ${validityNext}`}>
               {validityLabel}
@@ -43518,14 +45478,19 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         </Stack>
       </Reveal>
       {amountField}
+      {/* Shares symbol V5: what the number is, under it — lots for SME, shares otherwise. */}
+      <Reveal show={mode !== 'amount' && qtySymbol === 'lots'} space="04" align="center">
+        <p className={styles.qtyUnder}>{lot > 1 ? `${(Number(amountText) / lot).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${Number(amountText) === lot ? 'lot' : 'lots'}` : Number(amountText) === 1 ? 'share' : 'shares'}</p>
+      </Reveal>
       <Reveal show={netPositions !== null} space="08" align="center">
         <p className={styles.netPositions}>Net Positions: {netPositions !== null && netPositions > 0 ? '+' : ''}{netPositions}</p>
       </Reveal>
-      {config.toggle && !india && validityPlace !== 'v3' && (
-        <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel}>
+      {modeSwitch && validityPlace !== 'v3' && (
+        <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel} className={unitFontClass}>
           {unitLabel}
         </Select>
       )}
+      {qtyOnlyLabel && validityPlace !== 'v3' && <span className={[styles.qtyStatic, unitFontClass].filter(Boolean).join(' ')}>{lotLine ?? 'Quantity'}</span>}
     </Stack>
   )
   // V8 / V9: a "Set TP/SL" pill like the chips; hidden once TP/SL is set — its card is at the bottom (24 Nov, user).
@@ -43541,7 +45506,10 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
       onChange={() => tpslOpen.current?.()}
     />
   )
-  const chipTabs = chips && (
+  // Under the pills: the per-order cap or "1 share needs ₹X" (smart.note), and for SME how many lots the field holds.
+  const chipNotes = smart?.note ?? ''
+  const chipNote = chipNotes ? <p className={styles.chipNote}>{chipNotes}</p> : null
+  const chipRow = smart && !smart.chips.length ? null : chips && (
       <Tabs
         appearance="pill"
         size={amountCard ? 'sm' : 'md'} // V8: small pills, left in the card (23 Nov, user)
@@ -43556,15 +45524,18 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
         }}
       />
   )
+  const chipTabs = noPills ? null : chipRow && chipNote ? <Stack gap="08" align="center">{chipRow}{chipNote}</Stack> : chipRow ?? chipNote
 
   return (
-    <Phone label={forCurrentStock(config.label)} header={header} footer={footer} gesture="none" topLine
+    <Phone label={forCurrentStock(config.label)} header={<>{header}{padToastNode}</>} footer={footer} gesture="none" topLine
       // V7's first-time stop loss guide: over the whole page (top bar and dock too).
-      overlay={slGuide ? <SlGuide title={(padVersion === 'india' ? TPSL_INDIA : TPSL_US).title} onClose={() => setSlGuide(false)} /> : undefined}>
+      overlay={slGuide ? <SlGuide title={(padVersion === 'india' ? TPSL_INDIA : TPSL_US).title} onClose={() => setSlGuide(false)} />
+        : advanceGuide ? <SlGuide title="Advance" target="[data-advance-entry]" hint={pillsPad ? 'New! Validity and disclosed qty are here' : 'New! TP/SL, validity and more are here'} placement="bottom" round dimCloses onClose={() => setAdvanceGuide(false)} />
+        : undefined}>
       <Stack
         gap="16"
         align="center"
-        className={amountBox || amountCard ? `${styles.body} ${styles.bodyTight}` : styles.body}
+        className={amountBox || amountCard ? `${styles.body} ${styles.bodyTight}` : india ? `${styles.body} ${styles.bodyIndia}` : styles.body}
         inert={backdrop || undefined}
         ref={bodyRef}
       >
@@ -43607,6 +45578,14 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
               )}
             </>
           )}
+          {/* Share (9 Dec, the user: moved from the top bar to the right of Market / Limit / SL): an L3 ghost icon button at
+              the row's right edge, out of the flow, so the order types stay centred. EDGE CASE (26 Nov): in the live app it
+              shows only on some (internal staff) accounts; the condition and what it shares are unknown. Developers:
+              confirm with product. The prototype hides it by default: Settings → Trade → "Share icon (edge case)". */}
+          {shareIcon && (
+            <Button size="md" variant="ghost" raised="none" className={styles.shareAction} iconLeft={<Icon icon={msShare} size={16} />} aria-label={`Share ${stockName}`}
+              onClick={() => { navigator.share?.({ title: stockName, url: window.location.href }).catch(() => {}) }} />
+          )}
         </Stack>
         {sellTpslTab ? (
           <Stack gap="16" align="stretch" className={styles.fields} ref={fields}>{sellTpsl.body}</Stack>
@@ -43620,7 +45599,7 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
             <PriceFieldBox className={[styles.amountBox, styles.amountCard, amountGlow && styles.amountGlow].filter(Boolean).join(' ')}>
               <Stack gap="12" align="stretch">
                 <Stack direction="horizontal" align="center" justify="between" gap="12">
-                  {config.toggle && !india ? (
+                  {modeSwitch ? (
                     <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={`${mode === 'amount' ? 'Amount' : 'Quantity'}. Switch to ${mode === 'amount' ? 'quantity' : 'amount'}`}>
                       {mode === 'amount' ? 'Amount' : 'Quantity'}
                     </Select>
@@ -43653,12 +45632,12 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
                     <span className={styles.qtyLabel}>Quantity</span>
                     {/* Amount / Shares and the validity side by side, a divider between (23 Nov, user). */}
                     <Stack direction="horizontal" align="center" gap="12">
-                      {config.toggle && !india && (
-                        <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel}>
+                      {modeSwitch && (
+                        <Select size="sm" subtle icon="swap" onClick={switchMode} aria-label={switchLabel} className={unitFontClass}>
                           {unitLabel}
                         </Select>
                       )}
-                      {config.toggle && !india && validity && validityPlace === 'v3' && <span className={styles.trackDivider} aria-hidden />}
+                      {modeSwitch && validity && validityPlace === 'v3' && <span className={styles.trackDivider} aria-hidden />}
                       {validity && validityPlace === 'v3' && ( /* V1 / V2 keep it by the order types */
                         <Select size="sm" subtle icon="swap" onClick={onValidity} aria-label={`Validity ${validityLabel}. Switch to ${validityNext}`}>
                           {validityLabel}
@@ -43685,8 +45664,8 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
           ) : amountSection}
           {/* The part that changes with the order type (chips, prices, SL): it dissolves — drops + fades out, rises + fades
               in (19 Nov, the user's call: only this part moves; the tabs, the amount and the dock stay put). */}
-          <Stack gap="16" align="center" className={styles.fields} ref={fields}>
-          {!amountBox && !amountCard && chipTabs}
+          <Stack gap="16" align="center" className={noPills ? `${styles.fields} ${styles.fieldsNoPills}` : styles.fields} ref={fields} data-has-error={(Boolean(derived.error) && !noSharesError) || undefined}>
+          {!amountBox && !amountCard && chipTabs && (india ? <Stack align="center" className={styles.pillsEnd}>{chipTabs}</Stack> : chipTabs)}{/* Indian pad: 24 under the pills (10 Dec, the user) */}
           {/* No helper line under the amount: the order's ₹ value is in the Buy / Sell button. Only an error shows here. */}
           {/* Errors and cards that come and go with a value or a toggle make room for themselves (Reveal, 27 Nov, user). */}
           <Reveal show={Boolean(derived.error) && !noSharesError} space="16" align="center">
@@ -43694,8 +45673,20 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
           </Reveal>
           {/* Indian pad, Delivery Market on NSE only (production: "Boost returns by 4X"; leverage is MTF, which BSE doesn't
               have): Minted's leverage card (Enable leverage upto 2x / 3x / 4x). */}
-          <Reveal show={india && indian.product === 'delivery' && indian.exchange === 'NSE' && config.type === 'market'} space="16" align="center">
-            <LeverageCard />
+          <Reveal show={boostShown && ((boostLayout === 'v1' && !cleanPad) || (cleanPad && cleanBoostCard))} space="16" align="center">
+            <LeverageCard on={boostOn} onChange={setBoostOn} plain={boostPlain} />
+          </Reveal>
+          {/* Clean pad: Boost as a small pill — bolt, "Boost 4x", a small Switch; the whole pill toggles it. With it on, the
+              warning line (opens the explainer) under it. */}
+          <Reveal show={boostShown && cleanPad && !cleanBoostCard} space="16" align="center">
+            <Stack gap="08" align="center">
+              <label className={styles.boostPill} data-on={boostOn || undefined} onPointerDown={(e) => e.preventDefault()}>
+                <Icon icon={msBoltFill} size={16} className={styles.boostPillIcon} />
+                <span>Boost <span className={styles.boostPillX}>{`${LEVERAGE}x`}</span></span>
+                <Switch size="sm" checked={boostOn} onChange={(e) => turnBoost(e.target.checked)} aria-label={`Boost returns by ${LEVERAGE}x`} />
+              </label>
+              <Reveal show={boostOn} align="center"><LeverageInfo /></Reveal>
+            </Stack>
           </Reveal>
           {/* Price cards (flow option "Price cards"): one card holding every price, a line between (merged, the default),
               or a card per price (separate, the earlier design, kept for A/B). */}
@@ -43707,25 +45698,89 @@ function OrderPadV2Body({ config, backdrop, sheet }: PadProps) {
           {/* Every order type (Market, Limit, SL), under the prices on Limit / SL: the TP/SL card and sheet (Tpsl.tsx), one
               design for both pads (20 Nov, the user's call); the flow option "Order pad" picks what it offers — Indian:
               TP/SL + trailing; US: Stop loss only, none on fractional shares ($100 of NVDA = 0.64 shares: a red line under it). */}
+          <PadCardPlain.Provider value={boostPlain}>{/* TP/SL card's bg follows Boost's (11 Dec) */}
           <TpslControl
             order={tpslOrder}
             features={padVersion === 'india' ? TPSL_INDIA : TPSL_US}
             fractional={tpslFractional}
             openRef={tpslOpen}
-            on={tpslCard === 'v7' ? slOn : undefined}
+            on={tpslCard === 'v7' && !cleanPad && !pillsPad ? slOn : undefined}
+            settingsOnly={cleanPad || pillsPad}
+            clearRef={tpslClear}
             onOnChange={setSlOn}
             blockRef={tpslBlock}
             onSetChange={setTpslSet}
           />
-          {/* Indian sell pad: "Advance options" at the far bottom, under the prices and TP/SL (27 Nov, user) → Disclosed
-              quantity (DisclosedQty.tsx): the sheet, then an applied card in the pill's place. */}
-          {sellTpslPad && <DisclosedQtyControl orderQty={Number(amountText) || 0} />}
+          </PadCardPlain.Provider>
+          {/* Indian pad, Buy and Sell (Sell 27 Nov; Buy too 1 Dec, the user): "Advance options" at the far bottom, under the
+              prices and TP/SL → Disclosed quantity (DisclosedQty.tsx): the sheet, then an applied card in the pill's place. */}
+          {india && <DisclosedQtyControl hint={cleanPad || pillsPad || (boostShown && boostLayout !== 'v1') ? undefined : gtdHint} pill={!cleanPad && !pillsPad && !(boostShown && boostLayout !== 'v1')} tpsl={cleanPad ? { title: TPSL_INDIA.title, status: tpslSet ? 'Edit' : 'Set', onOpen: () => tpslOpen.current?.() } : undefined} openRef={advanceOpen} orderQty={Math.floor(tpslOrder.qty)} validity={validityOn ? { label: validityLabel, value: validityValue, defaultValue: validityDefault, options: validityOptions, onChange: setValidity } : undefined} />}
+          {/* V2 (10 Dec, the user): Boost and Advance options as two equal cards, always last — under TP/SL and any applied Disclosed qty card (11 Dec, the user) in an L3 Grid; with Boost on, its warning
+              line under them. Where there's no Boost (BSE, Intraday, Limit / SL, SME) the Advance options pill stays as in V1. */}
+          <Reveal show={boostShown && boostLayout === 'v2' && !cleanPad} space="16" align="center">
+            <Stack gap="12" align="center" className={styles.boostGrid}>
+              <Grid columns={2} gap="12" className={styles.boostGrid}>
+                <LeverageCard layout="tile" plain={boostPlain} on={boostOn} onChange={setBoostOn} />
+                <AdvanceCard hint={cleanPad ? undefined : gtdHint} plain={boostPlain} validityLabel={validityOn ? validityLabel : undefined} changed={validityOn && validityValue !== validityDefault} onOpen={() => advanceOpen.current?.()} />
+              </Grid>
+              <Reveal show={boostOn} align="center"><LeverageInfo /></Reveal>
+            </Stack>
+          </Reveal>
+          {/* V3 · two pills (11 Dec, the user): always last. Boost (where it's offered) and TP/SL as rounded pills, each a
+              label + small Switch, the whole pill the tap target. TP/SL on → its sheet; Save shows the TP/SL card above;
+              off → clears it. No Boost (BSE, Intraday, Limit / SL, SME) → the TP/SL pill alone. FLAG (L3 gap): no switch pill. */}
+          {pillsPad && (
+            // The clean pad's small pill (11 Dec, the user): 32 tall, grey, hugging its content; Boost and TP/SL centred side by side.
+            <Stack gap="12" align="center">{/* 12 to the warning line (11 Dec, the user: +4) */}
+              <Stack direction="horizontal" gap="08" justify="center" wrap>
+                {boostShown && (
+                  <label className={styles.boostPill} data-on={boostOn || undefined} onPointerDown={(e) => e.preventDefault()}>
+                    <Icon icon={msBoltFill} size={16} className={styles.boostPillIcon} />
+                    {/* "Boost 4x" with a dotted underline (11 Dec, the user): tapping the text opens the Boost explainer
+                        (read-only); the rest of the pill toggles Boost. */}
+                    <button type="button" className={styles.pillTerm} aria-label="About Boost" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBoostExplain(true) }}>
+                      Boost <span className={styles.boostPillX}>{`${LEVERAGE}x`}</span>
+                    </button>
+                    <Switch size="sm" checked={boostOn} onChange={(e) => turnBoost(e.target.checked)} aria-label={`Boost returns by ${LEVERAGE}x`} />
+                  </label>
+                )}
+                {/* Once TP/SL is applied its card (edit / remove) is on the pad, so the pill goes (11 Dec, the user); removing
+                    the card brings it back. */}
+                {/* It narrows and fades out / in (11 Dec, the user: no popping), the Boost pill sliding to the centre. */}
+                <span className={styles.pillCollapse} data-hidden={tpslSet || undefined} inert={tpslSet || undefined}>
+                  <span className={styles.pillCollapseInner}>
+                    <label className={styles.boostPill} onPointerDown={(e) => e.preventDefault()}>
+                      <Icon icon={lmAutoTpSl} size={16} className={styles.tpslPillIcon} />
+                      <span>{TPSL_INDIA.title}</span>
+                      <Switch size="sm" checked={false} onChange={() => tpslOpen.current?.()} aria-label={TPSL_INDIA.title} />
+                    </label>
+                  </span>
+                </span>
+              </Stack>
+              <Reveal show={boostShown && boostOn} align="center"><LeverageInfo /></Reveal>
+            </Stack>
+          )}
         </Stack>
           </Stack>
         )}
       </Stack>
       {sheet}
+      <LeverageSheet mode="explain" multiplier={LEVERAGE} open={boostExplain} onClose={() => setBoostExplain(false)} onConfirm={() => setBoostExplain(false)} />
+      <LeverageSheet multiplier={LEVERAGE} open={boostSheet} onClose={() => setBoostSheet(false)} onConfirm={() => { setBoostSheet(false); setBoostOn(true) }} />
       {feesOpen && <FeeBreakdownSheet orderUsd={orderValue} onClose={() => setFeesOpen(false)} />}
+      {confirmPlace && confirmText && (
+        <Sheet
+          labelledBy="pad-confirm"
+          onClose={() => setConfirmPlace(false)}
+          header={<BottomSheetHeader headingId="pad-confirm" heading="Are you sure?" description={confirmText} />}
+          footer={
+            <ButtonGroup direction="horizontal" aria-label="Place the order?">
+              <Button size="lg" variant="secondary" onClick={() => setConfirmPlace(false)}>Cancel</Button>
+              <Button size="lg" variant={config.side === 'buy' ? 'buy' : 'sell'} onClick={() => { setConfirmPlace(false); placeNow?.() }}>{config.side === 'buy' ? 'Buy' : 'Sell'}</Button>
+            </ButtonGroup>
+          }
+        />
+      )}
     </Phone>
   )
 }
@@ -43992,6 +46047,50 @@ function OrderResultV1({ config }: { config: OrderResultConfig }) {
 @media (prefers-reduced-motion: reduce) {
   .page *, .dock, .swap { animation: none !important; }
 }
+
+/* ---- DASH on the result (11 Dec, the user; prod's order_pad_feedback_page.dart, rebuilt in CSS) ---- */
+/* The badge flips about its vertical axis (0.8 s): the tick turns edge-on, the DASH orb comes round in its place. */
+.flipBox { position: relative; display: grid; place-items: center; width: var(--l3-size-80); height: var(--l3-size-80); perspective: 400px; }
+.flipFace { display: grid; place-items: center; width: 100%; height: 100%; }
+.flipBox[data-flip='flipping'] .flipFace { animation: flipOut .4s ease-in both; }
+.flipBox[data-flip='orb'] .flipFace { animation: flipIn .4s ease-out both; }
+@keyframes flipOut { to { transform: rotateY(90deg); } }
+@keyframes flipIn { from { transform: rotateY(-90deg); } to { transform: none; } }
+.dashOrb { display: grid; place-items: center; }
+
+/* Confetti: pieces flung out from the badge's centre once, then falling and fading. Colours: the DASH palette and L3's
+   success accent. FLAG (L3 gap): no celebration effect in L3. */
+.confetti { position: absolute; inset: 50% auto auto 50%; width: 0; height: 0; pointer-events: none; }
+.piece {
+  position: absolute;
+  width: var(--l3-spacing-06);
+  height: var(--l3-spacing-10);
+  border-radius: 1px;
+  background: var(--app-dash-glow-1);
+  transform: rotate(var(--a)) translateY(0);
+  opacity: 0;
+  animation: confetti 1.1s cubic-bezier(.15, .7, .3, 1) both;
+}
+.piece[data-c='1'] { background: var(--l3-content-accent-success-default); }
+.piece[data-c='2'] { background: var(--app-dash-glow-3); }
+@keyframes confetti {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(220deg); }
+}
+
+/* A text slot that swaps: the first item slides down and out, the second slides up into its place (prod's
+   _AnimatedTextSection, 50 px). The slot keeps the first item's height. */
+.slot { position: relative; display: grid; justify-items: center; overflow: hidden; }
+.slot > * { grid-area: 1 / 1; transition: transform .8s ease-in-out, opacity .8s ease-in-out; }
+.slotIn { transform: translateY(100%); opacity: 0; }
+.slot[data-swapped] > .slotOut { transform: translateY(100%); opacity: 0; }
+.slot[data-swapped] > .slotIn { transform: none; opacity: 1; }
+.savedTag { font-variant-numeric: tabular-nums; }
+.savedLine { margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-accent-success-default); }
+@media (prefers-reduced-motion: reduce) {
+  .slot > *, .flipFace, .piece { transition: none; animation: none !important; }
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/OrderResultV2.tsx`
@@ -44023,7 +46122,10 @@ import { Actionbar } from '@l3/components/Actionbar'
 import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
 import { Section } from '@l3/components/Section'
 import { Stack } from '@l3/components/Stack'
+import { Tag } from '@l3/components/Tag'
 import { Phone } from '../../components/Phone'
+import { DashOrb } from '../../../../shared/ui/dash/DashOrb'
+import { useFlowOption } from '../../../../shared/prototype'
 import { useUsNav } from '../../nav'
 import { Usd } from '../../../../shared/money'
 import { currentStock } from '../../data'
@@ -44031,7 +46133,8 @@ import { forCurrentStock } from './format'
 import { tradeIds } from './ids'
 import { OrderLoader, ResultBadge, type LoaderPhase } from './OrderLoader'
 import { orderResults } from './orderResults'
-import { useOrderRejected, useProcessingAnimation } from './version'
+import { useOrderRejected, useProcessingAnimation, usePadVersion } from './version'
+import { dashOrder, lastInOrder } from './dashOrder'
 import { marketResultNote, usePadMarket } from './marketNotes'
 import type { OrderResultConfig } from './types'
 import styles from './OrderResultV2.module.css'
@@ -44041,6 +46144,26 @@ function sideLine(config: OrderResultConfig): string | undefined {
   const side = /\b(buy|sell)\b/i.exec(`${config.label} ${config.title}`)?.[1]
   if (!side) return undefined
   return `${side[0].toUpperCase()}${side.slice(1).toLowerCase()} ${currentStock().sym}`
+}
+
+/** Indian pad: the result as the order just placed — its stock, quantity and ₹ (11 Dec, the user). The US sample config
+ *  (NVDA, $) stays for the US pad. */
+function forIndianOrder(config: OrderResultConfig): OrderResultConfig {
+  const o = lastInOrder()
+  const qty = `${o.qty.toLocaleString('en-IN')}`
+  const value = inr2(o.qty * o.price)
+  const executed = config.rows.some(([k]) => k === 'Avg. Price')
+  const sym = (text: string) => text.replace(/NVDA/g, o.sym).replace(/\b2 qty\b/, `${qty} qty`)
+  return {
+    ...config,
+    label: sym(config.label),
+    title: config.title,
+    description: sym(config.description ?? ''),
+    rows: executed
+      ? [['Order Value', value], ['Number of Shares', qty], ['Avg. Price', inr2(o.price)], ['Validity', o.validity]]
+      : [['Order Value', value], ['Number of Shares', qty], ['Order Type', o.type], ['Validity', o.validity]],
+    note: undefined,
+  }
 }
 
 /** "Yay! Buy Order Executed" → "Order Executed"; "Oops! Sell Order not Placed" → "Order not Placed" (the side is in the line above). */
@@ -44078,6 +46201,49 @@ function useTimeline(steps: [number, () => void][], active: boolean) {
   }, [active])
 }
 
+/** DASH on the result (11 Dec, the user, after a dev's note: the live feedback page has it, the new one didn't). Prod's
+ *  order_pad_feedback_page.dart, rebuilt in CSS (no Lottie player here; the user's call):
+ *  · applied — the order was placed with DASH's price: 1 s in, the tick flips (0.8 s) into the DASH orb, a confetti burst
+ *    goes off behind it, "Order Executed" slides out for the ₹ saved (a green tag counting up over 1 s, 0.3 s after the
+ *    flip) and the line under it slides out for "Saved using Dash".
+ *  · missed — DASH was on for the stock but not used: the line under the heading alternates with "You could have saved
+ *    ₹… using DASH"; no flip.
+ *  Indian pad only, on a successful order. Sample saving; the app reads it from the order (ordersDash). */
+const DASH_SAVED = 18.75
+const DASH = { flip: 1000, flipFor: 800, count: 300, countFor: 1000, swapEvery: 2600 }
+const inr2 = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/** Counts 0 → value over `ms` once `start` turns true (ease-out). */
+function useCountUp(value: number, ms: number, start: boolean) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!start) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(value); return }
+    let frame = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / ms)
+      setN(value * (1 - (1 - p) ** 3))
+      if (p < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, ms, start])
+  return n
+}
+
+/** Confetti: 18 small pieces in the DASH and L3 accent colours, flung out from behind the badge once. FLAG (L3 gap):
+ *  L3 has no celebration effect; prod plays a Lottie (reverse_confetti.json). */
+function DashConfetti() {
+  return (
+    <span className={styles.confetti} aria-hidden="true">
+      {Array.from({ length: 18 }, (_, i) => (
+        <span key={i} className={styles.piece} data-c={i % 3} style={{ '--a': `${i * 20 + (i % 3) * 7}deg`, '--d': `${56 + (i % 4) * 14}px` } as CSSProperties} />
+      ))}
+    </span>
+  )
+}
+
 export function OrderProcessingV2({ config, backdrop }: { config: OrderResultConfig; backdrop?: boolean }) {
   const { go } = useUsNav()
   const variant = useProcessingAnimation()
@@ -44089,8 +46255,9 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
   const result = orderResults[NEXT]
   const [phase, setPhase] = useState<LoaderPhase>('run')
   const [step, setStep] = useState(0)
-  const side = `Buy ${stock.sym}`
-  const amount = result.rows.find(([k]) => k === 'Order Value')?.[1] ?? ''
+  const indiaPad = usePadVersion() === 'india'
+  const side = indiaPad ? `${lastInOrder().side === 'sell' ? 'Sell' : 'Buy'} ${lastInOrder().sym}` : `Buy ${stock.sym}`
+  const amount = (indiaPad ? forIndianOrder(result) : result).rows.find(([k]) => k === 'Order Value')?.[1] ?? ''
 
   useTimeline(glass ? [
     [GLASS.settle, () => setPhase('settle')],
@@ -44123,7 +46290,7 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
                 {/* No progress bar (19 Nov, the user's call): the result's hairline keeps its place, hidden until done. */}
                 <span className={[styles.rule, done && styles.swap].filter(Boolean).join(' ')} data-hidden={!done || undefined} aria-hidden="true" key={done ? 'rr' : 'pr'} />
                 <p className={[styles.line, done && styles.swap].filter(Boolean).join(' ')} key={done ? 'rl' : 'pl'}>
-                  {done ? forCurrentStock(result.description) : forCurrentStock(config.description)}
+                  {done ? forCurrentStock((indiaPad ? forIndianOrder(result) : result).description) : forCurrentStock(config.description)}
                 </p>
               </Stack>
             ) : (
@@ -44140,15 +46307,17 @@ export function OrderProcessingV2({ config, backdrop }: { config: OrderResultCon
   )
 }
 
-export function OrderResultV2({ config }: { config: OrderResultConfig }) {
+export function OrderResultV2({ config: usConfig }: { config: OrderResultConfig }) {
+  const config = usePadVersion() === 'india' ? forIndianOrder(usConfig) : usConfig
   // Order created (T13) names the market it waits on (Indian or US, and how: pre-open, closed, holiday).
   const market = usePadMarket()
-  const note = config === orderResults[CREATED] ? (marketResultNote(market) ?? config.note) : config.note
+  // Created (T13) names the market it waits on — for the Indian pad too (its own note, not the US one).
+  const note = usConfig === orderResults[CREATED] ? (marketResultNote(market) ?? config.note) : config.note
   const { leave, go } = useUsNav()
   // Back leaves the whole order (pad, processing, result): to the page the order was started from (the stock or ETF
   // page), or the stock page when the result was opened straight from the list (19 Nov, the user's call).
   const exit = () => leave(isOrderScreen, config.back)
-  const side = sideLine(config)
+  const side = usePadVersion() === 'india' ? sideLine(config)?.replace(/\S+$/, lastInOrder().sym) : sideLine(config)
   const outcome = config.art === 'error' ? 'error' : 'success'
 
   // Entrance (Minted's "Order Placed"): the summary starts at the middle of the screen and rises to its place while the
@@ -44172,6 +46341,35 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
     const timer = setTimeout(() => setEntering(false), enter === 'loader' ? 1400 : 2900)
     return () => clearTimeout(timer)
   }, [enter])
+
+  // DASH on this order (flow option "DASH on the result"), Indian pad, success only.
+  const dashOption = useFlowOption('us-stocks', 'resultDash', 'off')
+  const india = usePadVersion() === 'india'
+  // An order placed from the pad with DASH's price applied shows "Placed with DASH" with its own saving, whatever the option.
+  const [placed] = useState(dashOrder)
+  const dash = india && outcome === 'success' ? (placed ? 'applied' : dashOption) : 'off'
+  const dashSaved = placed?.saved ?? DASH_SAVED
+  const [flip, setFlip] = useState<'tick' | 'flipping' | 'orb'>('tick')
+  const [counting, setCounting] = useState(false)
+  const [missedAlt, setMissedAlt] = useState(false)
+  // Starts once the page's entrance has played (prod: 1 s after the page shows; here the summary is still rising then).
+  useEffect(() => {
+    if (dash !== 'applied') { setFlip('tick'); setCounting(false); return }
+    if (entering) return
+    const timers = [
+      setTimeout(() => setFlip('flipping'), DASH.flip),
+      setTimeout(() => setFlip('orb'), DASH.flip + DASH.flipFor / 2),
+      setTimeout(() => setCounting(true), DASH.flip + DASH.flipFor + DASH.count),
+    ]
+    return () => timers.forEach(clearTimeout)
+  }, [dash, entering])
+  useEffect(() => {
+    if (dash !== 'missed') { setMissedAlt(false); return }
+    const timer = setInterval(() => setMissedAlt((v) => !v), DASH.swapEvery)
+    return () => clearInterval(timer)
+  }, [dash])
+  const saved = useCountUp(dashSaved, DASH.countFor, counting)
+  const swapped = dash === 'applied' && flip !== 'tick' // the texts slide with the flip, as prod's
 
   const footer = config.actions?.length ? (
     <div className={styles.dock}>
@@ -44201,12 +46399,35 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
       >
         <div ref={measure} className={styles.summary}>
           <Stack align="center" gap="16">
-            <ResultBadge outcome={outcome} className={styles.badge} />
+            {dash === 'applied' ? (
+              <span className={styles.flipBox} data-flip={flip}>
+                {flip === 'orb' && <DashConfetti />}
+                <span className={styles.flipFace}>
+                  {flip === 'orb' ? <span className={styles.dashOrb}><DashOrb size="md" halo={false} /></span> : <ResultBadge outcome={outcome} className={styles.badge} />}
+                </span>
+              </span>
+            ) : (
+              <ResultBadge outcome={outcome} className={styles.badge} />
+            )}
             <Stack align="center" gap="08" className={styles.lines}>
               {side && <p className={[styles.side, styles.in].join(' ')} style={{ '--i': 0 } as CSSProperties}>{side}</p>}
-              <h1 className={[styles.heading, styles.in].join(' ')} style={{ '--i': 1 } as CSSProperties}>{headingOf(config.title)}</h1>
+              {/* DASH applied: the heading slides down and out, the ₹ saved (a green tag) slides up into its place. */}
+              <span className={[styles.slot, styles.in].join(' ')} data-swapped={swapped || undefined} style={{ '--i': 1 } as CSSProperties}>
+                <h1 className={[styles.heading, styles.slotOut].join(' ')}>{headingOf(config.title)}</h1>
+                {dash === 'applied' && (
+                  <span className={styles.slotIn} aria-live="polite">
+                    <Tag color="success" variant="tertiary" size="lg" className={styles.savedTag}>{inr2(saved)}</Tag>
+                  </span>
+                )}
+              </span>
               <span className={[styles.rule, styles.in].join(' ')} style={{ '--i': 2 } as CSSProperties} aria-hidden="true" />
-              <p className={[styles.line, styles.in].join(' ')} style={{ '--i': 3 } as CSSProperties}>{forCurrentStock(config.description)}</p>
+              {/* DASH applied: "Saved using Dash" slides up in place of the line. Missed: the line and "You could have saved"
+                  take turns. */}
+              <span className={[styles.slot, styles.in].join(' ')} data-swapped={swapped || missedAlt || undefined} style={{ '--i': 3 } as CSSProperties}>
+                <p className={[styles.line, styles.slotOut].join(' ')}>{forCurrentStock(config.description)}</p>
+                {dash === 'applied' && <p className={[styles.savedLine, styles.slotIn].join(' ')}>Saved using Dash</p>}
+                {dash === 'missed' && <p className={[styles.line, styles.slotIn].join(' ')}>You could have saved {inr2(dashSaved)} using DASH</p>}
+              </span>
             </Stack>
           </Stack>
         </div>
@@ -44217,7 +46438,7 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
         <Section className={styles.sheet} padding="16" gap="16">
           <KeyValueList variant="card" size="md" aria-label="Order details">
             {config.rows.map(([label, value]) => (
-              <KeyValueRow key={label} label={label} value={<Usd text={value} align="end" />} />
+              <KeyValueRow key={label} label={label} value={india ? value : <Usd text={value} align="end" />} />
             ))}
           </KeyValueList>
           {note && <p className={styles.note}>{forCurrentStock(note)}</p>}
@@ -44288,6 +46509,18 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
 /* The tile's fill: its accent's default surface at 20% (the user's call, 19 Nov), not the -light surface. */
 .tile[data-tone='success'] { background: rgb(from var(--l3-surface-accent-success-default) r g b / var(--l3-opacity-20)); color: var(--l3-content-accent-success-default); }
 .tile[data-tone='discover'] { background: rgb(from var(--l3-surface-accent-discover-default) r g b / var(--l3-opacity-20)); color: var(--l3-content-accent-discover-default); }
+/* V2 (10 Dec, the user): the Advance options card's tile, neutral: the secondary surface, primary icon. */
+.tile[data-tone='neutral'] { background: var(--l3-surface-secondary); color: var(--l3-content-primary); }
+
+/* V2 (10 Dec, the user): Boost and Advance options as two half-width cards side by side, each one 48 row (the user:
+   "keep the height small, like 48"): a 16 icon, the title, the control at the right, 12 in. */
+.compact { display: flex; align-items: center; gap: var(--l3-spacing-06); height: var(--l3-size-48); padding: 0 var(--l3-spacing-12); box-sizing: border-box; cursor: pointer; text-align: start; }
+.compactIcon { display: inline-flex; flex: none; }
+.compactIcon[data-tone='success'] { color: var(--l3-content-accent-success-default); }
+.compactTitle { flex: 1; min-width: 0; margin: 0; font: var(--l3-text-label-14); color: var(--l3-content-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardFill { height: 100%; }
+/* V3 (10 Dec, the user): plain, no gradient: the white card and its 1px border-light hairline, no sheen or shadow. */
+.plain.plain { background: var(--l3-surface-default); box-shadow: var(--card-border); }
 ```
 
 ### `src/flows/us-stocks/screens/trade/PadCard.tsx`
@@ -44299,30 +46532,36 @@ export function OrderResultV2({ config }: { config: OrderResultConfig }) {
 //   then, optionally, whatever the card shows under its head.
 // FLAG: the icon tile is hand-made (PadCard.module.css); L3 has none. L3 gap: Card has no `raised` prop and passes no
 // attributes, so Raised goes on the card's element from a display: contents wrapper.
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Card } from '@l3/components/Card'
 import { Icon, type IconProps } from '@l3/components/Icon'
 import { raised } from '@l3/components/Raised'
 import styles from './PadCard.module.css'
 
+/** Plain for every PadCard inside (11 Dec, the user: the TP/SL card follows the Boost card's background A/B). */
+export const PadCardPlain = createContext(false)
+
 /** The card: an L3 Card (padding none), Raised soft. */
-export function PadCard({ children, className, 'aria-label': ariaLabel }: { children: ReactNode; className?: string; 'aria-label'?: string }) {
+/** `plain` (Boost layout V3, 10 Dec, the user): no Raised sheen, a flat white card with its hairline only. */
+export function PadCard({ children, className, plain: plainProp, 'aria-label': ariaLabel }: { children: ReactNode; className?: string; plain?: boolean; 'aria-label'?: string }) {
+  const plain = plainProp ?? useContext(PadCardPlain)
   const wrap = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const card = wrap.current?.firstElementChild
-    Object.entries(raised('soft')).forEach(([k, v]) => card?.setAttribute(k, v))
-  }, [])
+    if (plain) Object.keys(raised('soft')).forEach((k) => card?.removeAttribute(k))
+    else Object.entries(raised('soft')).forEach(([k, v]) => card?.setAttribute(k, v))
+  }, [plain])
   return (
     <div ref={wrap} className={styles.raisedWrap}>
-      <Card padding="none" className={[styles.card, className].filter(Boolean).join(' ')} aria-label={ariaLabel}>
+      <Card padding="none" className={[styles.card, plain && styles.plain, className].filter(Boolean).join(' ')} aria-label={ariaLabel}>
         {children}
       </Card>
     </div>
   )
 }
 
-/** The icon on its 32 tile: success (leverage) or discover (TP/SL). */
-export function PadCardTile({ icon, tone }: { icon: IconProps['icon']; tone: 'success' | 'discover' }) {
+/** The icon on its 32 tile: success (leverage), discover (TP/SL) or neutral (V2's Advance options card). */
+export function PadCardTile({ icon, tone }: { icon: IconProps['icon']; tone: 'success' | 'discover' | 'neutral' }) {
   return (
     <span className={styles.tile} data-tone={tone} aria-hidden="true">
       <Icon icon={icon} size={20} />
@@ -44331,7 +46570,278 @@ export function PadCardTile({ icon, tone }: { icon: IconProps['icon']; tone: 'su
 }
 
 /** Class names for the head row (a div or a <label>, so the caller picks the tap target) and its title. */
-export const padCard = { head: styles.head, title: styles.title }
+export const padCard = { head: styles.head, title: styles.title, compact: styles.compact, compactIcon: styles.compactIcon, compactTitle: styles.compactTitle, fill: styles.cardFill }
+```
+
+### `src/flows/us-stocks/screens/trade/PadDash.module.css`
+
+```css
+/* DASH on the Indian order pad (PadDash.tsx): at the top of the dock, 12 above the funds line, 16 from the sides. In the
+   dock rather than over the page (prod floats it over the page's end), so it never covers a field. The orb at the bar's
+   bottom left, the bar beside it. */
+.dash {
+  /* 12 under it, above the dock's funds line (11 Dec, the user: it sat right on the dock). */
+  padding: var(--l3-spacing-12) var(--l3-spacing-16);
+  display: flex;
+  align-items: center; /* the orb and the bar centred on each other (11 Dec, the user) */
+  gap: 0; /* the bubble's tail reaches the orb */
+  isolation: isolate; /* the bubble's edge and glow (z-index -1, -2) sit behind its white fill, inside this row */
+  animation: dashIn .3s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes dashIn { from { opacity: 0; transform: translateY(var(--l3-spacing-08)); } }
+
+/* The orb (32): a plain button. On Apply it lifts and grows (prod: up and right, scale 1 → 1.5, elastic, 1 s). */
+.orb {
+  flex: none;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  /* 44 (11 Dec, the user: 12 bigger than 32). FLAG: no L3 size 44 — 40 + 4. */
+  --pad-dash-orb: calc(var(--l3-size-40) + var(--l3-spacing-04));
+  width: var(--pad-dash-orb);
+  /* 70% of it, coming out of the screen's left edge (11 Dec, the user: the full orb took too much room; half was too little). */
+  margin-left: calc(-1 * var(--l3-spacing-16) - var(--pad-dash-orb) * .3);
+  transition: transform 1s cubic-bezier(.34, 1.56, .64, 1);
+  transform-origin: center;
+}
+.orb.orb > span { --orb-box: var(--pad-dash-orb); } /* beats DashOrb's own size 'sm' (32) */
+.dash[data-phase='applied'] .orb { transform: scale(1.2); } /* grows in place on Apply, still centred on the bar */
+
+/* The bar: prod's DASH bubble (order_pad_dash_footer_dash_apply_button_widget.dart, 11 Dec, the user: "ours looks very
+   plain"). A white speech bubble (radius 16) with a tail at its left middle pointing at the orb; its edge is a sweep of
+   orange → green → yellow at half strength with a soft glow, 2 wide and turning every 4 s while DASH suggests a price
+   (Apply), 1 wide and still otherwise. FLAG (L3 gap): no AI accent, gradient edge or bubble shape in L3 — local tokens
+   (--app-dash-sweep-*). */
+@property --dash-sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.bar {
+  --sweep: conic-gradient(from var(--dash-sweep), var(--app-dash-sweep-orange), var(--app-dash-sweep-green) 35%, var(--app-dash-sweep-yellow) 70%, var(--app-dash-sweep-orange));
+  --edge: 1px;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  min-height: var(--l3-size-48);
+  margin-left: var(--l3-spacing-14); /* room for the tail */
+  padding: var(--l3-spacing-08) var(--l3-spacing-20) var(--l3-spacing-08) var(--l3-spacing-12);
+  box-sizing: border-box;
+  border-radius: var(--l3-radius-16);
+  background: var(--l3-surface-default);
+  animation: sweep var(--app-dash-sweep-turn) linear infinite paused;
+}
+.bar[data-live] { --edge: 2px; animation-play-state: running; }
+@keyframes sweep { to { --dash-sweep: 360deg; } }
+/* The edge: the sweep, cut to a ring of --edge (mask), at half strength (prod: opacity .5). */
+.bar::before,
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--edge));
+  z-index: -1;
+  border-radius: calc(var(--l3-radius-16) + var(--edge));
+  background: var(--sweep);
+  animation: inherit;
+  pointer-events: none;
+}
+.bar::before {
+  padding: var(--edge);
+  opacity: .5;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The glow: the same sweep, blurred, under the bubble (prod's backdrop blur over the ring). */
+.bar::after {
+  z-index: -2;
+  opacity: .5;
+  filter: blur(var(--l3-spacing-08));
+}
+
+/* The tail: white, edged with the sweep's green → yellow at half strength (the ring passes behind it). */
+.tail {
+  position: absolute;
+  top: 50%;
+  /* Its ends sit on the edge ring's centre line (half the edge outside the bubble), on the straight part of the bubble's
+     side: 16 tall, so they never reach the corners' curve (radius 16 on a 48 bubble leaves 16 straight). */
+  left: calc(-1 * var(--l3-spacing-14) - var(--edge) / 2);
+  width: var(--l3-spacing-16);
+  height: var(--l3-spacing-16);
+  transform: translateY(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.tailFill { fill: var(--l3-surface-default); }
+.tailEdge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--app-dash-sweep-green) 40%, var(--app-dash-sweep-yellow)); /* the ring's colour where it meets it */
+  stroke-opacity: .5;
+  stroke-width: var(--edge);
+  vector-effect: non-scaling-stroke;
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--l3-text-heading-12); /* 12 (11 Dec, the user) */
+  color: var(--l3-content-primary);
+}
+/* Loading: the line breathes while DASH works. */
+.message[data-loading] { animation: breathe 1.2s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .5; } }
+
+/* Apply / Retry: filled yellow-green → green, no edge (prod). Revert: a green → yellow-green edge on white. */
+.action.action {
+  flex: none;
+  --btn-border: transparent;
+  border: 1px solid transparent; /* 1px: Revert's edge (clear on Apply) */
+  border-radius: var(--l3-radius-08);
+  font-weight: var(--l3-text-heading-14-weight);
+  color: var(--l3-content-primary);
+}
+.action[data-kind='apply'] {
+  background: linear-gradient(90deg, var(--app-dash-apply-1), var(--app-dash-apply-2), var(--app-dash-apply-3)) border-box;
+}
+.action[data-kind='revert'] {
+  background:
+    linear-gradient(var(--l3-surface-default), var(--l3-surface-default)) padding-box,
+    linear-gradient(90deg, var(--app-dash-revert-1), var(--app-dash-revert-2)) border-box;
+}
+
+/* ✕ floats on the bar's top-right corner, half on the card and half outside (11 Dec, the user). Its 32 touch area (the
+   ::before) is centred on the corner, so it reaches 16 into the bar — and Apply ends 20 in from the bar's right edge,
+   so the two touch areas stay 4 apart. */
+.close {
+  position: absolute;
+  top: calc(-1 * var(--l3-spacing-10));
+  right: calc(-1 * var(--l3-spacing-10));
+  display: grid;
+  place-items: center;
+  width: var(--l3-size-20);
+  height: var(--l3-size-20);
+  padding: 0;
+  border: 0;
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-content-tertiary); /* prod: a grey disc (black03) with a white cross */
+  color: var(--l3-static-white);
+  cursor: pointer;
+}
+.close::before { content: ''; position: absolute; inset: calc(-1 * var(--l3-spacing-06)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash, .message, .orb, .bar, .bar::before, .bar::after { animation: none; transition: none; }
+}
+
+/* ✕ folded the bar away: only the orb stays at the edge (tap it to bring the bar back); the row keeps the bar's height so
+   the dock doesn't jump. */
+.dash[data-closed] { min-height: calc(var(--l3-size-48) + var(--l3-spacing-24)); box-sizing: border-box; }
+.bar[hidden] { display: none; }
+
+/* No white band (11 Dec, the user): DASH floats just above the dock, over the page's end, as prod — it takes no room in
+   the dock and the page shows through round the orb and bar. Only the orb and bar take taps. */
+.dash.dash {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  z-index: 1;
+  background: transparent;
+  pointer-events: none;
+}
+.dash.dash > * { pointer-events: auto; }
+```
+
+### `src/flows/us-stocks/screens/trade/PadDash.tsx`
+
+```tsx
+// DASH on the Indian order pad (11 Dec, the user, via the fork: "add prod's floating DASH widget"). Production:
+// lib/features/order_pad/presentation/widgets/order_pad_dash.dart, placed by order_pad_page.dart `_buildBottomOverlay`.
+// A floating overlay just above the dock: the DASH orb on the left, a message bar beside it with one button, a small ✕
+// at the bar's top right. The pad (OrderPadV2) owns the state; this draws it.
+//
+// States (copy from prod's intl_en.arb; the intro and AMO lines are server-sent in prod, sample text here):
+//   intro    — the intro line, no button; tapping the orb asks for a price
+//   loading  — "Getting a smart price for you"
+//   suggest  — "Save ₹{savings} with limit order at ₹{price}" · Apply (→ a Limit order at that price)
+//   applied  — "₹{savings} savings applied!" · Revert (Limit tab, only once a DASH price is applied)
+//   error    — "It's taking longer to get smart price" · Retry
+//   amo      — market closed and DASH AMO off: the AMO intro line, no button
+// On Apply the orb grows in place (1 → 1.2, a springy 1 s; prod lifts it and plays a wave Lottie). ✕ hides the bar only;
+// the orb stays, half out of the left edge, and a tap on it brings the bar back.
+// The look is the DASH strip of the Indian order cards (InOrderCard): a soft lime tint with a green edge.
+// FLAG (L3 gap): no AI / DASH accent family or floating assistant bar in L3; the bar, its gradient edge and the orb lift
+// are local. FLAG: copy hard-coded like the rest of the pad.
+import { useState } from 'react'
+import { Button } from '@l3/components/Button'
+import { Icon } from '@l3/components/Icon'
+import { msClose } from '@l3/icons/material'
+import { DashOrb } from '../../../../shared/ui/dash/DashOrb'
+import styles from './PadDash.module.css'
+
+export type PadDashPhase = 'intro' | 'loading' | 'suggest' | 'applied' | 'error' | 'amo'
+
+/** Sample server lines (prod: userPreferences.dashIntroMessage / orderPadDashAMOIntroMessage). */
+export const DASH_INTRO = 'Tap DASH for a smarter limit price'
+export const DASH_AMO = 'DASH finds you a smart price once the market opens'
+
+const inr2 = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+export function PadDash({ phase, savings, price, onAsk, onApply, onRevert, onRetry, onClose }: {
+  phase: PadDashPhase
+  /** The ₹ the DASH price saves on the whole order (× the leverage when Boost is on). */
+  savings: number
+  /** DASH's limit price. */
+  price: number
+  onAsk: () => void
+  onApply: () => void
+  onRevert: () => void
+  onRetry: () => void
+  /** Called when ✕ folds the bar away (the orb stays). */
+  onClose?: () => void
+}) {
+  // ✕ hides the bar only; the orb stays at the edge and a tap on it brings the bar back (11 Dec, the user).
+  // Prototype (11 Dec, the user): it lands folded, the orb only; a tap opens the bar and asks DASH (prod opens it by itself).
+  // An applied DASH price (the Limit pad it opened) shows open.
+  const [open, setOpen] = useState(phase === 'applied')
+  const onOrb = () => {
+    if (!open) { setOpen(true); if (phase === 'intro' || phase === 'error') onAsk(); return }
+    if (phase === 'intro' || phase === 'error') onAsk()
+  }
+  const message =
+    phase === 'loading' ? 'Getting a smart price for you'
+      : phase === 'suggest' ? `Save ${inr2(savings)} with limit order at ${inr2(price)}`
+        : phase === 'applied' ? `${inr2(savings)} savings applied!`
+          : phase === 'error' ? 'It’s taking longer to get smart price'
+            : phase === 'amo' ? DASH_AMO
+              : DASH_INTRO
+  const action = phase === 'suggest' ? { label: 'Apply', onClick: onApply }
+    : phase === 'applied' ? { label: 'Revert', onClick: onRevert }
+      : phase === 'error' ? { label: 'Retry', onClick: onRetry }
+        : null
+  // Pointer-down kept off the amount field, so the keypad stays on it (as the pad's cards).
+  return (
+    <div className={styles.dash} data-phase={phase} data-closed={!open || undefined} onPointerDown={(e) => e.preventDefault()}>
+      <button type="button" className={styles.orb} aria-label={open ? 'Ask DASH for a smart price' : 'Show DASH'} aria-expanded={open} onClick={onOrb}>
+        <DashOrb size="sm" halo={false} />
+      </button>
+      <div className={styles.bar} role="status" aria-live="polite" hidden={!open} data-live={phase === 'suggest' || undefined}>
+        {/* The speech-bubble tail pointing at the orb (prod's _DashFooterClipper notch). */}
+        <svg className={styles.tail} viewBox="0 0 16 16" aria-hidden="true" preserveAspectRatio="none">
+          {/* x 14 sits on the bubble's edge line; 14–16 reaches over it so the edge doesn't show inside the tail's mouth. */}
+          <path className={styles.tailFill} d="M14 0 C14 5 9 6 2 7.4 Q0 8 2 8.6 C9 10 14 11 14 16 L16 16 L16 0 Z" />
+          <path className={styles.tailEdge} d="M14 0 C14 5 9 6 2 7.4 Q0 8 2 8.6 C9 10 14 11 14 16" />
+        </svg>
+        <p className={styles.message} data-loading={phase === 'loading' || undefined}>{message}</p>
+        {action && <Button variant="tertiary" size="sm" className={styles.action} data-kind={phase === 'applied' ? 'revert' : 'apply'} onClick={action.onClick}>{action.label}</Button>}
+        <button type="button" className={styles.close} aria-label="Hide DASH" onClick={() => { setOpen(false); onClose?.() }}>
+          <Icon icon={msClose} size={12} />
+        </button>
+      </div>
+    </div>
+  )
+}
 ```
 
 ### `src/flows/us-stocks/screens/trade/PriceField.module.css`
@@ -44346,7 +46856,7 @@ export const padCard = { head: styles.head, title: styles.title }
 .boxError.boxError { --card-border: inset 0 0 0 1px var(--l3-border-accent-error-default); }
 
 .row { padding: var(--pf-pad); }
-.row + .row { border-top: 1px solid var(--l3-border-light); } /* 1px hairline */
+.row + .row { background: linear-gradient(var(--l3-border-light), var(--l3-border-light)) top center / calc(100% - 2px) 1px no-repeat; } /* 1px hairline, 1px short of each side: the card's border (red in error) stays on top */
 
 /* The tap target for typing: the left part of the row, out to the box's left, top and bottom edges. */
 .text { flex: 1; min-width: 0; align-self: stretch; margin: calc(-1 * var(--pf-pad)) 0 calc(-1 * var(--pf-pad)) calc(-1 * var(--pf-pad)); padding: var(--pf-pad) 0 var(--pf-pad) var(--pf-pad); cursor: text; }
@@ -44367,7 +46877,7 @@ export const padCard = { head: styles.head, title: styles.title }
    L3 gap: Stepper has no on-grey button option. */
 .stepper.stepper[data-size] button:not(:disabled) { background: var(--l3-surface-primary); color: var(--l3-content-accent-discover-default); }
 /* A row that comes and goes in a Reveal (Tpsl LMT): its hairline sits on the row, inside the collapse. */
-.row + .revealRow .row { border-top: 1px solid var(--l3-border-light); } /* 1px hairline */
+.row + .revealRow .row { background: linear-gradient(var(--l3-border-light), var(--l3-border-light)) top center / calc(100% - 2px) 1px no-repeat; } /* 1px hairline, 1px short of each side: the card's border (red in error) stays on top */
 ```
 
 ### `src/flows/us-stocks/screens/trade/PriceField.tsx`
@@ -44504,6 +47014,57 @@ export function PriceField({ label, unit, price, stepper, fixed, primaryLabel = 
       </Stack>
       {stepperEl}
     </Stack>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/trade/RotatingLabel.module.css`
+
+```css
+/* The rolling label (RotatingLabel.tsx): one line tall, clips the word rolling in; its width eases to the word's. */
+.box {
+  position: relative;
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  transition: width .3s cubic-bezier(.2, .8, .2, 1);
+}
+.sizer { position: absolute; visibility: hidden; white-space: nowrap; }
+.word { display: inline-block; animation: rollIn .36s cubic-bezier(.2, .8, .2, 1) both; }
+.word[data-first] { animation: none; }
+@keyframes rollIn { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .box { transition: none; } .word { animation: none; } }
+```
+
+### `src/flows/us-stocks/screens/trade/RotatingLabel.tsx`
+
+```tsx
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import styles from './RotatingLabel.module.css'
+
+/**
+ * A button label that rolls through what's behind it, once, and settles back on the first (11 Dec, the user: the Clean
+ * pad's "Advance" shows TP/SL → Validity → Disclosed qty → Advance). Each word rolls up from below; the width follows
+ * the word. Reduced motion: the first word only. Screen readers keep the button's own aria-label.
+ */
+export function RotatingLabel({ words, delay = 900, every = 1100 }: { words: string[]; delay?: number; every?: number }) {
+  const [at, setAt] = useState(0)
+  useEffect(() => {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timers = words.slice(1).concat(words[0]).map((_, i) => setTimeout(() => setAt((i + 1) % words.length), delay + i * every))
+    return () => timers.forEach(clearTimeout)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The box's width animates to the current word's (measured from a hidden copy).
+  const sizer = useRef<HTMLSpanElement>(null)
+  const [width, setWidth] = useState<number>()
+  useLayoutEffect(() => { if (sizer.current) setWidth(sizer.current.offsetWidth) }, [at])
+  return (
+    <span className={styles.box} style={width ? { width } : undefined} aria-hidden="true">
+      <span ref={sizer} className={styles.sizer}>{words[at]}</span>
+      <span key={at} className={styles.word} data-first={at === 0 && width === undefined ? '' : undefined}>{words[at]}</span>
+    </span>
   )
 }
 ```
@@ -44869,6 +47430,27 @@ export function useSellTpsl({ ltp, avg, held }: { ltp: number; avg: number; held
 @media (prefers-reduced-motion: reduce) {
   .spot, .spot::after { animation: none; }
 }
+
+/* The hint centred on the card, so on the screen (1 Dec, the user: "center align to screen"), its arrow in the middle.
+   FLAG (L3 gap): Tooltip measures the target with getBoundingClientRect (zoomed) but the bubble with offsetWidth (not
+   zoomed), so under CSS zoom (the preview's fitted phone) it lands off centre. Here it's placed by CSS, not the measure. */
+.anchor.anchor [role='tooltip'] {
+  left: 50%;
+  translate: -50% 0;
+}
+.anchor.anchor [role='tooltip']::after {
+  left: calc(50% - var(--tt-arrow-w) / 2);
+}
+
+/* A pill target (the clean pad's Advance button, 11 Dec): the hole and its ring are fully rounded. */
+.guide[data-round] .spot { border-radius: var(--l3-radius-full); }
+/* … and its hint ends at the pill's right edge (it sits at the screen's right; centred, it ran off — 11 Dec), the arrow
+   under the pill's middle. */
+.guide[data-round] .anchor.anchor [role='tooltip'] { left: auto; right: 0; translate: none; }
+.guide[data-round] .anchor.anchor [role='tooltip']::after { left: auto; right: calc(var(--spot-w) / 2 - var(--tt-arrow-w) / 2); }
+/* The Advance FTUC's hint at 14 (11 Dec, the user; L3 Tooltip is 12). L3 gap: Tooltip has no size. */
+.guide[data-round] .anchor.anchor [role='tooltip'] { max-width: none; white-space: nowrap; } /* one line (11 Dec, the user) */
+.guide[data-round] .anchor.anchor [role='tooltip'] > span { font: var(--l3-text-description-14); }
 ```
 
 ### `src/flows/us-stocks/screens/trade/SlGuide.tsx`
@@ -44889,14 +47471,26 @@ type Spot = { x: number; y: number; w: number; h: number }
 /** Room around the card inside the lit hole. */
 const PAD = 4
 
-export function SlGuide({ title, onClose }: { title: string; onClose: () => void }) {
+export function SlGuide({ title, onClose, target = '[data-sl-card]', hint, placement = 'top', round = false, dimCloses = false }: {
+  title: string
+  onClose: () => void
+  /** What the torch lights (11 Dec: the clean pad's Advance button reuses this guide, `[data-advance-entry]`). */
+  target?: string
+  /** The tooltip's text; default "Tap here to set your <title>". */
+  hint?: string
+  placement?: 'top' | 'bottom'
+  /** A pill target: the hole is fully rounded. */
+  round?: boolean
+  /** A tap on the dim ends the guide too (the Advance one only points something out; the SL one must be acted on). */
+  dimCloses?: boolean
+}) {
   const root = useRef<HTMLDivElement>(null)
   const [spot, setSpot] = useState<Spot | null>(null)
 
   useLayoutEffect(() => {
     const measure = () => {
       const el = root.current
-      const card = el?.parentElement?.querySelector<HTMLElement>('[data-sl-card]')
+      const card = el?.parentElement?.querySelector<HTMLElement>(target)
       if (!el || !card) return
       const box = el.getBoundingClientRect()
       // Behind the dock or below the fold: bring it into view first.
@@ -44905,16 +47499,23 @@ export function SlGuide({ title, onClose }: { title: string; onClose: () => void
       const r = card.getBoundingClientRect()
       // The preview scales the phone: screen px → this layer's own CSS px.
       const scale = box.width / el.offsetWidth || 1
-      setSpot({ x: (r.left - box.left) / scale - PAD, y: (r.top - box.top) / scale - PAD, w: r.width / scale + PAD * 2, h: r.height / scale + PAD * 2 })
+      const next = { x: (r.left - box.left) / scale - PAD, y: (r.top - box.top) / scale - PAD, w: r.width / scale + PAD * 2, h: r.height / scale + PAD * 2 }
+      setSpot((was) => (was && Math.abs(was.x - next.x) < 0.5 && Math.abs(was.y - next.y) < 0.5 && Math.abs(was.w - next.w) < 0.5 && Math.abs(was.h - next.h) < 0.5 ? was : next))
     }
     // The keypad slides away first and the card moves with the page: measure again once it has settled.
     const timers = [0, 150, 400].map((ms) => window.setTimeout(measure, ms))
     window.addEventListener('resize', measure)
+    // The target can change size while lit (11 Dec: the Advance button's label rolls Advance → TP/SL → …): follow it
+    // every frame, so the hole moves with the button, not after it (a ResizeObserver + transition lagged behind).
+    let frame = 0
+    const follow = () => { measure(); frame = window.requestAnimationFrame(follow) }
+    frame = window.requestAnimationFrame(follow)
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
       window.removeEventListener('resize', measure)
+      window.cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [target])
 
   const onTap = (e: MouseEvent<HTMLDivElement>) => {
     const el = root.current
@@ -44923,7 +47524,7 @@ export function SlGuide({ title, onClose }: { title: string; onClose: () => void
     const scale = box.width / el.offsetWidth || 1
     const x = (e.clientX - box.left) / scale
     const y = (e.clientY - box.top) / scale
-    if (x < spot.x || x > spot.x + spot.w || y < spot.y || y > spot.y + spot.h) return
+    if (x < spot.x || x > spot.x + spot.w || y < spot.y || y > spot.y + spot.h) { if (dimCloses) onClose(); return }
     // Hand the tap to the card under the hole (it opens the stop loss sheet), then end the guide.
     el.style.visibility = 'hidden'
     ;(document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.click()
@@ -44933,11 +47534,11 @@ export function SlGuide({ title, onClose }: { title: string; onClose: () => void
   const style = spot && ({ '--spot-x': `${spot.x}px`, '--spot-y': `${spot.y}px`, '--spot-w': `${spot.w}px`, '--spot-h': `${spot.h}px` } as CSSProperties)
 
   return (
-    <div ref={root} className={styles.guide} data-ready={spot ? '' : undefined} style={style ?? undefined} onClick={onTap}>
+    <div ref={root} className={styles.guide} data-ready={spot ? '' : undefined} data-round={round || undefined} style={style ?? undefined} onClick={onTap}>
       {spot && (
         <div className={styles.spot}>
           {/* The blue hint (as V4's "You can set SL from here"): one line, no button; it goes when the card is tapped. */}
-          <Tooltip open placement="top" content={`Tap here to set your ${title === title.toUpperCase() ? title : title.toLowerCase()}`} className={styles.anchor}>
+          <Tooltip open placement={placement} content={hint ?? `Tap here to set your ${title === title.toUpperCase() ? title : title.toLowerCase()}`} className={styles.anchor}>
             <span className={styles.fill} />
           </Tooltip>
         </div>
@@ -44960,6 +47561,8 @@ export function SlGuide({ title, onClose }: { title: string; onClose: () => void
 
 /* The control: the pad card + the "not on fractional shares" line under it (US). The line's 8 rides in its collapse. */
 .control { align-self: stretch; }
+/* Empty (no card, no red line): it takes back the pad's 16 gap in front of it, so it adds no space at all. */
+.control[data-empty] { margin-top: calc(-1 * var(--l3-spacing-16)); }
 .blocked { padding-top: var(--l3-spacing-08); }
 /* A tap on the card while blocked shakes the line (side to side, 4 each way, settling; L3's long duration). The first
    time it waits for the line to finish opening (medium). L3 gap: no shake / error-attention motion. */
@@ -45092,7 +47695,7 @@ export function SlGuide({ title, onClose }: { title: string; onClose: () => void
 // Prototype only: TP/SL doesn't change the dock or the order.
 // FLAG: copy hard-coded like the rest of the pad (no copy.ts in this flow yet). No ⓘ tooltips (Figma has them on
 // Limit and the trailing rows). The filled field box and hairlines are hand-laid (Tpsl.module.css).
-import { useEffect, useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
 import { Tab } from '@l3/components/Tabs'
@@ -45106,7 +47709,7 @@ import { Select } from '@l3/components/Select'
 import { Stack } from '@l3/components/Stack'
 import { Switch } from '@l3/components/Switch'
 import { Tag } from '@l3/components/Tag'
-import { msAddCircleFill, msCheckCircleFill, msChevronRight, msEdit } from '@l3/icons/material'
+import { msAddCircleFill, msCheckCircleFill, msChevronRight, msDelete, msEdit } from '@l3/icons/material'
 import { lmAutoTpSl } from '@l3/icons/lemonnade'
 import { useSheetLayer } from '../../components/Phone'
 import { PadAmount, usePadMoney } from './padMoney'
@@ -45256,7 +47859,11 @@ const convertTrail = (v: number, to: Unit, ltp: number) =>
 
 /** The off card (name + Switch) until TP/SL is set, then the summary card; both open the sheet. `features`: what this
  *  market offers (TPSL_INDIA / TPSL_US); `fractional`: the order's quantity isn't whole. */
-export function TpslControl({ order, features = TPSL_INDIA, fractional = false, openRef, on, onOnChange, blockRef, onSetChange }: {
+export function TpslControl({ order, features = TPSL_INDIA, fractional = false, openRef, clearRef, on, onOnChange, blockRef, onSetChange, settingsOnly = false }: {
+  /** Clean pad: nothing on the page until set — the top bar's settings opens it (as V3 / V4). */
+  settingsOnly?: boolean
+  /** Clears what's set (the pad's TP/SL pill switched off, 11 Dec). */
+  clearRef?: { current: (() => void) | null }
   order: TpslOrder
   features?: TpslFeatures
   fractional?: boolean
@@ -45279,7 +47886,7 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
   const Sheet = sheetVersion === 'b' ? TpslSheetB : TpslSheet
   const cardVersion = useTpslCard() // flow option "TP/SL card": v1 · card with a Switch, v2 · a small + button
   // V3 / V4: no card on the pad; a settings button elsewhere (by the order types / in the top bar) opens the sheet.
-  const viaSettings = cardVersion === 'v3' || cardVersion === 'v4' || cardVersion === 'v7'
+  const viaSettings = settingsOnly || cardVersion === 'v3' || cardVersion === 'v4' || cardVersion === 'v7'
   const set = tpsl && ((tpsl.tp.on && tpsl.tp.trigger !== null) || (tpsl.sl.on && tpsl.sl.trigger !== null)) ? tpsl : null
   useEffect(() => { onSetChange?.(!!set) }, [!!set]) // eslint-disable-line react-hooks/exhaustive-deps
   // Whole shares only (US): "Not on fractional shares" in red under the card (no toast, 19 Nov, the user's call) in
@@ -45301,6 +47908,7 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
     setSheetOpen(true)
   }
   if (openRef) openRef.current = open
+  if (clearRef) clearRef.current = () => setTpsl(null)
   // V7: the switch shows or clears the card. On fractional shares it can't turn on: the pad never turns it on (24 Nov,
   // the user's call: the card flashed in before the switch went back off) and calls blockRef — only the red line, which
   // shakes on every tap. The effect's check below stays as a fallback.
@@ -45308,7 +47916,7 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
     setShake((s) => ({ count: s.count + 1, afterOpen: !(blocked && noFractions) }))
     setBlocked(true)
   }
-  const v7 = cardVersion === 'v7' && on !== undefined
+  const v7 = !settingsOnly && cardVersion === 'v7' && on !== undefined
   useEffect(() => {
     if (!v7) return
     if (!on) return setTpsl(null)
@@ -45328,6 +47936,10 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
   }, [showing, shake.count])
   // The quantity turned fractional with TP/SL set: it can't stay. Whole again: the line goes.
   const hasSet = set !== null
+  // Settings-only pads (clean pad, the two pills): the applied card grows in and out (11 Dec, the user: it popped);
+  // the last applied TP/SL stays in it while it closes.
+  const lastSet = useRef(set)
+  if (set) lastSet.current = set
   useEffect(() => {
     if (!noFractions) return setBlocked(false)
     if (!hasSet && !(v7 && on)) return
@@ -45338,9 +47950,16 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
   }, [noFractions, hasSet, viaSettings, v7 && on]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     // gap 00: the 8 above the red line rides inside its collapse, so none shows while it's closed.
-    <Stack gap="00" className={styles.control}>
-      {set ? (
-        <TpslCard tpsl={set} ltp={ltp} title={features.title} onEdit={open} />
+    // data-empty: no card here (V3 / V4, not set yet) and no red line — a 0-high row that gives back the gap in front of
+    // it, so what follows (Disclosed quantity) keeps its own spacing (1 Dec, the user: "spacing … if the tp sl card is not there").
+    <Stack gap="00" className={styles.control} data-empty={!set && !(v7 && on) && viaSettings && !(blocked && noFractions) ? '' : undefined}>
+      {viaSettings && !(v7 && on && !set) && (
+        <Reveal show={hasSet}>
+          {lastSet.current && <TpslCard tpsl={lastSet.current} ltp={ltp} title={features.title} onEdit={open} onRemove={() => setTpsl(null)} />}
+        </Reveal>
+      )}
+      {set && viaSettings ? null : set ? (
+        <TpslCard tpsl={set} ltp={ltp} title={features.title} onEdit={open} onRemove={() => setTpsl(null)} />
       ) : v7 && on ? (
         // V7, switched on but not set yet: the set card's head (tile, name) with a "Set SL ›" text action in the edit
         // button's place, and no targets yet (23 Nov, the user's call). It opens the sheet; the whole row is the tap target.
@@ -45406,7 +48025,7 @@ export function TpslControl({ order, features = TPSL_INDIA, fractional = false, 
 }
 
 /** Once set (Figma 4292:35483): "TP/SL ✓", edit, and each leg that's on with its target. */
-function TpslCard({ tpsl, ltp, title, onEdit }: { tpsl: Tpsl; ltp: number; title: string; onEdit: () => void }) {
+function TpslCard({ tpsl, ltp, title, onEdit, onRemove }: { tpsl: Tpsl; ltp: number; title: string; onEdit: () => void; onRemove: () => void }) {
   return (
     // The same pad card as when it's off (PadCard): the tile, the name ✓, and an edit button in the Switch's place.
     <PadCard aria-label={title}>
@@ -45416,7 +48035,11 @@ function TpslCard({ tpsl, ltp, title, onEdit }: { tpsl: Tpsl; ltp: number; title
           {title}
           <Icon icon={msCheckCircleFill} size={16} className={styles.ok} />
         </span>
-        <Button variant="ghost" size="md" iconLeft={<Icon icon={msEdit} size={20} />} aria-label={`Edit ${title}`} onClick={(e) => { e.stopPropagation(); onEdit() }} />
+        {/* Edit · Remove, as the Disclosed quantity card (11 Dec, the user): a button row, so L3 draws each ghost 40 × 40. */}
+        <Stack direction="horizontal" gap="08" align="center" data-button-row>
+          <Button variant="ghost" size="md" iconLeft={<Icon icon={msEdit} size={20} />} aria-label={`Edit ${title}`} onClick={(e) => { e.stopPropagation(); onEdit() }} />
+          <Button variant="ghost" size="md" iconLeft={<Icon icon={msDelete} size={20} />} aria-label={`Remove ${title}`} onClick={(e) => { e.stopPropagation(); onRemove() }} />
+        </Stack>
       </div>
       <div className={styles.summaryBody}>
         <KeyValueList size="sm" aria-label={`${title} targets`}>
@@ -46188,6 +48811,30 @@ export function TrailInfoSheet({ open, trail, unit, onClose }: {
 }
 ```
 
+### `src/flows/us-stocks/screens/trade/dashOrder.ts`
+
+```ts
+// DASH between screens (11 Dec): what Apply carries from the Market pad to the Limit pad (DASH's price as a % of the market
+// price, the quantity, the saving), and whether the last order was placed at DASH's price (the result page shows the
+// DASH success with that saving). Prototype state, kept in memory.
+type Carry = { pct: number; qty: number; saved: number }
+let carry: Carry | null = null
+export const dashCarry = () => carry
+export const setDashCarry = (next: Carry | null) => { carry = next }
+
+let order: { saved: number } | null = null
+/** The last order placed with DASH's price applied (null: not with DASH). */
+export const dashOrder = () => order
+export const setDashOrder = (next: { saved: number } | null) => { order = next }
+
+/** The last order placed from the Indian pad (11 Dec, the user: the result showed the US sample, "Buy NVDA", in $):
+ *  processing and result read it to show that order in ₹. Default: the pad's own sample (26 Reliance at market). */
+export type InPlacedOrder = { sym: string; name: string; side: 'buy' | 'sell'; qty: number; price: number; type: string; validity: string }
+let inOrder: InPlacedOrder = { sym: 'RELIANCE', name: 'Reliance', side: 'buy', qty: 26, price: 1184.5, type: 'Market', validity: 'Day' }
+export const lastInOrder = () => inOrder
+export const setLastInOrder = (next: InPlacedOrder) => { inOrder = next }
+```
+
 ### `src/flows/us-stocks/screens/trade/format.ts`
 
 ```ts
@@ -46328,7 +48975,7 @@ import { getCompany } from '../../../../shared/data/companies'
 import { formatInr } from '../../../../shared/money'
 import { tradeIds as ids } from './ids'
 import { CHARGE_FACTOR, SELL_NOTE, orderPads } from './orderPads'
-import type { OrderPadConfig, PadChip, PadMoney, PadStock } from './types'
+import type { Derived, OrderPadConfig, PadChip, PadMoney, PadStock } from './types'
 
 // ── The pad's settings: they stay put across the Market / Limit / SL screens and the Buy / Sell pads ────────────────
 
@@ -46400,16 +49047,107 @@ export const validityPrefix = ({ product, validity, limitValidity, marketValidit
 // ── The stock ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const INDIAN_SYMBOL = 'RELIANCE'
-const market = () => getCompany(INDIAN_SYMBOL)?.market
+// The flow option "Test stock (Indian pad)" swaps it (9 Dec): OrderPadV2 calls setIndianPadStock before drawing.
+let padSymbol = INDIAN_SYMBOL
 
-/** RELIANCE, read live from the market snapshot; on BSE a touch off NSE's price. */
+/** A sample SME stock — TEST DATA, not a real listing (9 Dec, the user: "how will that work for SME stock"). The
+ *  catalogue has no SME stock; this one exists only behind the "Test stock" option, to try lot-based pills. SME shares
+ *  trade in lots (here 1,200) and an order has a per-order cap (prod: lotSize, maxSingleTransQty). */
+export const TEST_SME = { symbol: 'SAMPLESME', name: 'Sample SME (test)', price: 24.5, change: 2.1, lot: 1200, maxQty: 7200 }
+const isSme = () => padSymbol === TEST_SME.symbol
+/** Shares per lot: 1 for a mainboard stock. */
+export const padLot = () => (isSme() ? TEST_SME.lot : 1)
+/** Most shares one order may carry (prod maxSingleTransQty); undefined = no cap in the prototype. */
+export const padMaxQty = () => (isSme() ? TEST_SME.maxQty : undefined)
+/** A name for a test stock the catalogue doesn't have. */
+export const testStockName = (symbol: string) => (symbol === TEST_SME.symbol ? TEST_SME.name : undefined)
+
+// ── Prod's order pad checks (cash_buy_validations.dart / cash_sell_validations.dart; the "New stock order pad: error
+// cases" Slack doc, 11 Dec). One red line under the quantity, the first failing check in prod's order: quantity →
+// money → price → trigger. FLAG: prototype numbers — tick ₹0.05, circuit ±10% of the previous close, 10,000 shares and
+// ₹1 Cr per order (prod reads them from the exchange and the user's trade info).
+
+/** What's special about the stock (flow option "Stock situation (Indian pad)"; OrderPadV2 sets it before drawing). */
+export type StockSituation = 'normal' | 't2t' | 'illiquid' | 'watch' | 'pledged' | 'nextDay'
+let situation: StockSituation = 'normal'
+export const setIndianPadSituation = (next: StockSituation) => { situation = next }
+/** Is the market open now (OrderPadV2 sets it): the circuit check is skipped outside market hours, as in prod. */
+let marketOpen = true
+export const setIndianPadMarketOpen = (open: boolean) => { marketOpen = open }
+
+export const TICK = 0.05
+export const MAX_QTY = 10000
+const MAX_PRICE = 999999.99
+const MAX_ORDER_VALUE = 1e7
+const CIRCUIT = 0.1
+const onTick = (n: number) => Math.abs(Math.round(n / TICK) * TICK - n) < 1e-6
+/** A price on the tick (the pad's own prices: the % steppers land on the tick; typed prices are checked as typed). */
+export const toTick = (n: number) => Number((Math.round(n / TICK) * TICK).toFixed(2))
+/** The circuit band (DPR) around the previous close. */
+export const circuitBand = () => {
+  const close = indianStock.price / (1 + indianStock.change / 100)
+  return { lcl: toTick(close * (1 - CIRCUIT)), ucl: toTick(close * (1 + CIRCUIT)) }
+}
+
+/** Limit and trigger checks (prod P2–P6, T1–T5), in prod's order: the limit price first, then the trigger. */
+function priceError(type: 'market' | 'limit' | 'sl', side: 'buy' | 'sell', prices: number[], slAtMarket: boolean): string | undefined {
+  if (type === 'market') return undefined
+  const { lcl, ucl } = circuitBand()
+  const band = `${formatInr(lcl)} and ${formatInr(ucl)}`
+  const trigger = type === 'sl' ? prices[0] : undefined
+  const limit = type === 'limit' ? prices[0] : slAtMarket ? undefined : prices[1]
+  if (limit !== undefined) {
+    if (!(limit > 0)) return 'Limit Price should be greater than 0'
+    if (limit > MAX_PRICE) return "Max price entered can't be more than 9,99,999.99"
+    if (marketOpen && (limit < lcl || limit > ucl)) return `Limit price should be between ${band}`
+    if (!onTick(limit)) return `Limit Price should be in multiples of ${TICK}`
+    if (trigger !== undefined && side === 'buy' && limit < trigger) return 'Limit Price should be more than or equal to Trigger Price'
+    if (trigger !== undefined && side === 'sell' && limit > trigger) return 'Limit Price should be less than or equal to Trigger Price'
+  }
+  if (trigger !== undefined) {
+    if (!(trigger > 0)) return 'Trigger Price should be greater than 0'
+    if (trigger >= MAX_PRICE) return "Max price entered can't be more than 9,99,999.99"
+    if (!onTick(trigger)) return `Trigger Price should be in multiples of ${TICK}`
+    if (marketOpen && (trigger < lcl || trigger > ucl)) return `Trigger price should be between ${band}`
+    if (side === 'buy' && trigger < indianStock.price) return 'Trigger Price should be more than Market Price'
+    if (side === 'sell' && trigger > indianStock.price) return 'Trigger Price should be less than Market Price'
+  }
+  return undefined
+}
+
+/** The footer note for the stock's situation (prod's order: illiquid, pledged, then T2T, under watch). */
+function situationNote(side: 'buy' | 'sell', product: Product): Pick<Derived, 'note' | 'noteTone' | 'blocked'> | undefined {
+  if (situation === 'illiquid') return { note: 'Trading is not allowed as this contract is ILLIQUID', noteTone: 'error', blocked: true }
+  if (situation === 'pledged' && side === 'sell' && product === 'delivery') return { note: 'This stock will be first unpledged before selling' }
+  if (situation === 't2t') return { note: 'This is a Trade to Trade Stock' }
+  if (situation === 'watch') return { note: 'Stock is under watch by exchange' }
+  return undefined
+}
+export const isT2t = () => situation === 't2t'
+/** Placing asks "Are you sure?" first (prod's confirm dialogs): a surveillance or T2T stock. */
+export const placeConfirm = () =>
+  situation === 'watch'
+    ? 'This stock is under the exchange\'s surveillance (ASM). Prices can move sharply and extra margin may apply.'
+    : situation === 't2t'
+      ? 'Security is under Gross settlement (Trade for Trade), would you like to continue?'
+      : undefined
+
+/** Boost's multiple while the pad draws (OrderPadV2 sets it): the SME checks size the wallet with it. */
+let padLeverage = 1
+export const setIndianPadLeverage = (n: number) => { padLeverage = n }
+
+export const setIndianPadStock = (symbol: string) => { padSymbol = getCompany(symbol) || symbol === TEST_SME.symbol ? symbol : INDIAN_SYMBOL }
+const market = () => getCompany(padSymbol)?.market
+
+/** The pad's stock (RELIANCE unless the test option picks another), read live from the market snapshot; on BSE a touch
+ *  off NSE's price. */
 const indianStock: PadStock = {
-  symbol: INDIAN_SYMBOL,
+  get symbol() { return padSymbol },
   get price() {
-    const nse = market()?.price ?? 1184.5
+    const nse = isSme() ? TEST_SME.price : market()?.price ?? 1184.5
     return state.exchange === 'BSE' ? Number((nse + 0.1).toFixed(2)) : nse
   },
-  get change() { return market()?.changePct ?? 0 },
+  get change() { return isSme() ? TEST_SME.change : market()?.changePct ?? 0 },
   get exchange() { return state.exchange },
 }
 
@@ -46439,15 +49177,18 @@ function indianPad(id: string, us: OrderPadConfig): OrderPadConfig {
     apply: us.mode === 'amount' ? (value) => chip.apply(value / TO_INR) * TO_INR : (value) => Math.floor(chip.apply(value / TO_SHARES) * TO_SHARES),
   })
   const { req: _req, ...to } = us.to ?? {}
+  // An SME sample holds 3 lots (sell); a mainboard stock the US state's shares × 10.
+  const heldNow = () => (padLot() > 1 ? 3 * padLot() : held)
   return {
     ...us,
     currency: 'inr',
     label: us.label.replace(/\bNVDA\b|BRK\.B/g, INDIAN_SYMBOL),
     stock: indianStock,
-    value: us.mode === 'amount' ? us.value * TO_INR : Math.max(1, Math.round(us.value * TO_SHARES)),
-    avail: us.side === 'buy' ? formatInr(balance) : String(held),
+    // SME: starts at one lot.
+    get value() { return padLot() > 1 ? (us.mode === 'amount' ? padLot() * indianStock.price : padLot()) : us.mode === 'amount' ? us.value * TO_INR : Math.max(1, Math.round(us.value * TO_SHARES)) },
     chips: us.chips?.map(scaleChip),
     // The SL fee screen (T11) is in $: the pad's own Fee breakdown sheet opens instead.
+    get avail() { return us.side === 'buy' ? formatInr(balance) : String(heldNow()) },
     to,
     derive: (value, prices, mode, { usd: inr }) => {
       const { product, exchange, slAtMarket } = state
@@ -46455,19 +49196,48 @@ function indianPad(id: string, us: OrderPadConfig): OrderPadConfig {
       const trigger = first
       const limit = us.type === 'sl' && slAtMarket ? undefined : (second ?? first)
       const unit = us.type === 'market' ? indianStock.price : us.type === 'sl' && slAtMarket ? trigger : prices[prices.length - 1]
-      const order = us.mode === 'amount' ? value : value * unit
+      // SME: whole lots only, and never over the per-order cap (prod validates both).
+      const lot = padLot()
+      const cap = padMaxQty()
+      // SME in amount mode (10 Dec, the Quantity / Amount switch): the amount buys whole lots, the rest stays in the wallet.
+      const smeAmount = lot > 1 && us.mode === 'amount'
       const usDerived = us.derive(value / scale, prices, mode, PLAIN)
-      const shares = us.mode === 'shares' ? value : unit ? value / unit : 0
+      const shares = smeAmount ? (unit ? Math.floor(value / unit / lot) * lot : 0) : us.mode === 'shares' ? value : unit ? value / unit : 0
+      const order = smeAmount ? shares * unit : us.mode === 'amount' ? value : value * unit
+      const lotError = smeAmount && value > 0 && shares < lot ? `Minimum 1 lot · ${inr(lot * unit)}` : lot > 1 && shares > 0 && Math.round(shares) % lot !== 0 ? `Enter in lots of ${lot.toLocaleString('en-IN')}` : cap !== undefined && shares > cap ? `Max ${cap.toLocaleString('en-IN')} shares per order` : undefined
 
       if (us.side === 'sell') {
-        const error = !usDerived.error ? undefined : held > 0 ? (shares > held ? `You can sell up to ${held} shares` : undefined) : usDerived.error.replace(/\bNVDA\b/g, INDIAN_SYMBOL)
-        return { req: usDerived.req === undefined ? undefined : inr(order), error, note: SELL_NOTE }
+        if (lot > 1) {
+          const heldLots = heldNow()
+          return { req: inr(order), error: lotError ?? (shares > heldLots ? `You can sell up to ${heldLots.toLocaleString('en-IN')} shares` : undefined), note: SELL_NOTE }
+        }
+        // Prod's sell checks, in order (11 Dec): min / max qty; next-day sell (non-POA, not Intraday); then the holdings
+        // (Delivery / MTF; Intraday sells against a position, no holdings check); then the price and trigger.
+        const qtyError = shares < 1 ? 'The minimum order quantity is 1' : shares > MAX_QTY ? `Max allowed quantity is ${MAX_QTY.toLocaleString('en-IN')} shares` : undefined
+        const holdError = product === 'intraday' ? undefined
+          : situation === 'nextDay' ? 'You can sell shares on the next trading day'
+          : held <= 0 ? 'Your account has no shares to sell'
+          : shares > held ? `Your account has only ${held.toLocaleString('en-IN')} shares to sell` : undefined
+        const error = qtyError ?? holdError ?? priceError(us.type, 'sell', prices, slAtMarket)
+        return { req: usDerived.req === undefined ? undefined : inr(order), error, note: SELL_NOTE, ...situationNote('sell', product) }
       }
 
       const required = requiredFor(order, product)
+      if (lot > 1) {
+        const perLot = requiredFor(lot * unit, product)
+        const power = balance * padLeverage
+        const lots = Math.floor(power / perLot)
+        const error = lotError ?? (balance <= 0 ? 'Your wallet is empty. Add money to buy.' : required > power ? (lots > 0 ? `Available amount is enough only for ${lots} lot${lots === 1 ? '' : 's'}` : 'Available amount is not enough') : undefined)
+        return { req: inr(required), reqLabel: product === 'intraday' ? `Margin (${INTRADAY_MARGIN}x)` : undefined, error, note: `SME · trades in lots of ${lot.toLocaleString('en-IN')} shares` }
+      }
       // Whole shares the balance buys at this price (the split dock's "Buy 356 qty").
       const enoughFor = unit > 0 ? Math.floor(balance / requiredFor(unit, product)) : 0
-      const error = !usDerived.error ? undefined : balance <= 0 ? 'Your wallet is empty. Add money to buy.' : required > balance ? (enoughFor > 0 ? `Available amount is enough only for ${enoughFor} share${enoughFor === 1 ? '' : 's'}` : 'Available amount is not enough') : undefined
+      // Checked on every value (11 Dec, the user: typing more than the balance buys showed no error — it only showed on
+      // the screens whose US sample had an error): prod cash_buy_validations.dart.
+      const qtyError = shares < 1 ? 'The minimum order quantity is 1' : shares > MAX_QTY ? `Max allowed quantity is ${MAX_QTY.toLocaleString('en-IN')} shares` : undefined
+      const moneyError = balance <= 0 ? 'Your wallet is empty. Add money to buy.' : required > balance ? (enoughFor > 0 ? `Available amount is enough only for ${enoughFor} share${enoughFor === 1 ? '' : 's'}` : 'Available amount is not enough') : undefined
+      const valueError = order > MAX_ORDER_VALUE ? `Enter quantity less than ${Math.floor(MAX_ORDER_VALUE / unit).toLocaleString('en-IN')} as Order Value can not exceed ${formatInr(MAX_ORDER_VALUE, { decimals: 0 })}` : undefined
+      const error = qtyError ?? moneyError ?? valueError ?? priceError(us.type, 'buy', prices, slAtMarket)
       const note =
         us.type === 'market'
           ? (CLOSED_NOTES[id] ?? (product === 'intraday'
@@ -46476,7 +49246,7 @@ function indianPad(id: string, us: OrderPadConfig): OrderPadConfig {
               ? `MTF · you pay 25%, Lemonn funds the rest at 0.04% a day`
               : `${exchange} is open till 3:30 PM`))
           : us.type === 'limit'
-            ? `Buys only if ${INDIAN_SYMBOL} trades at ${inr(limit ?? unit)} or lower`
+            ? `Buys only if ${padSymbol} trades at ${inr(limit ?? unit)} or lower`
             : limit === undefined
               ? `Order will be triggered at ${inr(trigger)}`
               : `Order will be triggered at ${inr(trigger)} and buys at up to ${inr(limit)}`
@@ -46485,6 +49255,7 @@ function indianPad(id: string, us: OrderPadConfig): OrderPadConfig {
         reqLabel: product === 'intraday' ? `Margin (${INTRADAY_MARGIN}x)` : undefined,
         error,
         note,
+        ...situationNote('buy', product),
       }
     },
   }
@@ -46973,6 +49744,144 @@ export function PadAmount({ value, text, className, ...format }: MoneyFormat & {
 }
 ```
 
+### `src/flows/us-stocks/screens/trade/smartChips.ts`
+
+```ts
+// Smart quantity pills for the Indian order pad (9 Dec, the user: "these can't be static for every stock — base them on
+// the wallet, the price and what he's entering"). The team page "Smart quantity pills" has the same rule with a live
+// demo; keep the two in step.
+//
+// Buy: the most whole shares the wallet buys (with Boost, 4× the wallet), then a tenth, a quarter and half of that,
+// each rounded DOWN to a clean number (1, 2, 5, 10, 25, 50, 100…), then Max. Amount mode: the same in ₹ (₹5K, ₹10K,
+// ₹25K, Max), dropping any pill under the cost of one share. 1–4 shares affordable: each count up to Max. Can't afford
+// one share: no pills, a note ("1 share needs ₹X"). ₹0 wallet: pills from the price alone (1 / 5 / 10 / 25 shares),
+// which lead to Add money. Sell: a quarter, half and three quarters of the shares held, then All.
+// A pill SETS the field (it doesn't add to it). No pill stays selected (9 Dec, the user).
+
+export type SmartChip = { label: string; value: number }
+export type SmartChips = { chips: SmartChip[]; note?: string }
+
+type Input = {
+  side: 'buy' | 'sell'
+  mode: 'shares' | 'amount'
+  /** The price one share fills at (market, or the limit / trigger price). */
+  price: number
+  /** What `order` (₹ of shares) takes from the balance: the order + charges, or the margin on it. */
+  required: (order: number) => number
+  /** Wallet balance (buy). */
+  balance: number
+  /** Boost on: the wallet buys this many times more. */
+  leverage?: number
+  /** Shares held (sell). */
+  held?: number
+  /** ₹ label for an amount pill. */
+  money: (n: number) => string
+}
+
+/** Round down to 1, 2, 5 × 10ⁿ (2.5 × 10ⁿ from 25 up, so never "2.5 shares"). */
+export function niceDown(x: number): number {
+  if (x < 1) return 0
+  const p = 10 ** Math.floor(Math.log10(x))
+  let best = p
+  for (const s of p >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]) if (s * p <= x + 1e-9) best = s * p
+  return best
+}
+
+function niceUp(x: number): number {
+  const p = 10 ** Math.floor(Math.log10(x))
+  for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= x) return s * p
+  return 10 * p
+}
+
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+const uniq = (list: number[]) => [...new Set(list)]
+const count = (n: number) => n.toLocaleString('en-IN')
+
+/** Clean steps under `most` (a tenth, a quarter, half), then `most` itself. */
+const ladder = (most: number) => (most <= 4 ? upTo(most) : uniq([0.1, 0.25, 0.5].map((f) => niceDown(most * f)).filter((n) => n >= 1 && n < most)).concat(most))
+
+/** V1 · archived 9 Dec (the user's call): the pad uses percentChips (V2). Kept, unused. */
+export function smartChips({ side, mode, price, required, balance, leverage = 1, held = 0, money }: Input): SmartChips {
+  const perShare = required(price)
+  if (side === 'sell') {
+    if (held < 1) return { chips: [] }
+    const counts = held <= 4 ? upTo(held) : uniq([0.25, 0.5, 0.75].map((f) => Math.floor(held * f)).filter((n) => n >= 1 && n < held)).concat(held)
+    return { chips: counts.map((n) => ({ value: mode === 'shares' ? n : n * price, label: `${n === held ? 'All ' : ''}${mode === 'shares' ? count(n) : money(n * price)}` })) }
+  }
+  const power = balance * leverage
+  const boost = leverage > 1 ? ` · ${leverage}x` : ''
+  // ₹0: nothing to size against — pills from the price; tapping one shows Add money.
+  if (power <= 0) {
+    return { chips: [1, 5, 10, 25].map((n) => (mode === 'shares' ? { value: n, label: count(n) } : { value: niceUp(n * price), label: money(niceUp(n * price)) })) }
+  }
+  const most = Math.floor(power / perShare)
+  if (most < 1) return { chips: [], note: `1 share needs ${money(Math.ceil(perShare / leverage))}` }
+  if (mode === 'shares') return { chips: ladder(most).map((n) => ({ value: n, label: n === most ? `Max${boost}` : count(n) /* Max without its count (10 Dec, the user) */ })) }
+  const spend = most * price
+  const amounts = uniq([0.1, 0.25, 0.5].map((f) => niceDown(power * f)).filter((a) => a >= price && a < spend))
+  return { chips: [...amounts.map((a) => ({ value: a, label: money(a) })), { value: spend, label: `Max${boost}` }] }
+}
+
+// ── V2 · % of the wallet (9 Dec, the user: "% based suggestion on the wallet balance … the logic is very complex") ──
+// Every pill is a share of the MOST the user can buy, so shares stay whole and Max never runs over on charges.
+//   Max lots = (wallet × Boost) ÷ (price × lot + charges), rounded down, capped at the per-order limit.
+//   Buy, 4+ lots affordable: 25% · 50% · 75% · Max ("Max · 4x" with Boost). Shares mode: Max lots × %, rounded down,
+//     × lot. Amount mode: (wallet × Boost) × %, rounded down to the rupee; Max = Max lots × price (whole shares).
+//   Buy, 1–3 affordable: 1 · Max, then bigger counts past the wallet (5 · 10 …) that lead to Add money.
+//   Buy, not even 1 (₹0 or low wallet): pills from the price — 1 · 5 · 10 · 25 shares (SME: 1 · 2 · 5 · 10 lots), so a
+//     tap fills an order and the button turns to Add money (9 Dec, the user: "push the user to add money").
+//   Sell: 25% · 50% · 75% · All of what's held (whole lots for SME); 1–3 held: 1 · 2 · All 3.
+//   SME (lot > 1): shares mode only. A tap sets the field; no pill stays selected.
+type PercentInput = Input & { lot?: number; maxQty?: number }
+const PERCENTS = [0.25, 0.5, 0.75]
+const lotsLabel = (n: number) => `${n} lot${n === 1 ? '' : 's'}`
+
+export function percentChips({ side, mode, price, required, balance, leverage = 1, held = 0, money, lot = 1, maxQty }: PercentInput): SmartChips {
+  const sme = lot > 1
+  const shares = mode === 'shares' || sme
+  const capLots = maxQty === undefined ? Infinity : Math.floor(maxQty / lot)
+  const unitLabel = (n: number) => (sme ? lotsLabel(n) : count(n))
+  // A pill for n units (lots): the shares, or their value in amount mode.
+  const pill = (n: number, label: string): SmartChip => ({ value: shares ? n * lot : n * lot * price, label })
+  // Amount mode, a count past the wallet: a round ₹ figure (niceUp); SME (10 Dec, the switch): the exact value of whole lots,
+  // as an amount that isn't whole lots buys fewer.
+  const amountOf = (n: number): SmartChip => (sme ? { value: n * lot * price, label: money(n * lot * price) } : { value: niceUp(n * price), label: money(niceUp(n * price)) })
+
+  if (side === 'sell') {
+    const units = Math.floor(held / lot)
+    if (units < 1) return { chips: [] }
+    if (units <= 3) return { chips: upTo(units).map((n) => pill(n, n === units ? `All ${unitLabel(n)}` : unitLabel(n))) }
+    return { chips: [...PERCENTS.map((p) => pill(Math.floor(units * p), `${p * 100}%`)), pill(units, 'All')] }
+  }
+
+  const power = balance * leverage
+  const most = Math.min(capLots, Math.floor(power / required(price * lot)))
+  const boost = leverage > 1 ? ` · ${leverage}x` : ''
+  // Not even one: pills from the price alone; tapping one shows Add money.
+  if (most < 1) {
+    const counts = (sme ? [1, 2, 5, 10] : [1, 5, 10, 25]).filter((n) => n <= capLots)
+    return { chips: counts.map((n) => (shares ? pill(n, unitLabel(n)) : amountOf(n))) }
+  }
+  const capNote = most === capLots ? `Max ${(capLots * lot).toLocaleString('en-IN')} shares per order` : undefined
+  // 1–3 affordable: 1 and Max, then bigger counts past the wallet to fill 4 pills — those lead to Add money (9 Dec, the
+  // user: "push the user to buy 4 or 5 shares; he can add money and then buy"). Max always last: Max 1 → 5 · 10 · 25 · Max 1;
+  // Max 2 → 1 · 5 · 10 · Max 2; Max 3 → 1 · 5 · 10 · Max 3 (SME, in lots: 2 · 5 · 10).
+  if (most <= 3) {
+    const more = (sme ? [2, 5, 10, 25] : [5, 10, 25, 50]).filter((n) => n > most && n <= capLots)
+    // Max always last (9 Dec, the user).
+    const counts = [...[...(most > 1 ? [1] : []), ...more].slice(0, 3), most]
+    // Amount mode: the same orders in ₹ — never share counts (9 Dec, the user: "numbers don't make sense" there).
+    if (!shares) return { chips: counts.map((n) => (n === most ? pill(n, `Max${boost}`) : amountOf(n))), note: capNote }
+    return { chips: counts.map((n) => pill(n, n === most ? `Max${boost}` : unitLabel(n)) /* Max without its count (10 Dec, the user) */), note: capNote }
+  }
+  const maxPill = pill(most, `Max${boost}`)
+  if (shares) return { chips: [...PERCENTS.map((p) => pill(Math.max(1, Math.floor(most * p)), `${p * 100}%`)), maxPill], note: capNote }
+  // SME: a share of Max in whole lots (a share of the wallet could fall between lots).
+  if (sme) return { chips: [...PERCENTS.map((p) => pill(Math.max(1, Math.floor(most * p)), `${p * 100}%`)), maxPill], note: capNote }
+  return { chips: [...PERCENTS.map((p) => ({ value: Math.floor(power * p), label: `${p * 100}%` })), maxPill], note: capNote }
+}
+```
+
 ### `src/flows/us-stocks/screens/trade/types.ts`
 
 ```ts
@@ -46999,6 +49908,10 @@ export type Derived = {
   reqLabel?: string
   error?: string
   note?: string
+  /** The note is an error (red), e.g. an illiquid stock (Indian pad). */
+  noteTone?: 'error'
+  /** The order can't be placed whatever the value (an illiquid stock): Buy / Sell disabled. */
+  blocked?: boolean
 }
 
 /** A quick-fill chip: sets the field to `apply(current value)`. */
@@ -47223,25 +50136,28 @@ export type UsScreenMap = Record<string, ComponentType<{ backdrop?: boolean }>>
 // drawn as the Market page's stock rows (TransactionListCard). A row opens its details sheet; a US deposit still on its
 // way opens the deposit progress sheet, as the wallet's bar does. The USD list follows the user status: empty until money
 // was added (with Add money once US Stocks is active), the deposits on the way while they are, then the history.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Actionbar } from '@l3/components/Actionbar'
 import { Button } from '@l3/components/Button'
 import { EmptyState } from '@l3/components/EmptyState'
 import { Icon } from '@l3/components/Icon'
+import { SkeletonListRow } from '@l3/components/Skeleton'
 import { Inset } from '@l3/components/Inset'
 import { Section } from '@l3/components/Section'
 import { Stack } from '@l3/components/Stack'
 import { SectionHeader } from '@l3/components/SectionHeader'
 import { Tabs } from '@l3/components/Tabs'
 import { lmSwitchArrowVertical } from '@l3/icons/lemonnade'
+import { msErrorFill } from '@l3/icons/material'
 import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
-import { useUsJourney } from '../../../../shared/userStatus'
+import { useInPortfolioEmpty, useUsJourney } from '../../../../shared/userStatus'
 import { useDepositsOnTheWay } from '../../../../shared/data/usDeposit'
 import { Usd, formatInr } from '../../../../shared/money'
 import { TransactionListCard } from '../../../../shared/ui/TransactionListCard'
 import { CenteredTabs } from '../../../../shared/ui/CenteredTabs'
 import { Flag } from '../../../../shared/ui/Flag'
+import { Spot } from '../../../../shared/ui/Spot'
 import { t } from '../money/copy'
 import { FIGMA } from './data'
 import { DepositProgressSheet } from './sheets/DepositProgressSheet'
@@ -47256,15 +50172,34 @@ type StatusFilter = 'all' | Exclude<TransactionStatus, 'delayed'>
 const STATUS_FILTERS: StatusFilter[] = ['all', 'inProgress', 'completed', 'failed', 'refunded']
 const filterOf = (status: TransactionStatus): StatusFilter => (status === 'delayed' ? 'inProgress' : status)
 
-export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?: WalletTab; backdrop?: boolean }) {
-  const { open, back } = useUsNav()
+/** The INR list's page states: the list, none yet (production "Build your wealth"), couldn't load ("Data not found" · Retry), loading. */
+type ListView = 'list' | 'empty' | 'error' | 'loading'
+/** Production's empty state opens Analyst picks (Routes.analystPage): the Stocks flow's Top analyst picks page. */
+const ANALYST_PICKS = 'stocks-29'
+
+/**
+ * `view`: the INR wallet's list state it opens in (30 Nov). `openId`: a transaction whose details sheet is open on arrival.
+ * Retry on the error state shows the loading rows for a moment, then the list.
+ */
+export function AllTransactionsScreen({ tab = 'usd', backdrop = false, view: initialView = 'list', openId }: { tab?: WalletTab; backdrop?: boolean; view?: ListView; openId?: string }) {
+  const { go, open, back } = useUsNav()
   const journey = useUsJourney()
   const onTheWay = useDepositsOnTheWay()
   const [active, setActive] = useState<WalletTab>(tab)
-  const [opened, setOpened] = useState<Transaction | null>(null)
+  const [opened, setOpened] = useState<Transaction | null>(() => (!backdrop && openId ? INR_TRANSACTIONS.find((tx) => tx.id === openId) ?? null : null))
+  const [view, setView] = useState<ListView>(initialView)
+  useEffect(() => {
+    if (view !== 'loading') return
+    const timer = window.setTimeout(() => setView('list'), 1200)
+    return () => window.clearTimeout(timer)
+  }, [view])
+  // The page states are the INR wallet's; flipping to the USD wallet shows its own list.
+  // "Indian stocks: Empty" (User status) = no Indian activity, so the INR wallet has no transactions either.
+  const inrNone = useInPortfolioEmpty()
+  const state: ListView = active === 'inr' ? (view === 'list' && inrNone ? 'empty' : view) : 'list'
   const [filter, setFilter] = useState<StatusFilter>('all')
 
-  const all = active === 'inr' ? INR_TRANSACTIONS : usdTransactions(journey, onTheWay)
+  const all = active === 'inr' ? (state === 'list' ? INR_TRANSACTIONS : []) : usdTransactions(journey, onTheWay)
   const list = filter === 'all' ? all : all.filter((tx) => filterOf(tx.status) === filter)
   const other: WalletTab = active === 'inr' ? 'usd' : 'inr'
   const walletLabel = (w: WalletTab) => t(w === 'inr' ? 'transactions.tabInr' : 'transactions.tabUsd')
@@ -47276,6 +50211,7 @@ export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?:
     <Actionbar
       onBack={() => back(FIGMA.walletUsActivate)}
       title={t('transactions.title')}
+      actions={<Button variant="ghost" size="sm" onClick={() => open(FIGMA.help)}>{t('transactions.help')}</Button>}
       bottom={
         <Stack direction="horizontal" align="center" className={styles.filterRow}>
           {/* One pill, one tap (as the Market page's IN / US picker): the wallet on screen with ↕; the whole block around it
@@ -47327,13 +50263,19 @@ export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?:
   )
 
   // Empty: nothing has moved in the USD wallet yet. Once US Stocks is active, Add money starts the first deposit.
-  const empty = all.length === 0 && (
+  // The INR wallet's own empty state (production: "Build your wealth" · Explore): the way in is the stocks.
+  const inrEmpty = active === 'inr' && state === 'empty'
+  const empty = all.length === 0 && state !== 'error' && state !== 'loading' && (
     <div className={styles.empty}>
       <EmptyState
-        title={t('transactions.empty.title')}
-        description={journey === 'activated' ? t('transactions.empty.activated') : t('transactions.empty.inactive')}
+        title={inrEmpty ? t('transactions.empty.inrTitle') : t('transactions.empty.title')}
+        description={inrEmpty ? t('transactions.empty.inrDescription') : journey === 'activated' ? t('transactions.empty.activated') : t('transactions.empty.inactive')}
         action={
-          journey === 'activated' ? (
+          inrEmpty ? (
+            <Button variant="primary" size="sm" onClick={() => { if (!backdrop) go(ANALYST_PICKS) }}>
+              {t('transactions.empty.inrAction')}
+            </Button>
+          ) : journey === 'activated' ? (
             <Button variant="brand" size="sm" onClick={() => { if (!backdrop) open(FIGMA.addMoney) }}>
               {t('transactions.empty.action')}
             </Button>
@@ -47343,9 +50285,31 @@ export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?:
     </div>
   )
 
+  // Couldn't load (production TransactionDataNotFoundWidget): the L3 empty state with an error spot and Retry.
+  const failed = state === 'error' && (
+    <div className={styles.empty}>
+      <EmptyState
+        illustration={<Spot icon={msErrorFill} tone="error" />}
+        title={t('transactions.error.title')}
+        description={t('transactions.error.description')}
+        action={
+          <Button variant="primary" size="sm" onClick={() => { if (!backdrop) setView('loading') }}>
+            {t('transactions.error.retry')}
+          </Button>
+        }
+      />
+    </div>
+  )
+
+  const loading = state === 'loading' && (
+    <Section paddingBlock="16" gap="00" aria-busy="true" aria-label={t('transactions.loading')}>
+      {Array.from({ length: 7 }, (_, i) => <SkeletonListRow key={i} />)}
+    </Section>
+  )
+
   return (
     <Phone label={t('transactions.title')} header={header} gesture="none" overlay={overlay}>
-      {empty || filteredEmpty || (
+      {failed || loading || empty || filteredEmpty || (
         <Section paddingInline="16" paddingBlock="16" gap="24" key={`${active}-${filter}`}>
           {byMonth(list).map(({ month, items }) => (
             <Section key={month} gap="04">
@@ -47355,14 +50319,14 @@ export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?:
                 {items.map((tx) => (
                   <li key={tx.id}>
                     <TransactionListCard
-                      title={kindLabel(tx.kind)}
+                      title={tx.title ?? kindLabel(tx.kind)}
                       icon={KIND_ICON[tx.kind]}
                       status={<StatusTag status={tx.status} />}
                       amount={amountOf(tx)}
                       when={tx.when}
                       onOpen={backdrop ? undefined : () => setOpened(tx)}
                       aria-label={t('transactions.rowLabel', {
-                        kind: kindLabel(tx.kind),
+                        kind: tx.title ?? kindLabel(tx.kind),
                         amount: amountText(tx),
                         status: statusLabel(tx.status),
                         when: tx.when,
@@ -47895,6 +50859,12 @@ export function AllTransactionsScreen({ tab = 'usd', backdrop = false }: { tab?:
     animation:none;
   }
 }
+
+
+/* The whole card opens the details (10 Dec, the user). */
+.hero[data-tappable] {
+  cursor: pointer;
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/BalanceCard.tsx`
@@ -48036,9 +51006,14 @@ export type BalanceCardProps = {
   below?: ReactNode
   /** The details button's label (default "View details" on the centred looks, "Details" on the others). */
   detailsLabel?: string
+  /** The label over the amount, in place of "INR balance" (e.g. "Total balance" when it adds up more than money). */
+  label?: string
+  /** A breakdown right under the amount (the INR wallet's Trading balance · Brokerage credits, as prod). With it the
+   *  centred looks drop View details: each part opens its own page. */
+  split?: ReactNode
 }
 
-export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashed', link, extra, withdrawable, currency: wallet, above, below, detailsLabel }: BalanceCardProps) {
+export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashed', link, extra, withdrawable, currency: wallet, above, below, detailsLabel, label: ownLabel, split }: BalanceCardProps) {
   const [flipFrom] = useState(() => {
     const from = still ? null : takeFlipFrom()
     return from && from !== total ? from : null
@@ -48054,7 +51029,7 @@ export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashe
   const rollFrom = flipFrom ? (compactAmount(flipFrom)?.figures ?? splitCurrency(flipFrom)[1]) : null
   const currency = wallet ?? (prefix.includes('₹') ? 'INR' : 'USD')
   const centred = look === 'dashed' || look.startsWith('centred')
-  const label = centred ? `${currency} balance` : `${currency} BALANCE`
+  const label = ownLabel ?? (centred ? `${currency} balance` : `${currency} BALANCE`)
 
   const detailsButton = (
     <Button variant="ghost" size="sm" className={styles.details} iconRight={<Icon icon={chevronRightIcon} size={16} />} onClick={onDetails}>
@@ -48066,7 +51041,9 @@ export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashe
   const sum = rows.reduce((acc, row) => acc + row.n, 0) || 1
 
   const card = (
-    <section className={styles.hero} data-look={look} data-link={link} data-extra={extra ? '' : undefined} aria-label={`${currency} balance ${total}`}>
+    // The whole card is a tap to the details (10 Dec, the user), as View details; a button inside it (View details, the
+    // split's halves) keeps its own tap. View details stays the keyboard / screen-reader way in.
+    <section className={styles.hero} data-look={look} data-link={link} data-extra={extra ? '' : undefined} data-tappable={onDetails ? '' : undefined} onClick={onDetails ? (event) => { if (!(event.target as HTMLElement).closest('button')) onDetails() } : undefined} aria-label={`${ownLabel ?? `${currency} balance`} ${total}`}>
       <div className={styles.head}>
         <p className={styles.label}>
           <Swap key={label} fresh={fresh}>
@@ -48091,6 +51068,7 @@ export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashe
           </span>
         )}
       </p>
+      {split}
       {below && <p className={styles.exact}>{below}</p>}
       {compact && (
         <p className={styles.exact}>
@@ -48144,7 +51122,7 @@ export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashe
           </b>
         </Button>
       ) : (
-        centred && detailsButton
+        centred && !split && detailsButton
       )}
       {look === 'bar' && rows.length > 0 && (
         <div className={styles.split}>
@@ -48194,6 +51172,75 @@ export function BalanceCard({ total, facts = [], onDetails, still, look = 'dashe
     </div>
   ) : (
     card
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/BalanceCardState.module.css`
+
+```css
+/* The balance card's loading / error frame: the `dashed` look's hairline ring and radius (BalanceCard.module.css). Tokens only. */
+.frame {
+  border-radius: var(--l3-radius-16);
+  box-shadow: inset 0 0 0 1px var(--l3-border-light); /* 1px hairline */
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font: var(--l3-text-heading-16);
+  color: var(--l3-content-primary);
+}
+
+.description {
+  margin: 0;
+  font: var(--l3-text-description-14);
+  color: var(--l3-content-secondary);
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/BalanceCardState.tsx`
+
+```tsx
+// The INR balance card while it loads (L3 Skeleton, laid out like the card: label, amount, withdrawable line, View
+// details) and when it couldn't load ("Unable to fetch data" + Retry). Production: wallet_page.dart shows a full-page
+// loader, wallet_card_widget.dart has no retry of its own; here both stay inside the card's frame, the page keeps its
+// Actionbar and dock. Same frame as BalanceCard's `dashed` look (hairline ring, radius 16, centred).
+import { Button } from '@l3/components/Button'
+import { Icon } from '@l3/components/Icon'
+import { Inset } from '@l3/components/Inset'
+import { Skeleton } from '@l3/components/Skeleton'
+import { Stack } from '@l3/components/Stack'
+import { msRefresh } from '@l3/icons/material'
+import { t } from '../money/copy'
+import styles from './BalanceCardState.module.css'
+
+export function BalanceCardState({ state, onRetry }: { state: 'loading' | 'error'; onRetry?: () => void }) {
+  return (
+    <Inset paddingInline="16" paddingBlock="00">
+      <section className={styles.frame} aria-busy={state === 'loading' || undefined} aria-label={state === 'loading' ? t('wallet.loading') : t('wallet.error.title')}>
+        <Inset paddingInline="16" paddingBlock="32">
+          {state === 'loading' ? (
+            <Stack align="center" gap="12">
+              <Skeleton width="var(--l3-size-96)" />
+              <Skeleton shape="box" width="var(--l3-size-128)" height="var(--l3-size-40)" />
+              <Skeleton width="var(--l3-size-128)" height="var(--l3-size-12)" />
+              <Skeleton width="var(--l3-size-80)" height="var(--l3-size-12)" />
+            </Stack>
+          ) : (
+            <Stack align="center" gap="08">
+              <h2 className={styles.title}>{t('wallet.error.title')}</h2>
+              <p className={styles.description}>{t('wallet.error.description')}</p>
+              <Inset paddingInline="00" paddingBlock="08">
+                <Button variant="secondary" size="lg" iconLeft={<Icon icon={msRefresh} />} onClick={onRetry}>
+                  {t('wallet.error.retry')}
+                </Button>
+              </Inset>
+            </Stack>
+          )}
+        </Inset>
+      </section>
+    </Inset>
   )
 }
 ```
@@ -48267,7 +51314,8 @@ import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
 import { Usd, parseUsd } from '../../../../shared/money'
 import { t } from '../money/copy'
-import { BALANCE_BREAKDOWN, FIGMA, type BalanceGroup } from './data'
+import { BALANCE_BREAKDOWN, FIGMA, inrBreakdownFor, type BalanceGroup } from './data'
+import { useInrBalance, useInrWithdrawable } from '../../../../shared/userStatus'
 import { chevronDownIcon } from './lib/icons'
 import styles from './BalanceDetails.module.css'
 
@@ -48278,7 +51326,10 @@ type Wallet = 'inr' | 'usd'
 export function BalanceDetails({ wallet: startWallet = 'usd', expanded = false }: { wallet?: Wallet; expanded?: boolean }) {
   const { back, open: openPage } = useUsNav()
   const [wallet, setWallet] = useState<Wallet>(startWallet)
-  const data = BALANCE_BREAKDOWN[wallet]
+  // INR follows the user's step (9 Dec): ₹0 / the first deposit / the sample breakdown.
+  const inrBalance = useInrBalance()
+  const inrWithdrawable = useInrWithdrawable()
+  const data = wallet === 'inr' ? inrBreakdownFor(inrBalance, inrWithdrawable) : BALANCE_BREAKDOWN[wallet]
   const [open, setOpen] = useState<Record<GroupId, boolean>>({ credits: expanded, debits: expanded, settlement: expanded })
 
   // A US amount goes through <Usd> (the app's $ / ₹ setting); rupees stay as written.
@@ -48779,11 +51830,19 @@ export type PendingBannerProps = {
   onOpen?: () => void
   /** Something went wrong (a failed deposit): danger, with the error icon. */
   failed?: boolean
+  /** The screen's styling hook (the wallet fades it into its dock). */
+  className?: string
+  /** A rounded card inside the page margins (L3 floating + inline), not the edge-to-edge bar: two or more bars
+   *  sliding in turn (29 Dec, the user). */
+  card?: boolean
 }
 
-export function PendingBanner({ title, sub, action, onOpen, failed }: PendingBannerProps) {
+export function PendingBanner({ title, sub, action, onOpen, failed, className, card }: PendingBannerProps) {
   return (
     <Aerobar
+      className={className}
+      floating={card}
+      placement={card ? 'inline' : undefined}
       type={failed ? 'danger' : 'warning'}
       icon={<Icon icon={failed ? msErrorFill : scheduleIcon} />}
       heading={title}
@@ -48825,10 +51884,12 @@ export function StatusTag({ status }: { status: TransactionStatus }) {
 export const statusLabel = (status: TransactionStatus) => t(`transactions.status.${status}` as 'transactions.status.completed')
 export const kindLabel = (kind: TransactionKind) => t(`transactions.kind.${kind}` as 'transactions.kind.deposit')
 
-/** Deposit ↙ (money in), withdrawal ↗ (money out), as in the Figma. */
+/** Deposit / credit ↙ (money in), withdrawal / debit ↗ (money out), as in the Figma. */
 export const KIND_ICON: Record<TransactionKind, IconSource> = {
   deposit: msSouthWest,
   withdrawal: msNorthEast,
+  credit: msSouthWest,
+  debit: msNorthEast,
 }
 ```
 
@@ -48936,16 +51997,6 @@ export const KIND_ICON: Record<TransactionKind, IconSource> = {
   margin-top:0;
 }
 
-.foot {
-  justify-content:center;
-  align-items:center;
-  gap:var(--l3-spacing-04);
-  font:var(--l3-text-description-12);
-  color:var(--l3-content-secondary);
-  margin:auto 0 0;
-  display:flex;
-}
-
 .link1 .switch {
   /* FLAG: ?link=1|2|3 are experiment looks for the Tabs-attached-to-card idea; not part of the design system */
   padding-bottom:var(--l3-spacing-08);
@@ -48979,6 +52030,83 @@ export const KIND_ICON: Record<TransactionKind, IconSource> = {
   color: var(--l3-content-primary);
   font-variant-numeric: tabular-nums;
 }
+
+/* A toast floating 12 above the dock (the INR Withdraw's settlement-day reason). FLAG (L3 gap): L3 has no toast host;
+   this places the Aerobar over the page's foot, as the order details do. */
+.toast {
+  position: absolute;
+  inset-inline: var(--l3-spacing-16);
+  bottom: calc(100% + var(--l3-spacing-12));
+  z-index: 1;
+}
+
+/* Withdraw when blocked: the disabled button inside takes no taps; the wrapper does. */
+.blocked {
+  display: flex;
+  cursor: pointer;
+}
+.blocked > button {
+  pointer-events: none;
+}
+
+/* The INR wallet's Total balance split (prod wallet card, 10 Dec): Trading balance · Brokerage credits, each a tap. One
+   rounded grey panel, the two halves split by a hairline (10 Dec, the user: "fix card design" — was two square boxes). */
+.creditsSplit.creditsSplit {
+  align-self: stretch;
+  margin-block: var(--l3-spacing-12) var(--l3-spacing-16); /* 16 to the withdrawable line (10 Dec, the user: +8) */
+  border-radius: var(--l3-radius-12);
+  background: var(--l3-surface-secondary);
+  overflow: hidden;
+}
+.creditsPart.creditsPart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--l3-spacing-04);
+  padding: var(--l3-spacing-12) var(--l3-spacing-08);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.creditsPart.creditsPart + .creditsPart {
+  border-left: 1px solid var(--l3-border-light); /* 1px hairline between the halves */
+}
+.creditsLabel {
+  font: var(--l3-text-description-12);
+  color: var(--l3-content-secondary);
+}
+.creditsValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l3-spacing-02);
+  font: var(--l3-text-label-14);
+  color: var(--l3-content-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The server's notice under the tabs (16 Dec, the user): 16 between it and the tabs (their 12 + 4) and 16 above the
+   balance card. */
+.notice {
+  padding-top: var(--l3-spacing-04);
+  padding-bottom: var(--l3-spacing-16);
+}
+
+/* The pending / failed status bar above Deposit / Withdraw (16 Dec, the user): its tint at the top fading into
+   surface/default at the bottom (16 Dec, the user), with a hairline on top only; the dock drops its own top line so the
+   two read as one. */
+.pending > div {
+  background: linear-gradient(to bottom, var(--ab-soft), var(--l3-surface-default));
+  box-shadow: inset 0 1px 0 var(--ab-soft-border);
+}
+.pending ~ .dock {
+  box-shadow: none;
+}
+
+/* Two or more status bars slide in one slot as rounded cards inside the 16 margins (29 Dec, the user). They sit
+   outside the dock, 16 above it: the dock keeps its own hairline, between the cards and the buttons. */
+.pendingCarousel {
+  padding-bottom: var(--l3-spacing-16);
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/WalletScreen.tsx`
@@ -49003,20 +52131,31 @@ import { Tabs } from '@l3/components/Tabs'
 import { Tag } from '@l3/components/Tag'
 import { Phone } from '../../components/Phone'
 import { useUsNav } from '../../nav'
-import { startAddBank, useLinkedBanks } from '../../../../shared/userStatus'
-import { msAccountBalance, msBolt } from '@l3/icons/material'
-import { INSTANT_BALANCE } from '../../../../shared/data/user'
+import { startAddBank, useBrokerageCredits, useInrJourney, useInrBalance, useInrWithdrawable, useKycPending, useLinkedBanks, useMtfFunded, useNewUser, usePledge } from '../../../../shared/userStatus'
+import { INR_BALANCE, INR_WITHDRAWABLE } from '../../../../shared/data/wallet'
+import { DepositClaimSheet } from '../../../../shared/ui/DepositClaimSheet'
+import { freeBrokerageFor, offerDefault, pickOfferAmount } from '../../../../shared/data/brokerageOffer'
+import { Card } from '@l3/components/Card'
+import { Grid } from '@l3/components/Grid'
+import { BrokerageCreditsSheet } from './sheets/BrokerageCreditsSheet'
+import { msAccountBalance, msBolt, msReceiptLong } from '@l3/icons/material'
+import { INSTANT_BALANCE, MTF_FUNDED, PLEDGED_BALANCE } from '../../../../shared/data/user'
 import { moneyIds } from '../money/ids'
 import { formatInr, parseUsd, useMoneyDisplay, useUsd } from '../../../../shared/money'
 import { BalanceCard } from './BalanceCard'
+import { BalanceCardState } from './BalanceCardState'
 import { t } from '../money/copy'
 import { FIGMA } from './data'
 import { GrowNudge } from './GrowNudge'
 import { bigAmount, useBigAmounts } from './lib/bigAmounts'
-import { chevronRightIcon, infoIcon } from './lib/icons'
+import { chevronRightIcon } from './lib/icons'
 import { neighbour, useSwipeTabs } from './lib/swipeTabs'
 import { PendingBanner, type PendingBannerProps } from './PendingBanner'
+import { AerobarCarousel } from '../../../../shared/ui/AerobarCarousel'
 import styles from './WalletScreen.module.css'
+import { PageNoticeCard } from '../../../../shared/ui/AppMessages'
+import { useWalletNotice } from '../../../../shared/appMessages'
+import { Section } from '@l3/components/Section'
 
 // FLAG: experiment switch read from the URL (?link=1|2|3) — three looks for joining the tabs to the balance card.
 const linkLook = new URLSearchParams(location.search).get('link') ?? undefined
@@ -49034,6 +52173,13 @@ export type WalletDock = {
   withdraw?: boolean
   withdrawDisabled?: boolean
   withdrawTo?: string
+  /** The primary button is off (the balance hasn't loaded). */
+  primaryDisabled?: boolean
+  /** Replaces where the primary / Withdraw button goes (a sheet over the wallet, a toast …). */
+  onPrimary?: () => void
+  onWithdraw?: () => void
+  /** Withdraw looks off but a tap still answers (settlement day: onWithdraw shows the backend's reason as a toast). */
+  withdrawBlocked?: boolean
 }
 
 export type WalletScreenProps = {
@@ -49062,17 +52208,28 @@ export type WalletScreenProps = {
   inr?: boolean
   /** Show the "Grow Wealth in Dollars" nudge. */
   nudge?: boolean
-  pending?: PendingBannerProps
+  /** The status bar above the dock. Two or more (a deposit and a withdrawal both in progress) share one slot and slide
+   *  in turn (29 Dec, the user), instead of stacking. */
+  pending?: PendingBannerProps | PendingBannerProps[]
   /** The INR tab's own status bar and sheet (an INR withdrawal that failed); otherwise the INR tab has none. */
-  inrPending?: PendingBannerProps
+  inrPending?: PendingBannerProps | PendingBannerProps[]
   inrSheet?: ReactNode
+  /** The INR tab's balance card while it loads, or after it couldn't load (Retry → `onRetry`). 30 Nov. */
+  inrBalance?: 'loading' | 'error'
+  onRetry?: () => void
+  /** Overrides of the INR view: its withdrawable balance, its dock's buttons. */
+  inrView?: { withdrawable?: string }
+  inrDock?: Partial<WalletDock>
+  /** A toast floating over the INR tab's dock (settlement-day Withdraw). */
+  inrToast?: { text: string; onDismiss: () => void }
 }
 
 /** The INR view's data: what every wallet screen shows on its INR tab. */
 export const INR_VIEW = {
   inr: true,
-  total: '₹1,100.00',
-  withdrawable: '₹10.00',
+  // The app's one ₹ balance with money (shared/data/wallet, 9 Dec); the screen swaps in the user's step (useInrBalance).
+  total: formatInr(INR_BALANCE),
+  withdrawable: formatInr(INR_WITHDRAWABLE),
   // Withdraw → the INR Withdraw (26 Nov, user: it went nowhere).
   dock: { primary: 'Deposit', primaryTo: 'deposit-09', withdrawTo: moneyIds.inr } as WalletDock,
   children: undefined,
@@ -49082,8 +52239,44 @@ export const INR_VIEW = {
 export function WalletScreen(props: WalletScreenProps) {
   const { tab = 'usd', backdrop } = props
   const [active, setActive] = useState<WalletTab>(tab)
+  // A new user (KYC just done, no money yet — 8 Dec, the user): the INR wallet is ₹0, and Deposit opens the same
+  // first-deposit claim sheet as the Stocks home (how much free brokerage the money brings), then straight to pay.
+  const newUser = useNewUser()
+  // 9 Dec, the user: the balance follows the user's step (₹0 → the first deposit → the sample balance); KYC pending:
+  // Deposit leads to finishing KYC (no money can come in before it).
+  const kycPending = useKycPending()
+  const inrBalance = useInrBalance()
+  const inrWithdrawable = useInrWithdrawable()
+  const sampleBalance = inrBalance === INR_BALANCE
+  const [claiming, setClaiming] = useState(false)
+  // Brokerage credits (prod wallet card, 10 Dec): once the welcome waiver has landed, the INR wallet's big number is the
+  // Total balance (money + credits), split into Trading balance and Brokerage credits under it.
+  const credits = useBrokerageCredits()
+  const inrJourney = useInrJourney()
+  const [creditsOpen, setCreditsOpen] = useState(false)
   const { label, total, withdrawable, children, dock, backTo, sheet, noteFlow, inr, nudge, pending } =
-    active === 'usd' ? props : { ...props, ...INR_VIEW, nudge: false, sheet: props.inrSheet, noteFlow: false, pending: props.inrPending }
+    active === 'usd'
+      ? props
+      : {
+          ...props,
+          ...INR_VIEW,
+          total: formatInr(inrBalance + (credits ?? 0)),
+          dock: { ...INR_VIEW.dock, ...props.inrDock, ...(kycPending ? { onPrimary: () => { if (!backdrop) open('kyc-01') } } : newUser ? { onPrimary: () => setClaiming(true) } : {}) },
+          withdrawable: sampleBalance ? props.inrView?.withdrawable ?? formatInr(inrWithdrawable) : formatInr(inrWithdrawable),
+          nudge: false,
+          sheet: creditsOpen
+            ? <BrokerageCreditsSheet left={credits ?? 0} total={freeBrokerageFor(offerDefault)} startsTomorrow={inrJourney === 'credited' && credits === freeBrokerageFor(offerDefault)} onClose={() => setCreditsOpen(false)} />
+            : newUser && claiming
+            ? <DepositClaimSheet onClose={() => setClaiming(false)} onAdd={(amount) => { pickOfferAmount(amount); setClaiming(false); goTo(amount ? 'deposit-31' : 'deposit-28')() }} />
+            : props.inrSheet,
+          noteFlow: false,
+          pending: props.inrPending,
+        }
+  // The INR balance isn't there yet (loading) or couldn't be fetched: both buttons are off.
+  const balanceState = active === 'inr' ? props.inrBalance : undefined
+  // Shown from the first deposit on, ₹0 included once used up (prod keeps the row: "You've exhausted all your credits").
+  const showCredits = inr && credits !== null && !balanceState
+  const toast = active === 'inr' ? props.inrToast : undefined
 
   const bigAmounts = useBigAmounts()
   const rawTotal = bigAmounts ? bigAmount(total, 'total') : total
@@ -49132,7 +52325,7 @@ export function WalletScreen(props: WalletScreenProps) {
       className={styles.actionbar}
       onBack={() => (backTo ? go(backTo) : back('5714:64982'))}
       actions={
-        <Button variant="ghost" size="sm" className={styles.link} onClick={goTo(active === 'inr' ? FIGMA.transactionsInr : FIGMA.transactionsUsd)}>
+        <Button variant="ghost" size="sm" className={styles.link} onClick={goTo(active === 'inr' ? (newUser ? FIGMA.transactionsInrEmpty : FIGMA.transactionsInr) : FIGMA.transactionsUsd)}>
           All Transactions
         </Button>
       }
@@ -49166,12 +52359,28 @@ export function WalletScreen(props: WalletScreenProps) {
   // No bank linked (User status → Bank accounts: None): money can't come in or go out yet. A bar above the dock asks to
   // add one, Deposit opens add-money in its "no bank" state, Withdraw is off. Money in progress (a deposit or withdrawal
   // banner) means a bank is linked — it came from or goes to one — so then the bar never shows.
-  const noBank = useLinkedBanks().length === 0 && dock?.primary === 'Deposit' && !pending
+  const pledge = usePledge()
+  const mtfFunded = useMtfFunded()
+  const walletNotice = useWalletNotice('wallet')
+  const notice = inr ? walletNotice : null
+  const bars = pending ? ([] as PendingBannerProps[]).concat(pending) : []
+  const noBank = useLinkedBanks().length === 0 && dock?.primary === 'Deposit' && !bars.length
   const depositTo = noBank ? (inr ? 'deposit-10' : moneyIds.noBank) : dock?.primaryTo
 
   const footer = dock && (
     <>
-      {pending && <PendingBanner {...pending} />}
+      {toast && !backdrop && (
+        <div className={styles.toast}>
+          <Aerobar floating type="primary" emphasis="primary" paragraph={toast.text} onDismiss={toast.onDismiss} />
+        </div>
+      )}
+      {/* The status bar fades from its tint into the dock (16 Dec, the user): no line between them. */}
+      {bars.length === 1 && <PendingBanner {...bars[0]} className={styles.pending} />}
+      {bars.length > 1 && (
+        <AerobarCarousel label="Money in progress" still={backdrop} className={styles.pendingCarousel}>
+          {bars.map((bar, i) => <PendingBanner key={i} {...bar} card />)}
+        </AerobarCarousel>
+      )}
       {noBank && (
         <Aerobar
           placement="inline"
@@ -49184,14 +52393,33 @@ export function WalletScreen(props: WalletScreenProps) {
       )}
       <ButtonGroup direction="horizontal" aria-label="Wallet actions" className={styles.dock}>
         {/* Deposit is the brand button; other first actions (Activate US Stocks) stay primary. */}
-        <Button variant={dock.primary === 'Deposit' ? 'brand' : 'primary'} size="lg" onClick={goTo(depositTo)}>
+        <Button
+          variant={dock.primary === 'Deposit' ? 'brand' : 'primary'}
+          size="lg"
+          disabled={dock.primaryDisabled || !!balanceState}
+          onClick={() => (dock.onPrimary && !backdrop ? dock.onPrimary() : goTo(depositTo)())}
+        >
           {dock.primary}
         </Button>
-        {dock.withdraw !== false && (
-          <Button variant="secondary" size="lg" disabled={dock.withdrawDisabled || noBank} onClick={goTo(dock.withdrawTo)}>
-            Withdraw
-          </Button>
-        )}
+        {dock.withdraw !== false &&
+          (dock.withdrawBlocked ? (
+            // Disabled look, still tappable (production: a GestureDetector over the disabled button): the tap only
+            // surfaces the reason. The disabled button inside takes no taps itself (pointer-events: none).
+            <div role="button" tabIndex={0} aria-disabled="true" className={styles.blocked} onClick={() => !backdrop && dock.onWithdraw?.()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!backdrop) dock.onWithdraw?.() } }}>
+              <Button variant="secondary" size="lg" fullWidth disabled tabIndex={-1}>
+                Withdraw
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="secondary"
+              size="lg"
+              disabled={dock.withdrawDisabled || noBank || !!balanceState}
+              onClick={() => (dock.onWithdraw && !backdrop ? dock.onWithdraw() : goTo(dock.withdrawTo)())}
+            >
+              Withdraw
+            </Button>
+          ))}
       </ButtonGroup>
     </>
   )
@@ -49212,7 +52440,13 @@ export function WalletScreen(props: WalletScreenProps) {
       <div className={styles.stack} ref={swipe.contentRef}>
         {/* The balance card: the amount, then the withdrawable balance as a line of text under it (23 Nov, user: no card of
             its own, as in the live wallet), then View details. The Indian wallet adds the instant-balance offer under it. */}
+        {/* The server's notice (prod WalletPageWarningSection): INR tab only, under the tabs and above the balance card
+            (16 Dec, the user; it sat above Deposit / Withdraw before), 16 from what's around it. */}
+        {notice && <Section paddingInline="16" className={styles.notice}><PageNoticeCard notice={notice} /></Section>}
         <Stack gap="12">
+          {balanceState ? (
+            <BalanceCardState state={balanceState} onRetry={props.onRetry} />
+          ) : (
           <BalanceCard
             look="dashed"
             link={linkLook}
@@ -49227,20 +52461,56 @@ export function WalletScreen(props: WalletScreenProps) {
             }
             detailsLabel={t('wallet.viewDetails')}
             onDetails={goTo(detailsTo)}
+            label={showCredits ? t('wallet.totalBalance') : undefined}
+            split={showCredits ? (
+              <Grid columns={2} gap="00" className={styles.creditsSplit}>
+                {[
+                  { label: t('wallet.tradingBalance'), value: formatInr(inrBalance), onClick: goTo(detailsTo) },
+                  { label: t('wallet.brokerageCredits'), value: formatInr(credits ?? 0), onClick: () => { if (!backdrop) setCreditsOpen(true) } },
+                ].map((part) => (
+                  <Card key={part.label} variant="flat" padding="none" className={styles.creditsPart} onClick={part.onClick}>
+                    <span className={styles.creditsLabel}>{part.label}</span>
+                    <span className={styles.creditsValue}>{part.value}<Icon icon={chevronRightIcon} size={16} /></span>
+                  </Card>
+                ))}
+              </Grid>
+            ) : undefined}
           />
-          {/* The instant-balance entry point (23 Nov, user: as on Profile), Indian wallet only. Prototype: no screen yet. */}
-          {inr && (
+          )}
+          {/* The instant-balance entry point (23 Nov, user: as on Profile), Indian wallet only. Prototype: no screen yet.
+              Prod PledgeEntryPoint on the wallet (16 Dec, User status → Stock pledge): stocks to pledge → "Get ₹X instant
+              balance"; all pledged → "Pledge balance: ₹X · Manage your pledged holdings"; nothing to pledge → no card.
+              Then prod's MTF Summary (User status → Open MTF positions): "₹X funded by Lemonn", → MTF summary (no screen). */}
+          {inr && !balanceState && (pledge !== 'none' || mtfFunded) && (
             <Inset paddingInline="16" paddingBlock="00">
-              <ListCell
-                variant="card"
-                raised={false} // no shadow: flat like the balance card above (23 Nov, user)
-                as="button"
-                iconLeft={<Icon icon={msBolt} />}
-                label={t('wallet.instant', { amount: formatInr(INSTANT_BALANCE, { decimals: 0 }) })}
-                description={t('wallet.instantHint')}
-                iconRight={<Icon icon={chevronRightIcon} size={20} />}
-                onClick={() => {}}
-              />
+              <Stack gap="12">
+                {pledge !== 'none' && (
+                  <ListCell
+                    variant="card"
+                    raised={false} // no shadow: flat like the balance card above (23 Nov, user)
+                    as="button"
+                    iconLeft={<Icon icon={msBolt} />}
+                    label={pledge === 'pledged'
+                      ? t('wallet.pledged', { amount: formatInr(PLEDGED_BALANCE) })
+                      : t('wallet.instant', { amount: formatInr(INSTANT_BALANCE, { decimals: 0 }) })}
+                    description={t(pledge === 'pledged' ? 'wallet.pledgedHint' : 'wallet.instantHint')}
+                    iconRight={<Icon icon={chevronRightIcon} size={20} />}
+                    onClick={() => {}}
+                  />
+                )}
+                {mtfFunded && (
+                  <ListCell
+                    variant="card"
+                    raised={false}
+                    as="button"
+                    iconLeft={<Icon icon={msReceiptLong} />}
+                    label={t('wallet.mtf')}
+                    description={t('wallet.mtfHint', { amount: formatInr(MTF_FUNDED) })}
+                    iconRight={<Icon icon={chevronRightIcon} size={20} />}
+                    onClick={() => {}}
+                  />
+                )}
+              </Stack>
             </Inset>
           )}
         </Stack>
@@ -49248,12 +52518,6 @@ export function WalletScreen(props: WalletScreenProps) {
           {children}
           {nudge && !inr && <GrowNudge />}
           {!inr && <p className={styles.custodian}>US Stocks wallet · held at ViewTrade IFSC</p>}
-          {inr && (
-            <p className={styles.foot}>
-              <Icon icon={infoIcon} size={14} />
-              Deposits after 11 pm reflect after 3 am
-            </p>
-          )}
         </div>
       </div>
     </Phone>
@@ -49265,8 +52529,9 @@ export function WalletScreen(props: WalletScreenProps) {
 
 ```tsx
 // The wallet's Figma frames. Each one is the shared WalletScreen with different data.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUsNav } from '../../nav'
+import { useFlowOption } from '../../../../shared/prototype'
 import { Usd, formatInr, formatUsd } from '../../../../shared/money'
 import { FIGMA, WITHDRAWAL_REQUESTS } from './data'
 import { WalletScreen, type WalletDock, type WalletScreenProps, type WalletTab } from './WalletScreen'
@@ -49276,6 +52541,7 @@ import { CancelWithdrawalSheet } from './sheets/CancelWithdrawalSheet'
 import { WithdrawalRequestsSheet } from './sheets/WithdrawalRequestsSheet'
 import { WithdrawFailedSheet } from './sheets/WithdrawFailedSheet'
 import { WithdrawReturnedSheet } from './sheets/WithdrawReturnedSheet'
+import { WalletGateSheet } from './sheets/WalletGateSheet'
 import { useLinkedBanks } from '../../../../shared/userStatus'
 import { bankLine } from '../../../../shared/ui/BankPicker'
 import { isUsSupported } from '../../../../shared/data/usBanks'
@@ -49483,6 +52749,40 @@ export function WalletTwoWithdrawalsScreen({ backdrop, openOn, sheet }: ScreenPr
   )
 }
 
+/**
+ * A deposit and withdrawals in progress at once (29 Dec, the user, from the live app, where the two bars stacked above
+ * the dock): both bars share one slot and slide in turn. Deposit bar → why it takes 1–2 days; View → the requests sheet.
+ */
+export function WalletDepositAndWithdrawalScreen({ backdrop, openOn }: ScreenProps) {
+  const { go } = useUsNav()
+  const [explaining, setExplaining] = useState(false)
+  const deposit = depositOnTheWay()
+  // Settings → Wallet → Status bars: Single shows only the deposit's bar, as one bar alone looks.
+  const single = useFlowOption('us-stocks', 'walletBars', 'many') === 'one'
+  return (
+    <WalletScreen
+      label="Wallet, USD, deposit and withdrawals in progress"
+      backdrop={backdrop}
+      tab={openOn}
+      {...WITH_BALANCE}
+      dock={DEPOSIT_ONLY}
+      pending={[
+        {
+          title: <><Usd value={deposit.usd} layout="inline" /> deposit in progress</>,
+          sub: `Arrives in your wallet ${deposit.eta} (or Fri)`,
+          onOpen: () => !backdrop && setExplaining(true),
+        },
+        {
+          title: <><Usd value={WITHDRAWAL_REQUESTS.reduce((sum, request) => sum + request.amount, 0)} layout="inline" /> Total withdrawal pending</>,
+          sub: 'Processed by 11 AM next day',
+          action: { label: 'View', onClick: () => !backdrop && go(FIGMA.withdrawalRequests) },
+        },
+      ].slice(0, single ? 1 : undefined)}
+      sheet={explaining && <DepositProgressSheet deposits={[deposit]} onClose={() => setExplaining(false)} onRetry={() => go(FIGMA.addMoney)} />}
+    />
+  )
+}
+
 /** W3c · Withdrawal requests sheet over the two-withdrawals wallet. */
 export function WalletWithdrawalRequestsScreen({ backdrop, openOn }: ScreenProps) {
   return <WalletTwoWithdrawalsScreen backdrop={backdrop} sheet={backdrop ? undefined : <WithdrawalRequestsSheet />} />
@@ -49664,15 +52964,101 @@ export function WalletInrWithdrawalPendingScreen({ backdrop }: ScreenProps) {
     />
   )
 }
+
+/**
+ * INR wallet: Add money / Withdraw met by a sheet instead of their page (not in Figma, 30 Nov; production
+ * BalanceDepositWithdrawalWidget). `maintenance`: "Wallet is under maintenance" (the wallet is down: both buttons).
+ * `kyc`: the KYC isn't finished ("Almost There" · Resume Account Opening → the KYC flow, Not now closes). The sheet is
+ * open on arrival; closing it leaves the wallet, and either button brings it back.
+ */
+export function WalletInrGateScreen({ backdrop, kind }: ScreenProps & { kind: 'maintenance' | 'kyc' }) {
+  const { open: openPage } = useUsNav()
+  const [showing, setShowing] = useState(!backdrop)
+  const show = () => setShowing(true)
+  return (
+    <WalletScreen
+      label={kind === 'maintenance' ? 'Wallet, INR, under maintenance' : 'Wallet, INR, KYC not finished'}
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrDock={{ onPrimary: show, onWithdraw: show }}
+      inrSheet={showing && <WalletGateSheet kind={kind} onClose={() => setShowing(false)} onResume={() => { setShowing(false); openPage('kyc-01') }} />}
+    />
+  )
+}
+
+/**
+ * INR wallet: Withdraw blocked today (not in Figma, 30 Nov; production withdrawalBlocked / withdrawalBlockedMsg, the
+ * settlement-day block). Withdraw looks off but a tap answers: the backend's message as a floating Aerobar over the dock.
+ */
+export function WalletInrWithdrawBlockedScreen({ backdrop }: ScreenProps) {
+  const [toast, setToast] = useState(false)
+  return (
+    <WalletScreen
+      label="Wallet, INR, withdraw blocked today"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrDock={{ withdrawBlocked: true, onWithdraw: () => setToast(true) }}
+      inrToast={toast ? { text: t('wallet.withdrawBlocked'), onDismiss: () => setToast(false) } : undefined}
+    />
+  )
+}
+
+/** INR wallet: nothing withdrawable (₹0.00): Withdraw is off, no message (production isWithdrawableBalanceZero). */
+export function WalletInrWithdrawZeroScreen({ backdrop }: ScreenProps) {
+  return (
+    <WalletScreen
+      label="Wallet, INR, nothing to withdraw"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrView={{ withdrawable: formatInr(0, { decimals: 2 }) }}
+      inrDock={{ withdrawDisabled: true }}
+    />
+  )
+}
+
+/** INR wallet: the balance is loading (L3 Skeleton in the balance card; the buttons are off). 30 Nov. */
+export function WalletInrLoadingScreen({ backdrop }: ScreenProps) {
+  return <WalletScreen label="Wallet, INR, loading" backdrop={backdrop} tab="inr" {...WITH_BALANCE} inrBalance="loading" />
+}
+
+/**
+ * INR wallet: the balance couldn't load ("Unable to fetch data" + Retry in the card). Retry shows the skeleton for a
+ * moment, then the wallet. 30 Nov (production wallet_page.dart / wallet_card_widget.dart).
+ */
+export function WalletInrErrorScreen({ backdrop }: ScreenProps) {
+  const [state, setState] = useState<'error' | 'loading' | 'ready'>('error')
+  useEffect(() => {
+    if (state !== 'loading') return
+    const timer = window.setTimeout(() => setState('ready'), 1200)
+    return () => window.clearTimeout(timer)
+  }, [state])
+  return (
+    <WalletScreen
+      label="Wallet, INR, couldn't load"
+      backdrop={backdrop}
+      tab="inr"
+      {...WITH_BALANCE}
+      inrBalance={state === 'ready' ? undefined : state}
+      onRetry={() => !backdrop && setState('loading')}
+    />
+  )
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/data.ts`
 
 ```ts
 // Sample data and Figma node ids used by the wallet screens.
+import { formatInr } from '../../../../shared/money'
+import { INR_BALANCE as WALLET_FUNDED_INR } from '../../../../shared/data/wallet'
 
 /** Figma node ids the wallet screens jump to. */
 export const FIGMA = {
+  /** Home · IND tab (the Stocks tab's start; where an empty transaction list sends to explore stocks). */
+  homeInd: '5714:64982',
   /** A00 · Home · Money ready (where "back" from the wallet lands by default). */
   homeMoneyReady: '5796:87332',
   /** A00 · Home · Money on the way (back from the transfer-in-progress wallet, as in his prototype). */
@@ -49726,6 +53112,24 @@ export const FIGMA = {
   inrWithdrawalUsedSheet: '9001:84',
   /** INR wallet: withdrawal in progress, after the request is placed (not in Figma, 27 Nov). */
   inrWithdrawalPending: '9001:85',
+  /** INR wallet: Add money / Withdraw met by "Wallet under maintenance" (not in Figma, 30 Nov). */
+  inrMaintenance: '9001:89',
+  /** INR wallet: Add money / Withdraw met by the KYC sheet, KYC not finished (not in Figma, 30 Nov). */
+  inrKycGate: '9001:90',
+  /** INR wallet: Withdraw blocked today (settlement day); a tap shows the reason as a toast (30 Nov). */
+  inrWithdrawBlocked: '9001:91',
+  /** INR wallet: Withdraw off, nothing withdrawable (30 Nov). */
+  inrWithdrawZero: '9001:92',
+  /** INR wallet: balance loading (30 Nov). */
+  inrLoading: '9001:93',
+  /** INR wallet: balance couldn't load, Retry (30 Nov). */
+  inrError: '9001:94',
+  /** INR transactions: none yet (30 Nov). */
+  transactionsInrEmpty: '9001:95',
+  /** INR transactions: couldn't load, Retry (30 Nov). */
+  transactionsInrError: '9001:96',
+  /** INR transactions: a trade's credit / debit details open, with the contract note (30 Nov). */
+  transactionsInrTrade: '9001:97',
   /** All transactions, opened on the INR tab (no Figma frame of ours; design: Kuber Spot → V2, 5219:109907). */
   transactionsInr: '9001:64',
   /** All transactions, opened on the USD tab. */
@@ -49744,37 +53148,37 @@ export type BalanceBreakdown = {
 }
 
 /**
- * Balance Details, per wallet. Rows as in the live app; amounts add up to the wallet page's (INR_VIEW: ₹1,100.00,
- * ₹10.00 withdrawable; the funded US wallet: $520.40, $317.03 withdrawable): opening + credits − debits = available,
+ * Balance Details, per wallet. Rows as in the live app; amounts add up to the wallet page's (INR: the app's one ₹ balance,
+ * ₹52,040.00, ₹48,210.75 withdrawable — 9 Dec; the funded US wallet: $520.40, $317.03 withdrawable): opening + credits − debits = available,
  * withdrawable + settlement pending = available.
  */
 export const BALANCE_BREAKDOWN: Record<'inr' | 'usd', BalanceBreakdown> = {
   inr: {
-    available: '₹1,100.00',
-    opening: '₹850.00',
+    available: '₹52,040.00',
+    opening: '₹30,000.00',
     credits: {
-      total: '₹1,450.00',
+      total: '₹28,829.25',
       rows: [
-        ['Deposits', '₹1,000.00'],
-        ['Stocks Sell', '₹450.00'],
+        ['Deposits', '₹25,000.00'],
+        ['Stocks Sell', '₹3,829.25'],
         ['Stocks Pledge', '₹0.00'],
         ['Equity Options Cfs', '₹0.00'],
         ['Commodity Options Cfs', '₹0.00'],
       ],
     },
     debits: {
-      total: '₹1,200.00',
+      total: '₹6,789.25',
       rows: [
-        ['Withdrawals', '₹500.00'],
-        ['Stocks', '₹650.00'],
+        ['Withdrawals', '₹2,000.00'],
+        ['Stocks', '₹4,739.25'],
         ['Futures & Options', '₹0.00'],
         ['MTF', '₹0.00'],
         ['Stocks & MTF PnL', '₹50.00'],
         ['MTM PnL', '₹0.00'],
       ],
     },
-    withdrawable: '₹10.00',
-    settlement: { total: '₹1,090.00', rows: [['Deposit', '₹640.00'], ['Net Credit', '₹450.00']] },
+    withdrawable: '₹48,210.75',
+    settlement: { total: '₹3,829.25', rows: [['Deposit', '₹0.00'], ['Net Credit', '₹3,829.25']] },
   },
   usd: {
     available: '$520.40',
@@ -49791,6 +53195,22 @@ export const WITHDRAWAL_REQUESTS = [
   { id: 'a', amount: 142.45 },
   { id: 'b', amount: 50 },
 ]
+
+/** The INR Balance Details for the user's step (9 Dec): the sample above with money; before any trade, all of it is the
+ *  deposit (₹0 before the first one), all withdrawable. */
+export function inrBreakdownFor(balance: number, withdrawable: number): BalanceBreakdown {
+  if (balance === WALLET_FUNDED_INR) return BALANCE_BREAKDOWN.inr
+  const inr = (n: number) => formatInr(n)
+  const zero = inr(0)
+  return {
+    available: inr(balance),
+    opening: zero,
+    credits: { total: inr(balance), rows: [['Deposits', inr(balance)], ['Stocks Sell', zero], ['Stocks Pledge', zero], ['Equity Options Cfs', zero], ['Commodity Options Cfs', zero]] },
+    debits: { total: zero, rows: [['Withdrawals', zero], ['Stocks', zero], ['Futures & Options', zero], ['MTF', zero], ['Stocks & MTF PnL', zero], ['MTM PnL', zero]] },
+    withdrawable: inr(withdrawable),
+    settlement: { total: zero, rows: [['Deposit', zero], ['Net Credit', zero]] },
+  }
+}
 ```
 
 ### `src/flows/us-stocks/screens/wallet/helpTopics.ts`
@@ -49879,6 +53299,7 @@ import {
   WalletTransferInProgressScreen,
   WalletMoneySentScreen,
   WalletTwoWithdrawalsScreen,
+  WalletDepositAndWithdrawalScreen,
   WalletUnderReviewScreen,
   WalletUsKycPendingScreen,
   WalletUsActivateScreen,
@@ -49890,6 +53311,11 @@ import {
   WalletInrPaymentPendingScreen,
   WalletInrWithdrawalUsedScreen,
   WalletInrWithdrawalPendingScreen,
+  WalletInrGateScreen,
+  WalletInrWithdrawBlockedScreen,
+  WalletInrWithdrawZeroScreen,
+  WalletInrLoadingScreen,
+  WalletInrErrorScreen,
   WalletWithdrawalInProgressScreen,
   WalletWithdrawalRequestsScreen,
   WalletWithdrawalSentScreen,
@@ -49937,6 +53363,7 @@ export const screens: UsScreenMap = {
   '5852:98736': WalletWithdrawalSentScreen,
   '5852:98677': WalletWithdrawalCreditedScreen,
   '5852:98614': WalletTwoWithdrawalsScreen,
+  '9001:98': WalletDepositAndWithdrawalScreen,
   '5852:98522': WalletWithdrawalRequestsScreen,
   '5852:98459': WalletWithdrawalDelayedScreen,
   [FIGMA.withdrawalFailed]: WalletWithdrawalFailedScreen,
@@ -49949,7 +53376,16 @@ export const screens: UsScreenMap = {
   [FIGMA.inrWithdrawalUsed]: WalletInrWithdrawalUsedScreen,
   [FIGMA.inrWithdrawalUsedSheet]: (props) => <WalletInrWithdrawalUsedScreen {...props} open />,
   [FIGMA.inrWithdrawalPending]: WalletInrWithdrawalPendingScreen,
+  [FIGMA.inrMaintenance]: (props) => <WalletInrGateScreen {...props} kind="maintenance" />,
+  [FIGMA.inrKycGate]: (props) => <WalletInrGateScreen {...props} kind="kyc" />,
+  [FIGMA.inrWithdrawBlocked]: WalletInrWithdrawBlockedScreen,
+  [FIGMA.inrWithdrawZero]: WalletInrWithdrawZeroScreen,
+  [FIGMA.inrLoading]: WalletInrLoadingScreen,
+  [FIGMA.inrError]: WalletInrErrorScreen,
   [FIGMA.transactionsInr]: (props) => <AllTransactionsScreen {...props} tab="inr" />,
+  [FIGMA.transactionsInrEmpty]: (props) => <AllTransactionsScreen {...props} tab="inr" view="empty" />,
+  [FIGMA.transactionsInrError]: (props) => <AllTransactionsScreen {...props} tab="inr" view="error" />,
+  [FIGMA.transactionsInrTrade]: (props) => <AllTransactionsScreen {...props} tab="inr" openId="i4" />,
   [FIGMA.transactionsUsd]: (props) => <AllTransactionsScreen {...props} tab="usd" />,
 }
 ```
@@ -50236,6 +53672,65 @@ export function useSheetClose(onClosed: () => void) {
 }
 ```
 
+### `src/flows/us-stocks/screens/wallet/sheets/BrokerageCreditsSheet.module.css`
+
+```css
+/* 24 between the sheet's description and the facts card (10 Dec, the user): the sheet's content brings 16, this adds 8. */
+.facts {
+  margin-top: var(--l3-spacing-08);
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/sheets/BrokerageCreditsSheet.tsx`
+
+```tsx
+// The INR wallet's Brokerage credits (prod: the wallet card's Brokerage Credits half opens the Brokerage Credits page —
+// brokerage_credits_homepage.dart). The prototype has no credits page yet: a sheet with what prod's page shows first —
+// the % off, credits left, brokerage saved so far on how many trades, and the validity ("Valid from: Tomorrow" right
+// after they land, and always "Valid till <date>").
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { KeyValueList, KeyValueRow } from '@l3/components/KeyValueList'
+import { msPercentDiscountFill } from '@l3/icons/material'
+import { useSheetLayer } from '../../../components/Phone'
+import { Spot } from '../../../../../shared/ui/Spot'
+import { formatInr } from '../../../../../shared/money'
+import { BROKERAGE_PER_ORDER, CREDITS_DISCOUNT, CREDITS_VALID_TILL } from '../../../../../shared/data/brokerageOffer'
+import { t } from '../../money/copy'
+import styles from './BrokerageCreditsSheet.module.css'
+
+const HEADING_ID = 'wallet-credits-title'
+
+export function BrokerageCreditsSheet({ left, total, startsTomorrow, onClose }: { left: number; total: number; /** Just landed: they apply from the next day (prod "START'S FROM TOMORROW!"). */ startsTomorrow: boolean; onClose: () => void }) {
+  const layer = useSheetLayer()
+  const saved = total - left
+  return (
+    <BottomSheet
+      open
+      onClose={onClose}
+      container={layer}
+      aria-labelledby={HEADING_ID}
+      header={<BottomSheetHeader size="lg" headingId={HEADING_ID} icon={<Spot icon={msPercentDiscountFill} tone="discover" size="md" />} heading={t('wallet.credits.title')} description={t('wallet.credits.text', { percent: CREDITS_DISCOUNT })} />}
+      footer={
+        <ButtonGroup aria-label={t('wallet.credits.title')}>
+          <Button variant="primary" size="lg" fullWidth onClick={onClose}>{t('wallet.credits.close')}</Button>
+        </ButtonGroup>
+      }
+    >
+      <KeyValueList variant="card" className={styles.facts}>
+        <KeyValueRow label={t('wallet.credits.left')} value={formatInr(left)} />
+        {/* Just landed: from tomorrow (10 Dec, the user: "Starts · Starts tomorrow" said it twice). */}
+        {startsTomorrow && <KeyValueRow label={t('wallet.credits.validFrom')} value={t('wallet.credits.tomorrow')} />}
+        <KeyValueRow label={t('wallet.credits.validTill')} value={CREDITS_VALID_TILL} />
+        {/* Validity right under the credits left (10 Dec, the user); what was saved last. */}
+        {saved > 0 && <KeyValueRow label={t('wallet.credits.saved')} value={formatInr(saved)} caption={t('wallet.credits.trades', { count: Math.round(saved / ((BROKERAGE_PER_ORDER * CREDITS_DISCOUNT) / 100)).toLocaleString('en-IN') })} />}
+      </KeyValueList>
+    </BottomSheet>
+  )
+}
+```
+
 ### `src/flows/us-stocks/screens/wallet/sheets/CancelWithdrawalSheet.tsx`
 
 ```tsx
@@ -50417,7 +53912,11 @@ export function DepositProgressSheet({ deposits, onClose, onRetry }: { deposits:
 ```tsx
 // One transaction's details, opened from a row of All transactions: what moved, where from / to, when, its reference, and
 // a note for anything not simply done (on its way, taking longer, failed, refunded). A US deposit still on its way opens
-// the deposit progress sheet instead (AllTransactions), so this never shows one.
+// the deposit progress sheet instead (AllTransactions), so this never shows one. A credit / debit (the INR wallet's
+// trades and charges, production TransactionDetailsCreditDebitCard) shows the segment and, where there is one, the
+// contract note: View contract note → the "Use your PAN as the password" note (production: a toast, then the PDF);
+// without a contract note the ledger's narration shows instead.
+import { useState } from 'react'
 import { Aerobar } from '@l3/components/Aerobar'
 import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
 import { Button } from '@l3/components/Button'
@@ -50453,7 +53952,8 @@ function note(tx: Transaction): { type: 'discover' | 'warning' | 'danger' | 'pri
 
 export function TransactionSheet({ transaction: tx, onClose }: { transaction: Transaction; onClose: () => void }) {
   const layer = useSheetLayer()
-  const kind = kindLabel(tx.kind)
+  const kind = tx.title ?? kindLabel(tx.kind)
+  const [panNote, setPanNote] = useState(false)
   const message = note(tx)
   const amount = tx.wallet === 'usd' ? <Usd value={tx.amount} align="end" /> : formatInr(tx.amount)
   return (
@@ -50465,9 +53965,15 @@ export function TransactionSheet({ transaction: tx, onClose }: { transaction: Tr
       header={<BottomSheetHeader heading={kind} headingId={HEADING_ID} description={tx.when} trailing={<StatusTag status={tx.status} />} />}
       footer={
         <ButtonGroup aria-label={kind}>
-          <Button variant="primary" size="lg" fullWidth onClick={onClose}>
-            {t('transactions.details.gotIt')}
-          </Button>
+          {tx.contractNote ? (
+            <Button variant="primary" size="lg" fullWidth onClick={() => setPanNote(true)}>
+              {t('transactions.details.contractNote')}
+            </Button>
+          ) : (
+            <Button variant="primary" size="lg" fullWidth onClick={onClose}>
+              {t('transactions.details.gotIt')}
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="lg"
@@ -50490,12 +53996,68 @@ export function TransactionSheet({ transaction: tx, onClose }: { transaction: Tr
               value={tx.inr}
             />
           )}
+          {tx.segment && <KeyValueRow label={t('transactions.details.segment')} value={tx.segment} />}
+          {tx.narration && <KeyValueRow label={t('transactions.details.narration')} value={tx.narration} />}
+          {tx.method && <KeyValueRow label={t('transactions.details.method')} value={tx.method} />}
           {tx.bank && <KeyValueRow label={tx.kind === 'deposit' ? t('transactions.details.from') : t('transactions.details.to')} value={tx.bank} />}
           <KeyValueRow label={t('transactions.details.ref')} value={tx.ref} copy />
+          {tx.utr && tx.status === 'completed' && <KeyValueRow label={t('transactions.details.utr')} value={tx.utr} copy />}
         </KeyValueList>
         {message && <Aerobar floating placement="inline" type={message.type} paragraph={message.text} />}
+        {panNote && <Aerobar floating placement="inline" type="discover" paragraph={t('transactions.details.panPassword')} />}
       </Section>
     </BottomSheet>
+  )
+}
+```
+
+### `src/flows/us-stocks/screens/wallet/sheets/WalletGateSheet.tsx`
+
+```tsx
+// What Add money / Withdraw answer with when the wallet can't be used (production wallet_deposit_withdrawal_widget.dart),
+// shown over the INR wallet:
+//  · maintenance — "Wallet under maintenance" (MaintenanceBottomSheet; title and message come from the backend, the
+//    fallback is the market-sleeping text). Information only: it closes by its ✕, the scrim or a swipe, as in production.
+//  · kyc — the KYC status sheet for a user who hasn't finished account opening (NonKycBottomSheet, IN_PROGRESS copy
+//    "Almost There" / "Resume Account Opening"); its button goes to the KYC flow, Not now closes.
+import { BottomSheet, BottomSheetHeader } from '@l3/components/BottomSheet'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { msBadgeFill, msBuildCircleFill } from '@l3/icons/material'
+import { useSheetLayer } from '../../../components/Phone'
+import { Spot } from '../../../../../shared/ui/Spot'
+import { t } from '../../money/copy'
+
+const HEADING_ID = 'wallet-gate-title'
+
+export function WalletGateSheet({ kind, onClose, onResume }: { kind: 'maintenance' | 'kyc'; onClose: () => void; onResume?: () => void }) {
+  const layer = useSheetLayer()
+  const maintenance = kind === 'maintenance'
+  const title = t(maintenance ? 'walletGate.maintenance.title' : 'walletGate.kyc.title')
+  return (
+    <BottomSheet
+      open
+      onClose={onClose}
+      container={layer}
+      aria-labelledby={HEADING_ID}
+      header={
+        <BottomSheetHeader
+          size="lg"
+          headingId={HEADING_ID}
+          icon={<Spot icon={maintenance ? msBuildCircleFill : msBadgeFill} tone={maintenance ? 'warning' : 'discover'} size="md" />}
+          heading={title}
+          description={t(maintenance ? 'walletGate.maintenance.message' : 'walletGate.kyc.message')}
+        />
+      }
+      footer={
+        maintenance ? undefined : (
+          <ButtonGroup aria-label={title}>
+            <Button variant="primary" size="lg" fullWidth onClick={onResume}>{t('walletGate.kyc.action')}</Button>
+            <Button variant="secondary" size="lg" fullWidth onClick={onClose}>{t('walletGate.kyc.close')}</Button>
+          </ButtonGroup>
+        )
+      }
+    />
   )
 }
 ```
@@ -50713,7 +54275,8 @@ export function WithdrawalRequestsSheet() {
 import type { SentDeposit } from '../../../../shared/data/usDeposit'
 import type { UsJourney } from '../../../../shared/userStatus'
 
-export type TransactionKind = 'deposit' | 'withdrawal'
+/** deposit / withdrawal: money in / out through the bank. credit / debit: money in / out of a trade or a charge (INR wallet). */
+export type TransactionKind = 'deposit' | 'withdrawal' | 'credit' | 'debit'
 /**
  * completed · done. inProgress · on its way (a deposit to the US bank, a withdrawal to the user's bank). delayed · past
  * its day, still on its way. failed · didn't go through (a deposit's ₹ goes back to the bank; a withdrawal's money stays
@@ -50739,10 +54302,22 @@ export type Transaction = {
   month: string
   /** Reference number shown (and copyable) in the details. */
   ref: string
+  /** INR deposit: how it was paid (production "Payment Method": UPI · Net banking). */
+  method?: string
+  /** Completed deposit or withdrawal: the bank's UTR number (production "UTR Number"). */
+  utr?: string
   /** In progress or delayed: when it should be done ("by Thu 8 PM", "by tomorrow, 11 AM"). */
   eta?: string
   /** A US deposit still on its way: the row opens the deposit progress sheet instead of the details. */
   onTheWay?: SentDeposit
+  /** Credit / debit: what the row says ("Bought RELIANCE · 10 shares"); a deposit or withdrawal has no title (its kind is). */
+  title?: string
+  /** Credit / debit from a trade: the segment ("Equity delivery"). */
+  segment?: string
+  /** Credit / debit: the exchange's contract note exists (the sheet's "View contract note"); without it the narration shows. */
+  contractNote?: boolean
+  /** Credit / debit without a contract note: the ledger's narration. */
+  narration?: string
 }
 
 const NOV = 'November 2026'
@@ -50750,13 +54325,16 @@ const OCT = 'October 2026'
 
 /** The INR wallet's history, newest first (₹). */
 export const INR_TRANSACTIONS: Transaction[] = [
-  { id: 'i1', wallet: 'inr', kind: 'deposit', status: 'completed', amount: 25000, bank: 'HDFC Bank ••7821', when: 'Today, 9:42 AM', month: NOV, ref: 'UPI 432918765021' },
+  { id: 'i9', wallet: 'inr', kind: 'credit', status: 'completed', amount: 8312.5, title: 'Sold TCS · 2 shares', segment: 'Equity delivery', when: 'Today, 10:05 AM', month: NOV, ref: 'ORD 2611300518', contractNote: true },
+  { id: 'i1', wallet: 'inr', kind: 'deposit', status: 'completed', amount: 25000, bank: 'HDFC Bank ••7821', when: 'Today, 9:42 AM', month: NOV, ref: 'UPI 432918765021', method: 'UPI', utr: '432918765021' },
   { id: 'i2', wallet: 'inr', kind: 'withdrawal', status: 'inProgress', amount: 5232, bank: 'HDFC Bank ••7821', when: 'Yesterday, 4:10 PM', month: NOV, ref: 'WD 2611190042', eta: 'by today, 6 PM' },
+  { id: 'i4', wallet: 'inr', kind: 'debit', status: 'completed', amount: 14250, title: 'Bought RELIANCE · 10 shares', segment: 'Equity delivery', when: '19 Nov, 10:12 AM', month: NOV, ref: 'ORD 2611190204', contractNote: true },
   { id: 'i3', wallet: 'inr', kind: 'withdrawal', status: 'failed', amount: 583, bank: 'HDFC Bank ••7821', when: '18 Nov, 3:01 PM', month: NOV, ref: 'WD 2611180117' },
-  { id: 'i5', wallet: 'inr', kind: 'deposit', status: 'failed', amount: 2000, bank: 'ICICI Bank ••4410', when: '15 Nov, 9:16 AM', month: NOV, ref: 'UPI 431987600213' },
-  { id: 'i6', wallet: 'inr', kind: 'deposit', status: 'completed', amount: 10000, bank: 'HDFC Bank ••7821', when: '28 Oct, 11:05 AM', month: OCT, ref: 'UPI 430112874560' },
-  { id: 'i7', wallet: 'inr', kind: 'withdrawal', status: 'completed', amount: 1500, bank: 'HDFC Bank ••7821', when: '21 Oct, 6:20 PM', month: OCT, ref: 'WD 2610210311' },
-  { id: 'i8', wallet: 'inr', kind: 'deposit', status: 'refunded', amount: 3000, bank: 'ICICI Bank ••4410', when: '12 Oct, 10:48 AM', month: OCT, ref: 'UPI 428870015532' },
+  { id: 'i5', wallet: 'inr', kind: 'deposit', status: 'failed', amount: 2000, bank: 'ICICI Bank ••4410', when: '15 Nov, 9:16 AM', month: NOV, ref: 'UPI 431987600213', method: 'UPI' },
+  { id: 'i10', wallet: 'inr', kind: 'debit', status: 'completed', amount: 295, title: 'Account maintenance charges', when: '3 Nov, 8:00 AM', month: NOV, ref: 'LED 2611030011', narration: 'AMC for October 2026, including GST' },
+  { id: 'i6', wallet: 'inr', kind: 'deposit', status: 'completed', amount: 10000, bank: 'HDFC Bank ••7821', when: '28 Oct, 11:05 AM', month: OCT, ref: 'UPI 430112874560', method: 'Net banking', utr: 'HDFCR52026102811050' },
+  { id: 'i7', wallet: 'inr', kind: 'withdrawal', status: 'completed', amount: 1500, bank: 'HDFC Bank ••7821', when: '21 Oct, 6:20 PM', month: OCT, ref: 'WD 2610210311', utr: 'N295262110213119' },
+  { id: 'i8', wallet: 'inr', kind: 'deposit', status: 'refunded', amount: 3000, bank: 'ICICI Bank ••4410', when: '12 Oct, 10:48 AM', month: OCT, ref: 'UPI 428870015532', method: 'UPI' },
 ]
 
 /** The USD wallet's history once money has moved, newest first ($). */
@@ -50816,6 +54394,378 @@ export function byMonth(list: Transaction[]): { month: string; items: Transactio
 
 ## Source — shared app parts it uses
 
+### `src/shared/appMessages.ts`
+
+```ts
+// Server-driven app messages (16 Dec, the user: "we missed that case"). Two parts prod shows from Firebase config:
+// - the market note (prod MarketNoteCard, `warningSection`): one line about the market — an expiry, a holiday, an
+//   exchange issue — as a note (blue), an error (red) or maintenance (honey). Dismissable; back on the next load.
+// - the app update bar (prod AppUpdateNudge, `flutter_in_app_update`): shown when the installed version is older than
+//   the version set in Firebase, on the pages it lists (Stocks home by default; F&O and MF home can be added).
+// - page notices (prod WarningWidget, the lemon card, `warnings` / `warningBannerSection` from each page's API): a
+//   title + message at the top of Add money, Withdraw, the INR wallet and the stock page (16 Dec, the user: missed in
+//   the redesign — "Payments delayed", "Withdrawals delayed", the stock page's "Market update").
+// In the prototype whoever tests picks them in User status → App messages; the text is sample data (the server's).
+import type { FlowOption } from '../flows/types'
+import { useFlowOption } from './prototype'
+import { USER_STATUS } from './userStatus'
+
+export type MarketNoteType = 'off' | 'note' | 'error' | 'maintenance'
+
+/** Sample messages, as the server sends them (prod's text, 15 Dec, the live app). */
+export const MARKET_NOTE_TEXT: Record<Exclude<MarketNoteType, 'off'>, string> = {
+  note: 'CRUDEOILM and CRUDEOIL options expiring today can be traded till 11:30 PM, post which new positions will be blocked',
+  error: 'NSE is facing a technical issue. Orders may take longer than usual to update.',
+  maintenance: 'Scheduled maintenance tonight from 11:45 PM to 1:00 AM. Trading will be unavailable.',
+}
+
+/** A page notice: prod's WarningBannerState (title, message, type NOTE / ERROR / MAINTENANCE; the stock page forces
+ *  ASSET). The type picks the L3 tint: note = discover (blue), error = danger (red), maintenance = warning (honey). */
+export type PageNotice = { kind: Exclude<MarketNoteType, 'off'>; title: string; message: string }
+
+/** Sample notices, as the server sends them (prod's text, the live app, 16 Dec). */
+export const PAGE_NOTICES = {
+  payments: { kind: 'maintenance', title: 'Payments delayed', message: 'Deposits may take longer than usual today.' },
+  withdrawals: { kind: 'maintenance', title: 'Withdrawals delayed', message: 'Withdrawals may take longer than usual today.' },
+  marketUpdate: { kind: 'note', title: 'Market update', message: 'CRUDEOILM and CRUDEOIL options expiring today can be traded till 11:30 PM, post which new positions will be blocked' },
+  // Prod's own banner (not the API's): a stock listed today, before 10 AM (showNewlyListedStockMessage). Prod's title is "Note:"; the message is prod's.
+  newlyListed: { kind: 'note', title: 'Listed today', message: 'This stock has listed today. Trading will begin at 10:00 AM' },
+  // Holdings (prod MarketNoteCard from the holdings API's `warnings`, while isHoldingsWarningActive). Sample text.
+  holdings: { kind: 'note', title: 'Holdings update', message: 'Shares bought today will show in your holdings after T+1 settlement.' },
+} satisfies Record<string, PageNotice>
+
+const WALLET_PAGES = ['deposit-01', 'deposit-09', 'us-stocks-53', 'us-stocks-112', 'us-stocks-121']
+const STOCK_PAGE = ['stocks-32', 'stocks-33', 'stocks-34', 'stocks-50', 'stocks-51']
+
+const FNO_HOME = ['fno-01', 'fno-02', 'fno-03', 'fno-04', 'fno-08', 'fno-09', 'fno-126']
+const STOCKS_HOME = ['stocks-01', 'stocks-02', 'stocks-03', 'stocks-04', 'stocks-05', 'stocks-06', 'stocks-07', 'stocks-09', 'stocks-10', 'stocks-11', 'stocks-13', 'stocks-14', 'stocks-15', 'stocks-16', 'stocks-17', 'stocks-18', 'stocks-19', 'stocks-20', 'stocks-21', 'stocks-22']
+
+export const appMessageOptions: FlowOption[] = [
+  {
+    // Prod NomineeBenefitsTooltip (16 Dec, the user: handle every home message): under the profile picture on the
+    // Stocks and F&O homes, for a KYC'd user with no nominee, once a day; it goes after 3 s or a tap outside, and a tap
+    // on it opens the nominee help. "Stays" keeps it up for review.
+    id: 'nomineeTip',
+    group: 'App messages',
+    label: 'Nominee Benefits tooltip',
+    picker: 'dropdown',
+    values: [{ value: 'off', label: 'Off' }, { value: 'auto', label: 'On · goes after 3 s (prod)' }, { value: 'stay', label: 'On · stays' }],
+    default: 'off',
+    floatOn: STOCKS_HOME, // not on the F&O homes (24 Dec, the user: only F&O settings there)
+  },
+  {
+    // Prod DashHeaderButton coach mark (F&O home only): under the DASH pill, once per account, once the launch sheets
+    // are done; ✕ closes it. Its words depend on whether the user has DASH rules yet.
+    id: 'dashTip',
+    group: 'App messages',
+    label: 'DASH tooltip (F&O home)',
+    picker: 'dropdown',
+    values: [{ value: 'off', label: 'Off' }, { value: 'first', label: 'First time · no rules' }, { value: 'manage', label: 'Has rules' }],
+    default: 'off',
+    floatOn: FNO_HOME,
+  },
+  {
+    id: 'marketNote',
+    group: 'App messages',
+    label: 'Market note (F&O home)',
+    picker: 'dropdown',
+    values: [
+      { value: 'off', label: 'None' },
+      { value: 'note', label: 'Note · expiry today' },
+      { value: 'error', label: 'Error · exchange issue' },
+      { value: 'maintenance', label: 'Maintenance' },
+    ],
+    default: 'off',
+    floatOn: FNO_HOME,
+  },
+  {
+    // Where the note sits in the F&O header, an A/B (16 Dec, the user): V1 · edge to edge on the header's top (a
+    // full-width bar under the tabs) · V2 · a rounded card at the header's bottom, under the Zing strip · V3 · the
+    // rounded card just below the header, above the shortcuts · V4 · the rounded card just below the shortcuts.
+    // Decided 16 Dec (the user): V3 is the place; V1, V2, V4 stay in the code, offered only with "Show archived versions".
+    id: 'marketNoteAt',
+    archived: true,
+    group: 'App messages',
+    label: 'Market note place',
+    picker: 'dropdown',
+    values: [{ value: 'top', label: 'V1 · Top, edge to edge' }, { value: 'bottom', label: 'V2 · Bottom, rounded' }, { value: 'below', label: 'V3 · Below the header' }, { value: 'afterShortcuts', label: 'V4 · Below the shortcuts' }],
+    default: 'below',
+    showIf: { marketNote: ['note', 'error', 'maintenance'] },
+    floatOn: FNO_HOME,
+  },
+  {
+    // Prod: the deposit, withdraw and wallet APIs each send their own `warnings`; the wallet shows whichever it gets,
+    // above Add money / Withdraw. Payments → Add money + the wallet; Withdrawals → Withdraw + the wallet.
+    id: 'walletNotice',
+    group: 'App messages',
+    label: 'Wallet notice (Add money, Withdraw, wallet)',
+    picker: 'dropdown',
+    values: [{ value: 'off', label: 'None' }, { value: 'payments', label: 'Payments delayed' }, { value: 'withdrawals', label: 'Withdrawals delayed' }],
+    default: 'off',
+    floatOn: WALLET_PAGES,
+  },
+  {
+    // Prod stock page, top of Overview: the API's warningBannerSection ("Market update") or prod's own newly-listed note.
+    id: 'stockNotice',
+    group: 'App messages',
+    label: 'Stock page notice',
+    picker: 'dropdown',
+    values: [{ value: 'off', label: 'None' }, { value: 'marketUpdate', label: 'Market update' }, { value: 'newlyListed', label: 'Listed today' }],
+    default: 'off',
+    floatOn: STOCK_PAGE,
+  },
+  {
+    id: 'appUpdate',
+    group: 'App messages',
+    label: 'App update available',
+    picker: 'toggle',
+    values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }],
+    default: 'off',
+    floatOn: STOCKS_HOME, // not on the F&O homes (24 Dec, the user: only F&O settings there)
+  },
+]
+
+const option = (id: string) => appMessageOptions.find((o) => o.id === id)!
+export const useMarketNote = () => useFlowOption(USER_STATUS, 'marketNote', option('marketNote').default) as MarketNoteType
+export const useMarketNoteAt = () => useFlowOption(USER_STATUS, 'marketNoteAt', option('marketNoteAt').default) as 'top' | 'bottom' | 'below' | 'afterShortcuts'
+export const useNomineeTip = () => useFlowOption(USER_STATUS, 'nomineeTip', option('nomineeTip').default) as 'off' | 'auto' | 'stay'
+export const useDashTip = () => useFlowOption(USER_STATUS, 'dashTip', option('dashTip').default) as 'off' | 'first' | 'manage'
+export const useAppUpdate = () => useFlowOption(USER_STATUS, 'appUpdate', option('appUpdate').default) === 'on'
+
+/** The wallet notice for a page: Add money shows only "payments", Withdraw only "withdrawals", the wallet either. */
+export function useWalletNotice(page: 'wallet' | 'deposit' | 'withdraw'): PageNotice | null {
+  const kind = useFlowOption(USER_STATUS, 'walletNotice', option('walletNotice').default) as 'off' | 'payments' | 'withdrawals'
+  if (kind === 'off') return null
+  if (page === 'deposit' && kind !== 'payments') return null
+  if (page === 'withdraw' && kind !== 'withdrawals') return null
+  return PAGE_NOTICES[kind]
+}
+export function useStockNotice(): PageNotice | null {
+  const kind = useFlowOption(USER_STATUS, 'stockNotice', option('stockNotice').default) as 'off' | 'marketUpdate' | 'newlyListed'
+  return kind === 'off' ? null : PAGE_NOTICES[kind]
+}
+```
+
+### `src/shared/assets/us-banner/us-flag.png`
+
+```tsx
+�PNG
+
+   IHDR     �   ����   sRGB ���   DeXIfMM *    �i            �       �      �       �    ��36  @ IDATx�}�����{������{��DQ�Q��ݨ?������b��X�1��`Q(����{��?�;�.{j�&�C���ۙ�y睙w�}�ۿ@�B#���F 4��@hB#���F 4��@hB#���F 4��@hB#���F 4?��~�3�O���*_dd,|�d�DyQ^Ykzw� 6
+ش������C�*4�b������|_mX4j*�
+O@TL:���,���8��
+��$�����lߴ�Σ�^ͅ�>B#p��Q7�Z���W�BCUj���(4QIp�#`��76��4Ԗ��*j|�-ۃ��!�	Nh%4��������v�P����Pp�WTs�@���RB\���el��/��E����P���ը�,B�G�:�=xw���4�8*&0��H��d��:\�޺E�����ܫ���@Y#.�'�!��tOd"=�C]1|u�p�#o�_C�c,������`��xD9	�vA���|}��Jppɩ����%Ȫ�5@��i*.i�8�ښ2�<��w2B�������7���*��Vo}
+6�Z�B#��1G�Ի"y{�Zڰ=�O?�=2	��@�Vif�O��ź-_�\�A�L�e�R� 776P�੪y�j_b:_�CC%|���P�wAp�^�{h���Q7IR{_ꫬ��hTI��' �&��p2ȼ���U����M�X�t^���"Q��o��8K��2#r��o�$��	0#��!��� �V6���a}�F��u��	#���s)��_�\����łe���+9�t8������������!�x�'��`����}r���?�����8� F܋�ց[�ػ;.�y�	k�mǤ㇢g�T�8g�_Vh�m+�^�����T�8��aƙ�����$��wQ%�w'\�+,2:�5h��?�8� &"<U��,�Hĉ+���Ǳ���X�^��/?8���!�l6�\Ө�G�x$E����X��֯Ev^>�?}"��x2^}�m��E�&}5�*@��9���h�
+k1: :����G�{��uN��i:���G�U m��|'��nW5�<HHnk6e���7�������.jWP����֘��� ۥ!91#w��E�znAbQ�9��%x=����+���7c���pr:a���@
+퐹<x�B�G�Uo͌!����K��q�_.��N�@l3�(đ�d�>s/گ����Uӿf����c?�[R��]�6����銭�	ֿ��<�����07���A��ñܘ�")��&�C�yT��?)+oe�'�q��Q��'adl2"�$G��<s�����H2ќ��Ok������g�Xڼ=��I�E**2u%X�)�9��b�ki���m���?�x����&�@I`㿆�:۸��4�]�e�����H�w���B��Q���BV_
+������`��f��z�F�4XS�V)�7>M�u���O2ۤ���D7^�Gw�3��7ߛ~n��|#�95zvJA��p\y�'7���q�܋�R��&5!	yŅ+߅��/�g_�Ŷ��������8��PG���d8s�;΁��Kx�2�#jED�#.�� ��ih�3G�T����!Ql�"RJ̺�|Kue��=<��iS�k/�`ڭ]��Kf�3�3b�!����g�ϖ~���0�wl��n-��S�Q�Y�>�M�R"N0�������t|��Rt��ݺd`������s�x	J1�r1�#`�Kr�3��s(2������{��qD.�\-��� ��3�s��P*3衏d�*���Օ��F�E���4����R<1�����Vפ���j�����<Ɉ<f?dږ��¥;�}W�	~��<f�!�˱�S��ڿ^��s���O⬬NE����Ģ{�Yކ
+Ժ��~3�����?f��,�]5�,��M-��1Kq20���C�`���ܐ�L#~DPylI@#
+�����5a������*ɔ�o���VY�(�b�d�|a�HK��!���;Ϝ�v�)Cz��jx\4��>�֩Q�߱6�a���Lsv�T/r*�s/u+$�
+0� ��S�Q)�E^�~lٶ�@�w����j__k��$2��F�z�F�����uCu�i)1�Aq��_���_��$�_��X��u����ؙ��D>~�P�ꪳ�����X��gv���f�{�<ln�cZO�Llbf�.�e����F����=������]�|U�P�!K��D�Hw5��/('�B9����1~�p,�d���xT�Hx=�d��ѭ;~z�Ps�R�F��bź����Yز�y��-���
+f�R4��-Z`��!x��9A[�v��Ӧ�7�R�*����?�㥟 ,<�`C��I���MZ,��t2�ڸ�g�\{�T��
+z���U��s"wG�MTS.F]�:��T׻� �D�!��B"T��}��G��h%�AUYc#p�u.��U�p����:ً��ψ)�č���44{}š,����ߜB%n4v�4�8�t�}o�p�&'�BBt�Q��<�uN8a�M�"�t.Ͼ0~n����Ĕ��r.8ҹ�S���g���ap��f�=x%6o���2sK�\�Z*����ܟD@g,9.~���U58Jb�xH|j:r���g��|`�����U�;PSUhR5<���������o|����h��ό�ǐ�q�ś&ƄM}�|^zvL�}׎Z�����q�C)��I��h8
+�Cw���m�~�*�4q�bc1i�U؛s�>D^�U��X�e���CO�tP���M��*y���at�ڴ����o�\q1N���I
+�X��
+�M9{:�ԩ$�M\�ڦ�G��P�Є>��U ���(���XXx�'��7g���_�|���EX��g��+�L"����X���[\���&��F���X�����G~s=ƍ)n#"���ً�Wo�GKW�����yڞ�)g���m��N��R��k
+�V5Q�P�`n��d�p�QR�nk@vĴL���3���� .�'�e肶kiI�S׶1X�-1���[]�<+�^B�#?����_�w^��U�x N���je��B\}�,�~�����l�F3Ѐ��ycӄ+�@�eu�@[��$y��>?g#N#;7�X��]�"�N��h��f�6��zM��ɯv37�I�r��'���#�U"-�%R"p�E�Y?�^�8�3����1M���;�J�c�\&��3N臸�z�sb7\6s�i".������2元(�Ah=4�2G�[�m��|�	�PZ���!��G"�&�S�\gL����c@�s��/���6����U����\춄Hn��d���?�M�`8��a.�}�q�]{�@w<��\\z�ݦ�&zS]�v4 ���6��E����7��ӎ���?CI%]��\�����b$���$�n��g�AX�a�ѽ�sXp���}�������o�À�m�"ދ��0i����)6
+akꏠ�tX�~l��Q�ܘ!�qDG�0S{[N����QY���-��k�����b��/��닰bS��*��q]��r�}i.�� �������z�!���\���.5�N<�;I��Q�7�b2������@>=e�/F���V���⤱4{pۯ��cO���;�O�vx�w��c�njB���q�T����q��'b��g��ʭS�ю)A�	%e4e�����s\DJO���ܯ��yu/�K�ҋ���C�`���T��yߘ�ٮ���_��/~2��l����RM���e<���nzF'��=N�ܽ����'7t�b�
+�I��Y���t���ZoR�e%��"��ps���-�����޹���+T	2���dLa�V����յ5�ۻ�}�"�?}F�e,Sk�l�ƭ;Q[͜1���ɻc�>��`!��Y��ʙw�_���;a��]((8pX��P���׫֠��?9{�1aG��a���2n#����؛_O��_��?�i_>��Q_��Gj�X9��kO�q�z�_o-3��~�/p�>�Κ6Ь�C�S8Y�����T�o�@�z,��c̉��\����F,�r����p��Ͷ��W���h:�+���lb���W��8�v�R��O�/#�m�������һX�I������z��]a��o"ڛS����ٗ�s���H�B�ԋW��p�Ȋ/�o����ȗf����ƛ������Ǌ�)&��� �~E�b���.��H ��s�i�Lʉ��:!�b�e���/�W��+3�`c��<iji�*.��c��o/܀�'�nQ>D"�J"���؄��V�W�9�L��Gh#pt(y�&f�&��"��(݅��'�b��X���'�c���.�����$,y���)mA]TX�Y������Ǟ:6����&p��ݐ�Í��vP�r��W\d6?��KX�p�I`^\A'R#p�ݯ�F��v�C���?3O�mƏ���u?/=v>x���	��#��ޘ�9�/Ç_n�շ��H�,`I�TMP�����n�֘�;B��pΰ�<�N0�.є���R�XE�k� �}�!R}#2�����I�-����пW+�n��o|mP�QFj��6V�[3�6��ٹex��w�n��`v>�i���r(Q���_��KL�/h���Ą4�[�c�\�;�4���6<��\���M�S�;���������p��uҥ���my@~�L��Gd�_ܞUj[�Q����b�ƶN���:��-���U��A��,Gz�k�	.ʥт"Q5*9|5�] !�?�?�wH�]��e4gZm��o�����䥅�c�k�a��(��"�5�}�������/Zk2�w�޽��ƫ���m;�+�0�2:.&̇r+^��$*aM����Yh�r��?����P޳Q�T�����?nhW�����k~@�+P����2��KWd>��s�sRw�2�'6��a��L���Fw�qT�6i��֒J�I�����$^J�^�8��2��\����_��L���cq��B��J� ���ttB�"S~�SUJ�_lp�'�)<�%'^,Nm8��Xқ\��o.؈��ۛ�[d��f���Q[EM�Y���_?[@qL��q#zu�o~wzu�^(�oǁj���'x��\�k���שh�� S����OS
+�N�%��Y��@C�(��H���eWy�s9�4o�EmmL��CI���)�VDb��Q[�hŲ%!��Ї�����X �_GLt��L�k�ȍHC���)����}ɪJ���A-`�#�JP�Bf�+�f��cTd�L,J�6<@����%P�c�
+<��JS�����x��9v�U��8�ݜ�ocђ�<����,?G������!3/�%ڦ;���)�����?GN^9�����F���m`cpp���6�-�f�Pm��%��+]W�v�ض�	�:�~y��a$&�n�C��ؙ��u$����F��f���>���3����|+˹MNi�)�-桾���j�w�����-ۃ;/�gʘ�k�����}��3_�"*�IdE�˙͒K�wc="w"PP����)n�����T��/�ij4-zϙ}
+%PԵ<������M֤���䢱��ϢS^�ޝ�k��3�>��6�g�h
+m��"�s��ɹqT�h����p���0szW��,����1W��p��HQ���F�?͞�Q�i���c^#�PoҳK:.�`6o���S{!%1ʼe7d�%��
+��T
+�b��X�b�����.�ѩ���9�v�,����c���J����:#�Ǵ	C1�a��9\Z��b���z����F c��V�Z��/���3i���)�$r�(��؃LM���1�uC+�l� �@~���d�V�@UCc����Z�]۽��n�tNA�.}1�G��g���91Y�m���'N8g����8\��m�*g=�؞�+��+�����;���.<ux&3G�UK�ۺj:��a���h�27�r:Z�'2 /�2�9�bQQ��SŶR�03ӊy(,.7I�
+�|s�^�؍c��Nz�r���tl�q���Ī�/b���pЁM^�;�G�W疸��_P�څ`V��=zaP���7ӕ���8p u~�윽ع{�dӑO}�d5Y�TU��`�#�^];�+�+%��;�i���E}ե���Y���;��uwa���t܏W��]�xNy��8%�
+&}�+*�y��oo?cG�FIy^}�S�!��r�SrL<{� ��ˌu�x��C�d�v�Øɴ�y0�~�&g��-�'�|��cs�=�D�ˬ�%8c�8���ϫd����d�׫2���Fp�êm�]�t��_44����5�xe��{}yy	�d�&`���O|��LB\*����q��X��uu���/1�/rM��7%!
+�ɬ<@W����,m�/ 0�{�JɕU��^������99��	������+�������5<띯���QB��k�0�:����D���m���ej���mhpB%�5���aæݘy�0�	��SFZ6Q�,)�(i0�
+�߇��>��-E��x�Źh	ۏ��;\L�vL�N�o�*��M����� ��1�l�Zk��Lvd�("��_���S�\��q1I�o��GV0ӛ��胰�h6QԼ9��6�xR _m-HK�4~Xo����i�K�v����B�&��՛k��p�x��l�{)��Y�O4�־�<\�����]p:��\��䞽9FѬN��h���Z�fx�����?Y����;�G'��F��T3yl7�9,?9��(��x�cӯ�|��\�w1��nO�:�U����$���S��4�>�<y>[��Q�<{��9G3(�������8�K��7=	/����Y��K�V����E9ԩ$G���F|ۇ1HR�Ic���W�G��Ix˓;�ݭ=F�Nd`$K���?x9��	xi�<'�-1J��D�p���£O���'^ym�	rT����z߉���dc��贖_P�Tp��� �%�Mȑ�<e(�S�*����m9�*�b��qYN� `��i{wLŴIC���������S�q{'�)�I���ؾe8ŭO�Ų�3�/.��q�m��(��5N"ɴg`�b�6P��;K�1�od�ٯY�J�PV�An�:��{u�;������+�`Z�����b���CQ���h�>&/?�}����QV�>݅޽�c�J:�<lW_Oq� c���(����� ��0�E_m)���p����SǢG�4DGG����˵L2^CΈ�2��+��;� ����V���2�Ѝ|�^�h�-��H�ɫeIi�s�_|��S��]SN�[?sr�J��1hD`�@`�)|����Ýgb�ɣ��mѶu�čBA1#ӫ�8��q{6v�������Qڥ��a{��~����P.K+]ؙWd{:����j�M��Y[q gGl��ު��T�@��H[_�5�$��YQK�P�~N.˕�q2�1>����T4x�����o݃�#�� @��$\�`������uJ+�0��5�׽5��`���gN�6��uA~i=Ӳc�C�?�L�*�7mZ�JaK������m�$�o�t<��py���un��)f�[�A�6lލ-;�_�	NnC,)L��&x�j������K	��Ly9|PW�+���25��5ؑ]�}
+��o]�� Vn*F��
+K����Q�kT޳"�U�����K�����k�K��fz��|��&-�ǽ�Zgޛ];P�زY�`������h9�wP=$�k�ak��w�c�լ=Nj��Q<j��h"p�9�o�d�����z
+��f�b�~*���4J�d�ۥ��d�o
+.j�m�g�SN���j#���^_���A�l�h�Z�Z��M?.�$��&ޯ'9�����j���8��������?����;xH`M�����U�b]W"Ў�[	�e�W�cp�@�����4nr�d��r�p߀E_pc���h� c~*f�x pa-f�B�e��>�˗����E���u��k��z�f��6E���k/�f���W�U�[o�i�#Ήfb���ߡ���LT5�q�شe��{Q*�����ٳM��ɴ4���^�`�u뚃&kL־R�o�xu�@��o���n�����!'���Ӳe�\w�<Z��P���\}
+F�i F����{��ņ(�H`B���P�d�ipW1T�9Bz�H�#5%���>�l���Ҳ�cs��q&U$#�=-��T]C�!�P/KY|n� 3uX�J�`��l�zq����q�Koz�Ũ��e;�?�c�4�;���AzR�8t�΂>�q�$���˯�g�|���:��z��ʎ7�t���z��s0�^q��{��&����cN6ڥ��$!>�-Z�"�44.�zQ�v�{[��+�tL�a���y&�����2US�5M�b��h��?��ei��QR3�0<p�iJ��Q݉�}�w?q1�����{3�QW|�L�	Y�(��/�Ƿ>�Nf����H?�Q�ҳ�'��%,<���"L�����i��4�S���U�^3WUQ��BS>2�_�uY;��VZLfz#����M��(��3Wm4�t-�������S�D�.�?�gҤ-����p$E����C�>�ϿZa�Q�C�%Xiˉ����@�^�q��gc��!:���\z�x�2e0Z$�a݆��'q��ftNZ翮-k+���H6]�����8%�W����AK]R|4�ʨ����O�W����Rbk1c����ء�v�mU���u�mƉe��9O��A�ν[wߣ����f0���2�܍�o�*��\�����N�h΋:�I�颟LMn�4LP�����=
+�;9�e�?��>y=e�i�u�!�q;T`�	Ia*L���ܳ/��TTbR�u����o���6��nSS�y��[ѵ['���L���=:��?\�^逑�]�u�)`����ϗ}��e��VmUM��;^���]�����
+mqi�{d_Rj˻����L��v���_$��ON鎓��h�A�]2+���o���)?o�/S��b�Xf�g�U1�s��U[��,�P��`t`̈�2L6K��Z&EcD��1^��Tr�`}�Kg��v��hj*%�l*����L*Lv��p�oQ$��77�M~�^��~؁�	j�����������~s:�o�H4
+>���m޾SN�Wd>��ϻ�(���Y�1��WA�M,Q��A����ǙZH���]Z��
+k��MYZQP��g�?����!m��3�B��J�e���M�;�ad�h<{�q�<m�v��[����Ă�� I"�Q�>Z�\4��L�h�4�q�@���$&З����Be#E<��Gu�?��W�|��y�x��y"����&�^9��q�
+D�JM�񮜊C�Y�4���~����H������(Pi;��S��5aX[,_�9'��;,g�m�n�8;�YN�����H��Zq���<k�i����6�� ��"	���W,Z���q����_rf 1���b8Y��F��}����Ŝ���܇�&��ʶ�}ʵ#p	��� H���`$���3��\2��S���ZM]YUc����4�����q�0����:L���W-93D��4[��#��K�=����ȹ�"{�&�<c,3�OC����`�჏���y8Xi�Rr�*��v>�X�o.\�����s�[c~_{D��?Q�q6��.jH�:��PwS\�_]~:.�tڥŠ�΅!Æ�4FS�0i�S3���ct/�	�ʬ}H7cu"�l Ib����R�㞶���(�l�څ��>I>){��`��[PgAnF`rX�����هt�Ǒ�� �S&�3c�r��TW���]�q��-�~�x��#;`ͺ����IjӻCΝ�4�W�� ҭLf�v�:���;:�S�;ue>*����a�p,�-�Ķ�)Υ���X.�WG����{�q�ic�;���l���b7(�����y���� M�O�����-e�pU����a��>*z܋2�Hk�,ݼ|�6L�6T�P�SojU2����Ki��Q�L�Ͷ���o|�x�!�+.������S'�q}������&��c��L]Y�4�?��P�H���Z����E�%u�ԙ�-;�^F��d쫃���!<���\�ْ�ql0��Gy}
+>_S�W�O�zDFx���_к�d��H!\�n�%+������2���
+�y𴈍VJ0Ldbv)z	0�ԑ� ��1��lu0��ѫ4��_:�/];�0����t���!"��I����$�U8Tr)��d�a�^�O�Μ(�ܶ�5>�η�=و�̂g���_0쳘N��~�E�1�V�_J���އ�2��<c�i�>#����D�'���g7���Y���o�S�QE���L#R6m����f�n͸����b��m�
+�r�X��˺�.���%P`�eLw1�K�Db��HL�.&�P!t��x'O�����(�3ɡ�R� Bt,��7<�G~T�d�Rx&��1u������D� I�dKV�s�R31u5Ç�j�vh��H:vN�C����ӏc e<�-���!pQ����Ԯ]~yӓ�;�~o�G�p7z��7�u�,��>#<��J���dtMI ���O0o�`�ʲ�:Z$���&��l����M-�Q�j�N2�킢
+^c�9�MFO�Y�*��1�㼷x�ٿ�ڿ��kO7
+ump�4���֑n��r<�Z�D}ρ�F�a��[#* �@i�4c8�~�q���lj�:t�m����;�RDJ�v�/��u�U�6����!¨��`^���?Z�aÆ2gK��(�!�X�+��
+FT[�Ab��_b�ć��U">:���B*���칁�c.�����������h���٘��'萑�ϾZOK���䘧e�/�bXkř���>Bܯ0�[n�9^��x��W�~���2��G�8�|��~1IۍH�e��>�t�늑�:�C$F^u�q>�=E�Hl`b*�ܡY^�O��yض�! Tc˷H
+^)z9`��i�m��cB/rU���+&ʝ��`��M�a����0r�T/���B{%S�1.16sVA�=��B?�h�L��m�W.`a�#�E��)�/��(���/L���I%6d���4�̈�d�C�q,"U0TYA$���M��M!��z���
+8I�nE ����'_Ҫ�j⋛%IL�������
+��u�!�جMQ����W�W�>�/��I��#9!	��n�8�edECK��q��y��8�?��6���w�����r	P� �j	h�ҁ�Ə��&�2&l�	썎F��Q�Z�c�ޅ���ڴ�����i��}��]a���=piV\"@�ҡ&�?�\ح��d��WS(�H���D��n}��d�x7���W�}��MlӸɇ�V�}W$YQH��*�ֿb�.:o2XS�Su�I/�W�����/qL����I#�9���;��7���x$�����Z�x�7�(�6/Q�z�6�u�L����SpUL�XGv���r3Z�c/&
+=��ttFLMJ6�C��4~5�{V���'N6���򩏡�&(�F�tUr,�+�����X�q���g_m�7� ���m�䳳�l�'�Q %�ǂۄ1��i�X+<)�e��c��3�O0
+�[���)��	
+r�`)��M��f�� Ј��U����M�W_z�I8���"�K��ۈ{��Ѐ���J_R�Z��Ӭ�O�=��YJS��k$�vd��=���mNp-Oπ� E3R�d�3#�,u0�-�e����c¨�JZ�;Y��*��t�P����AI�h:M���I��j-HTlr���"���zWQ�����=�Vn��i�1�>�ǿӷd5Ń8&�Aҹ�u��үX�fi�{����Eg��i'�1)>�Wf8kaO<~$s��c�盘�j�=4�T�?�(<@9�g�=��3�r�d:N0>)�)-�����P�;P�wj�5�<ob��3�\�t+��m�D��kW3���H�!�L�v�0�g�rjy�Z��,��!WV�1�C�_��P���&<O%�CL)����`.:c(w���bR��m�X�(�K�m�(��J�~,P��`T*�W_�(�U)���,�*��$�]Dy*����Ǧ���dJ�M�/K�*7�ɂ����S�8�$D�ԋ��O?[�.m�ԟn3V!��ٷ��V̲��x��
+�� 0���K'�h敩(eʈ��a���&���zm�8%���yn���Kؼy#^~��w\���ep�N�3-^{�c����kE��5��d,QҞ�^�ս4:�_�	�+�����E19��S����o):x�B	�����<��N�	9. R���{OT���v��-c|�/�2���#]o�:�u�9� �1�JL9Y��Z�&�ކ�'���?N���O2�3RvFP�T6��&���LvQ=n����T�l���y?�5����4����:w��$1Kb��H��헨u3��%XG�St˩�[�d'����m	Շ%��<�ܛp��O�*����W;�ȶ�h)_ K����W��)�bP�8�_?�ެ�oS��.ڻ/od����I)h�Tk��J�vPt�v Љ�s�n��>~�#��D���N󕳀_�|��0Ol=�0�t���nRe��wH��m�h�ٔ�I�;�o�t�K&�	#:�k�4��6��e,Yb��)&�)*����^��wdź��c[�$Sl���qc�3i3`;���DA"Ǩ�#�]{�#�ǫ�����ˈb�Q��$�E��5-���ÇP�R`�
+������ㆫ�>�������A=�ܬe�+c�� s���FO7����8a���e5��!=�yk>b�]�*3���d8��â�iMJ�)�ci�wL�]�D�S��P��,�|5���Φ�<��{o~��x^�7c�	-�5�1<��w�����ʃDzA?Y����c^6;��&���ED"i	�ӎ�mb�.E~^6N:a2R��Yd̉�фe('��
+�
+�qmmd��	d��Xrr��^9d�DF=�	��n�˘46R͢��z&ƍ��ޘK��� U��Z��މ�?��`�R�h�زm��ZI:��D���ޛ���OL�ӟ>�� ���?Y�Wf��bg5xg�F*�h��g~�C�^ ���-P����֝�p�)C�h���Ä[��aݦ}��5^x��kC�ic�pڸ4���I\�����L}̪=&>+2��	��և;ѭ}�r	s��!2�?;} �Y�RTU[��桁�'/&��<�eJ�y%!�o�c]4;��O�Y��dN~���x"8�����CM}8���ƭ}Ks�q1�D��#���uJc��/"�����OY�,ۉA�6������(�Q�~?�p���EEbĐ�H��>&\З�J�����_g��A��1�(�#[��'�SN�g_zÀRSeoyy1�RR�K݈|b�t��yYv�s���2	���(�V��c�Ё�U#-�����'�o��b��#G�#�/ڲ�I�%'�}�mM�co��k�^�웈^��#�3�C	h���m�U���T�pk�'%և�O茸��!��v�f4�Ya �äW1.w����@?⥕3��-���E_���D��ӵx�+PR�t���ׯ7�Ҳ�d>���dN{d^3�)Z1��ѧ��~Av&��X��\�a����{����d��U	��b��J��c���M]�@��XQ���c��+6v�Y>�h&rP�>�x�-lߵ�l7� �Y}��D�JZ�%�J�ۮ��|1[��<�,l��L��K�c��R<K�#}��O���Hn�Q;c��E�R�J%����[��i$"�T�h7������өT��:O���nڱ���O%��w?��X�0�Z��3R>D?�hvLDR��Jz�Z"�lG.��i/8mS3Tq��q�|����}����l|�j�R���b>��,Ř�v�]�p�y+�E����
+�Ǹɮ�vR0cMӪ�i�^�>e RSWqF�:1}d~^��l,�䫃��w<+��nЁ�{�#3S�����G(�$'`��x��ذm����y�������'9�F��9��Ǉq#z��+&�]?o.Xe�3Xԇ��k�g�������+ucԠ��󷳰m�q��_������펠�/5L��8�z�S����"w\'S[�kg�3j֣݄��t1NYbRRP��RD�$��b��^�������{����5�`���2��UE�L0^Wn���ܙo�R��]HIM1���;rP��S3�"OD�W�C�|�2���1���EH���bb�L�����,l�|�RT� �dW�{sp���}�~��_��݀���"��9� �]��rvoDX\GS�Q�"�ǿ�å�ߍ�����!���b���`d�� ��ͧ9�~}�98��ަ}��HO�@rrx��)d^�z괤{Z�l=+Ef�ʍ��XRZ�{kEP#�þ�Od��wIp���r��P�5�x_��
+�)|�#,AJt9Nٶ����7���Zʥ�;��j�*D��Yw�zٗ�%e^����TnH'c~��G�����|�f�xdeq��v��".>Q�Z<��h�)۷��/��Q,g�u�+EO��(� �Hr�� .��<dZPi���1V��V!�
+� F�^9�	�n��L&�`<|�SӭwO&~�	���֠�e�"����j��?r+�l؀'�{����4/�Z��8h����x�7 �m>�����\5���һk��r[	��H*!փ�L�y'q�
+'���Zdi���(`~b�@@�ظ���0�z0��c0r��d�]O5���g������[# 2���H����O?F4�A�O��"xt�;#9.�Ő���GC��Ln畗���/ƣϿc���Äǔ�==������E?��� 4e����*~q�E����72��+&�)�3��5?����їD]���A��Gk[��H����3�P%��f.�`Rf�ߥ��7�d��R��π*�=���'���>�4^zu��Q�=w1���ɟҜ�� g;�W�I_�/����/8�wL�����+�t�����o�=g��o����(���e*�����lP[��T�b�N]LMA�L������2�M]�(c��f�(��E���|�u��::gl�'�
+�Q>z&��Kq����8-+�qN��J��t�3aTl�'���5yX��Ff�ky�&���J� ��[UQ�R�*	x��>�Զ�[�G!�����#z8��bST\��n�3�]�5>fe�(%P����L��D7�p�9N��ڼ��{����ig��o��FH;�xƓ�:�q����MZ,A7�@SŢ�����0u��8�LR�n];p1��c��r/���u4��*%�,Eɑ��V�����SGE���N�jV7�ݼ��_S��l���C�)(62hpK��keu5*�s���<~�
+};�F�YLlJkZ�+0m+ >sF�oC�S(L ���Ɩ���
+�V8%d���3��x�<�8��Ȉ�)�(����ϝ�,�Sp�M'��F�1��n��4	@T69C�ѐ������@�����6'O�����T���1�Z�PSRtvp��Wy��L?_8�Rȱ�^2h�	���g��?�m"���,ÙW>��_n0���_ c���hAF�,ٱ��&�\4Y�N)�,��:����e�ȋ75ы�oj�__;����oi�YDh(��o������w��a�u�=�Y�����ؾ����ˁ�u�X@�fq϶��C{��ƌ���Ѭt0��qkf�
+Zbp��e0�x�ʟ�FP���גK���z=s���MKfп_cu#n�e�J��l�n��b2�HvR8���?={�%�8��U���_������tF��I�[�*��ǌ��,�ҭS;��09��0�/"����è�d8���d�S��O^�K0u�p���]2��x&�b��h��>���Yc����p� ������Q��Ϗ� tj�8!�c�L�b�W�) R�@i%�Qw��u�q���0�G�V����t/*�&Z���5�1r@k�ao��^vTDN�X���2�g2���cU����>�����gvg�me�{*�^���A�\:��].���:+ȁ2;�ͭ[d^ӿ`
+  @ IDATW�Y{�1�>��4+�����3]�5��T��h>��Gę��5�9ظ= ������%�8a�8� ��H�s��&�����yz���L3�������=w)��1o��D�~�Q�璳?�̿�:�E�G0Eé����q�iSXm1���\��|v�-���~�jBV|	�\L7�樸�'� A�ǎ�iSF#!)��oy���7�5�F~��Ns�\�]�Ψq�3۔���ߜ�/�o>X�M����"�d���%�pzs���HFM�c��<��n��󧧴���O�$lٺk7m70��JVc�=��t^�Ä�1�1�w_do�
+����Q�]UM Fy�hx�'�S�FUV��:dd^޳sh̯Ӽ?���u�]��Ů��c�ƴ�|����`�q}0�i.�ss8isQ�7ebݜ2�P�d��X�D�6?ȨM\x=�~�lSrUf�����)3�#�Wt��_�^o|Kp�f~�F܀,O%L����x*7=�{1��xR��4�gx��a���R}�͖�s�.�ݝ��O�h\��{�����S��v0����[=K�O�!p�`� ��{��B���t��z6f�/�Nl��$V�]Y঎#g6 �t����"l�ط���A�V�k���ӱ#�];� 9-��(oT��TmA<E�:��aɩ�cf;���J��dɱ)BY�V�;`�:R�y�;����>��wsw�N�w�?T�֎j�[6�)8p�M}	�N�A����Y�n�a���hb�T�V�z�R�6L4ae>	l�@F:�SO���Z�����_�g�Z��o��vf�t��|�*�?8�Z:� hx��.=�w���[�@�y7~���ߜ���x(@8�N���~7�(&Λ�9�ě8�G�x%� 3�nU ̹h[���.�|��w��;����8�hr�W2��j/�m�,��!#|����S�a�Yᡴ
+ݱԤU�j)�KJ�1{�n���~ĳP���.��-��L}�g<�E ���F��)�"��7*<^x��B4hۚ5�������WtF�e@&��C$��E�Q<S�S��B��K��+:��|8$:i�5�y�w��l�,nƎ� ��Q cI���Q��I^�V���p2S��x�2�v�>�߶���_�@�:�R��>LhE ZG�^�/��F�bD/'����;��2���T�Zɠ�x����;�b�&��_��	q#�DM��w�����[�ĳ����D������&z�R���x� �(t�^�Y�Sy>w�
+��6P�[���;m�Ms=�"��	^�ٸ�[�G��IШd����Q�M��0U�ǥ��! ޱ��z���5[h��᜺M`�J�sǶ�@m��4g��F�nh3l8ӄ�����jr*"}
+T��D$�  ������Iݽ<���|�C���c��{���c}4���<�������P�*��J]�	��FMLJj���+��yXL�P҆-ۙ	���@�Cj����H�}��A�	DRd����$%�&��C���u,Zv�^�0Q�؛��6?첩FbR|l<����gx��r_��"����b��΂�%X<R�����4�J4n`&��]�bT���?Fnq���)������	���K��D��M�L�ut���E�F������kW��.���2�H�%������QI0��9�֊��y[� g�,�]4I<.� �H��D�b"��<�:�ND��{��O�n�Ry�\��җml6϶��cq��?��~}yf��-|�Z%N�WV"�P�����4�R���d���8��>;�-Z�nC� s���hb�5N0q&z�Kw"o_�l�z���z\l��,G�8�<2�,�h���
+��ݯ�L�����q1U��6��|�8��:R^U u|l#��I���d	 �9!�:�TVL؂��1��ڇ5�;��
+��CcA��J�\p����ͻ/�֔%��b��� �+Gq)�Y����:��#���</gNߘ����]�� �w�����i����f���cx��塖��XM,��G����%&�fnI�Յ���"�ef��d`���J�A�-=�ԙ�!�[PȇMV$��Z���|�艳ٓS�e�wcي-X��E{��nź��X��ǟ�N�d���(U��}d�5�^ԇ��rJd�ݐ8�۬s�F�?7X.&�_�����~>��)/�1�ꚕ�A�׷�?�Ď��-]N=��LDL�I�YV�m�#��(�Zz6*��(&>�p?q؃��>A��OM�(��rb����L�d�X��r22M�� ]M���E��I�W/�U��G�mh�Bl|K���9��o�Ds1�`|�gg?A6c��f�A8�>��࿖��aA/���O=i������/Q��j-��*"���� g߾&��Ze֭YK�L.��=:G4��oz��0M��w�C$��)��MQd\+���d9�G�$�Cq~��l��X$�p/g.mM����Wl+�'"HLұ�Ѯ��"SuY�m6)I5'y\�0O�s�����G���'Q���SȔ�L]M��B60� ~h���X��WEѩ�˥�)-D:��4���`|LVSK�ZG��Ew���8��9���V������?�%����h� F���sMY��d��E��:�E���_B������˔Qv63�*+�L'�r��Q��t8p�!���q�b�:�ĔT�R���N[ ��&j�L)5<	�q�&�I۔+&����$����Np1�<E�*)��VT΅��� Z{��H-�"�y���Pܫ����Aĥ0����j�7�Ul���X��ջ�O	X,��v���3�ԩ�׳36l�`��P7â������6Dr9~'S�$�+�D�E�@�x���>�G+�Y.ƶ���v�"G�C��q���F�ǋ���h�/����s89Ey��QOٰ�4e�T��h�.w��nJ�|���(No��[3�|�D#�'��OGK����+��N
+� �'�^��R4�:�U^^Ʋ�&є�F��!��?ノ��-��Q�u-�>NZ*%�]1H�p�W牧^�M�q.�"hΒr[�I�&G#�j]�.�N���wI�>;T��B>�n��n&���ےkjKY1G�Ī .�֩�T����'o���z�k�n�l�zA��*�ӓ�'��[�"a�[h-Q�TH+_��B�{1-U���D���QM��J��܊H� ~X�OΊ�ϱ�������ѸޜE���bR}E	J�,��F����f���:V��bЗ�����9V#�h;K�{������7"*�o��"���Ȃ��US�RY��S�<̃L�Ս���)K�
+�Up1_�>���v	p�	d<2�J��I���'��d�NX=�_�����Y�4� N��L�9�������b����?NDZJ.��Y̢���bcXƄ s�k/v�~z֕����e F�F���8��}�Ǚ��3b����ISC݌@Y�mi�F
+�o\Lt�ţ߲��w���C#ÃF����vKn�x�u=�5+�]	��hc[�C�w��{x9�+�B��%|{�#���P��)Wl-b7�
+OP�����]]�+s�f{��4Л����d@��´�Ї�鿽�z���_V1K�=}|D곁f�pY�xM��¹6s�']��ek��M��}I�c�3�[L;�'��3�n2�%��+7*����)�p�DT��L�9S;�bp�=3w��I5�����s�t@xa>"ׯ!(��L/�[T܊KQX���Y�t�~���;�?M�LP��z�3;^�C)�{�ei��A�Eݿ��ĩ(qs���J����J�:<TR{����q��8�<���9ǒ��.|L����SU�
+> Lh���9(Y0�����m��;>��&*��9�7]�M %F�=䌐
+ Lu='����.�F�(�성��4���#��$j
+0��0*�]]� 1 2��� ��C@%9F���Х]2N�
+�m���D�wXk�6��N����4i8��ĹPYY���ڡ3��,�x=j	LSG�D�T|�'�d�
+�3%,ڗ�8ܣY۰��N��u��xD$&!,�I�%�HdFc0f'?TE2����1s�jx�g����s��2C�R�H�p�#0���م�x�ë4��`�� r��G�`�u�澉Z�i����ޡ���2ǲ_A�87ߜ��M��`�c9�H�����4����b'�Ḙ
+�dԏH:�NqQ�Խs14-@��S�Im�dƀ�^K��������3���ڡG{�V"+�Q^�?f��"�>o+V��ȁm�ܫ˰�@~G52�3����� ��oU�ŧ��Ũ�
+f�*Y�����H0�T����#��j9|�{(�%#>)��qFtgg��r0Mo�ے&vq3�w#b�S@�� �ZLM��~��Wm�3S�Jl� ㉢2���
+�
+>��f�\�D>����P���^�u|3����&3G�� ���,���Ũ[2�b,GcNG��.���r1V�`/U��HV�[�� 1��b8-�|���؎��G�R0�ZqQ�'�U�Gtj���jzU���!�@��^�E��,��_o�6��(����S���ݱjȅ��^Y
+��'�]���,���ۤN�XRh��JߒM�Q���^�[�EJ��LiA�S��e�M �.7>|4*XY3l�6R��`42?,q�yd�G�5۶³w�s��`� ��ֆQD�\�@F #j��3�ɡ�)��O��b��������K}��i�r2�U4�!%��w���^�X��$M���`p��l)V��~�:}�bR0#��5ITU��@'fs���o�v6|�G�f,Nx�����"ky�l�:=SF�@�V%ض���)t���
+Vq��&���� X_�����
+n�]r�gْ*h�(�2K���Ť*��R��=�Ի�������KP���{w#�Cq�}'�&:�=�}ӥD��6��޻Lr^�����ӴM���v�8�����3=��b���#��+^��\(�P/·����(g��b�_ä��N�&j�VD,Y�����OQ�s��+� K�w �}�k��7�&�Q�C�&��
+�y�u1ҟH��m cYz����"+��^��Z�HlL���9�#�z܊ѪS�e߫FK��xn���S)���>�_S݀�*�H ��h��Xݏt T��B3��o��۲}L��{�ӲF��zwk�	��)P�"��#�0�]L�!�E #ůM4<�
+��^J�X�I4�߳ij��[��3������W��#Zg����g�|��#���#>��%�>�����u��ֳ0a��BMq�h�T�E�(V=R�O/ONRz�F��w��J�
+yq���F�l�<:|Et�	Ww��}Gx(ۻ��z�T&=��j�������������Z���J�&Y�tp_v�*)�w-�S��u4�Ws��	�Du������g�3`�&+'�о�5"GJg5���C�R%�	�A�W�|`ҧV���]11�R�J[�!��c5�Mj�iK�~82�+>H����ո�QV�,�j��k�#s���p�/Oh`�Gs�:r�_y���[�t�d��l�DR����9�9A����~���-31�DD��Du�jOa���DSh�xğ�Fw�|9�.��d�DN,�G�D��� Fn߅���0"���\d�E�2� ��h�m$&fE�x�1Ǌ�]N�t���V����WG7~�E�_���D�1��4uw�e ������K]�X�h���cN�Bf�+ET	��T�T[��IŎ�D�*x�F���#�L�,w�{ ���GOX��!rw��M�3�����Y�D���ig��K�"<��٧�iA�4���[0�h����p�ퟚ�yO���4���1G��Vt�%������l�y���Wۿ`t����'*'��Y�G'��ɧ40˅�<��e�������<��w�.�-�D��ޒ�y᯾�ğ�SF� c��\��[��m-�R����F0�	߮Lp�%'r�9pi���Wy��(��9��$��h�>�����]��"��(*pr�V1�c�?�x�c�mz�a�\D��Fo�D��]�ޯ<�f��K�O��p�u�t�.��]�9�E弇2r�a=�OB}I8]��3��"����`�9�����o��¢\hW��o��͍(85�vpJ�a���~��`L��&���X��RLC,D�e�������3/1�2��`���G�y7t�}���f�!�����@&�,|���B�ߞA�b'��)'c'���Nۣ�y:�-nۚ�d���T���E� �8�M����^%����D�����/Vߒ}#3��d�E��D3���d2lΕT��^�����A� F�iA�z�*H��}�w�ߐ�p7�\N/#Il����)��/�Y�_=�����Ii��6�T[
+�h&q~�n��.�֯E�/�ބ�0��ֽ�@�*���9�B�\s���F䋉��N�~�8�J���7S��*:zI(=G9�pN�����0���)B��ˌ��`T2��\YC%�H�b�T|z��g�)�rq�vRJ٦$�/9�Z�Ǆ��/c�&����,=~�����f���"c��z�R�-�Xt�;��j�]���g�lҒy-�0��19.*^��U��0w-�x���R\l�e����i	qF�ga��*�6�Ö}���sP��ss?�6m�5Ht8�U����q���ۉ�+�Ak��32�0�:�)����� $�k����t��ˬ��70�{�jWK3������u���5gE����<�\�h]ܺ=I������G��v3�PYTE@ �$Szhl�)9LEO9	Um;��@.�?���� E�-�0J
+]G�0�-�4>�"�H�͔�u�Z��5x/��8q��5Ƀ'�1����~5ࢥ���{q�p �9�(�:x~�e�Ӓ��\�ޏ@�N<��z
+�_0ClkA��q5�4NTY�X	��;�Y8%s�&@�G�C��Z��g����bL�_����Q/�i��X����N2��m�:��x>�	(�Tj�Ah}�4����>*�+K��NE/0T�� �����]�G�^�pr@L^u���� ƌ��qD���oΔY�F�X�gQ�,E�:1�$Tg�C���/c�A�dR6ou5$g#.Ƭ�!�D��I�I#�!IcI� EY24x}>�z��]��AF�,�8|Uc�E�Hl�o�8��(m3������#G��sr��s$� cF��2MTq>�[�<����7�,+�g�4u�.��1f~��
+z�e���7kV.CF1-FL×EL�NNF������P,g�Č��mRM���S�`��q(�+C�}�" ����=�w2��������k(�E�s߻Ǟ'���F���e#g&v�N"�Yj���`)�w0�h�b�V݉5���ve���2�Ѹ_G.F�IV\Һ66�s�v��0�qq�n61��J#=T�*8O�3� ��,�8G;�Xg_�F�Is�M�XE��7�߀
+�ɮ�9zl|P|0����&��V�9�8d�I��O�7��M�M���G��ɱN>5�8���iE�'p�}����.]��~o��gIg����oɓH$$7�7�m;$O8�'��:ەT1������d�TP_��;7nē�y!�1���~1�Q�֫���`^ö�>�C-�����<��J��h���F�H�l����B����^B	,�YZ���$�,YZ���.Xj��PRq�ۉ;v܋d[�$�O�H��w�����H�<���w���~�=�)��R%��0	mȜ����<�Ɂ!���>����+$pq�K(և�C����y�(����v��E՝����&��M��s��8��lAq���T{��Z�|YL#�،D6Z:5���"&H���K�J�b$�������j9tʁ�)1~�y��=�\hI��G��w�B�Z۶��
+[NÜb��AKU-�$@�=�/4>�d��e�!_&E  �[�v:j��p:�$�s�c!������$�0��?�:|�q��hN�ytr,�4�#�&Β���/��mDM�2�J�Ug[�%�i���|X����%=��1��k!Qo��M�%	0Q�~�#���l�'s���a�h�6�:�G���aT�� 0@��t���U9�vq��q]��笄Q��C "aAY��	F�-FQ��,�^%�����H֮��l��}J��|�YG����������6նd��)�y8�\����f�1m�\0z�<U&��]��!�o�_� �GVH�?���W��6����Li���o8fϺ��X��F_��9�&o��%2�?���8�#��]]U��J��1DR[7Kޖ=k������"�j�]���0F�ni[�C�:��ps���B�2
+M��x���"Jqu��V: �1S���F�m�7s�fH-��B��:N�pW�ȳc.�m�F0�'��[�á� �s �lj@!_��~���zPZ"=lp���C��\�A��p���ؑ	2�}�D�x�5��Wƍn�1�vd�.S#�K�g�$h$!�� �k�(h%�*�{��j�šx]�����#I����Ź�>$:��=%�����3�_�d��25���;ģ�>����u�Ő�11�8�#>pY��{�o�N O׮��Lv�N	!4��t&��Z��
+�n��C-F&[Y�]G�(�G���C�
+��3�6�|#0��bξ,�@��
+A��Fa'S�	�BCq �����ܙ�i=h ����&�m�m@� h))�C
+du�?���f���7K��n3 öIb�DmPF��� CS�Ytl�� e�����֔���|t<�æ7{�vxb�󶤬����M�����k,M�Yc�O-�Ր�ےM�%��I�5����"F�C^�lgK���Jw�[��F��'�)�p�_m�2bx�7��O8�`n��,&]�.(=w�`�B�Ⱥ!��+kvt��f搀	��B<�J����B��m��8O)�8G���9�|�0��A�~R�w!��>�P	��������A�>|�$?��6.��(����WA*@��%Rw��R��l��N�j6۴�w$�t�x�� )������8�m߻��h��_��1�& ��"�w���I�;��2��OI��כq�W�ݏt�77���% 缗����>�Ɏ|@��H�m��G�3x��	�� �Y՜W��0�����x����q=�J2�<$�O������K&���M���N���1 ck0�������B
+��VZ�X�|7��˥x�)�g�a݇������z�<��)����C�HE)dP<eC�1���hXL�^x�.v�� #�.ى��	��׽Mf}���2d���0
+.%���I�M��Nn�3����AF�q:R��1
+8/[�d����$�4H���$}�/�r��~�"���A-&M��W�+��O�~}����R���7�ZO� @���_����@mC� 2��^�&)=�=��T�_�L��[�ѕ�F<[3�^�(��D��v9��@Y`3���xL�E�%��M��hn�xז��HF���;w���/I�ݿ���=�\z̑LWcxS�(�(t�2�L�>H�d�3�!��o���lG����צdS��)��TX�P���G%O:�tےƈ�j��)��.�=h4�\�)�u�{[J��xdw�`�A�ۍ�yAoB����C�����u��=�|�x��CW~!���C�ψ�Xq��R�u1��sϭ���%�W?#������o��Fbe����t��WQ�5 ���B�`(:
+K��D��T,�nΌ�~���#�c07L�Z^��-E�^6&bY��L�!�aLǊe/�jPbɫq��/w^B�e�cT(;� lL���c^@�.s�"jE��5�0�8y�1�0��W�� <o�jǓ`�7L�)�]�B��>�&G���ϓ����TB"��`&�dVw�\/�!�C��R�@����-��1v�qD��m��2A@�IM�)���}�`�"�Il�z�)���1�ٳ�_:/m�>�ٚ���#p�u �8��/Ұ2f� �$k�ب	����i�?6o���v�?���h�c0���_�7m���g�^��4����4��(@����w�����;�j0��o;RCRLF��V� �4[��~��3�\�َΫ�� S����h�_�/��:3lE���ۗިWB���mF.cM���Hz�B�^�V [�˂�e�;!���!��̺ٶ�I��J-��B+�f�C�.�f��΀	��P�4E���F����R������?J��9�0������PJ���f�I�(#և+�y%3�k���� �
+Ps����fM�A�m�N\�{�����[��z`�����K���<.�����|
+�CQ���egI��WK��gQA6�S�&�)�F��f���%�qL3f�m{!�����������뵿��� j��]�^#JF��H1mn�����K#��f&.eB>�OyVBr�t�t�t�؛���&��u��.�e����S��ʉ}{%m���i�݅Q�q <�©S̓��(n�<�*��[P9���L:��W<*��8B����`Ջ(���%'�
+�U
+�1���s4.Y�=�����qzLl���rS����oI�+�3L�%��%&5�K�I��O�@���y���לc�/l��S%�=I^�]呿�^$�SF
+06�(��<�yt0C^���&̓F��� 4�<��=�J	����N�4��:BH� &��!���f� ����d�DT,皁�(�i���Ϋ��N$)*��Y�/�.�S��B�_��M���[��$ @qx{�ycX��(�V �0��8# ������'��ϛ�b�$<��#Hu�7�?%-Lc	�%���¶S���*�f$ Fx^��`����:& �h�ϱ,5��o]*����� 8b)}��&���c)����K�2��-E�kAl�,!dݖ���~��q�<&_E �M:���߲��!�Vyxb�܄Hۖ�޹��;^�5��^�t�;F\w���<���P)g\�/�&��Jcy
+M���^:a�B��{� c���JԶ߀L������%���F���!��,[�S��P�"Ҹ��u�26���A�:� 6��g����/2������VH�׾+ŗ�N���fw�bJ)N�݆��(�� V%~���ާs��`�l^|^�ehM�����u�r�'"1Ajt���vߝ?��?���2�Js`�\��;�AF�"������\�J�M�� �fI�]h��΢bw��Z��7�6Î�OS[�dPZ%>�h��-��\����\�\�� ��R\��I��oa��/��Eg�[��\����u�X�4�9H*y�A�	�YJN:�`Ȁd8|+7N�e�yͻ����u�ϟ��}s�.S4,v_Q��¸�0
+�u"96��J�1��P� �w�A�%�Kˏ~%O�y���I^�az��G�u*������� Cj�d��4� c�a8_G`����S_s��#[BG)T���~,�w��bl{���2�jձ������݌���m[����'�7u
+Ã\q�@!�w�3���:)W(�P�×.Ƈ`zS������9�����M�G
+2����a�;�(u��s����h*�p�Wt�O��R�@7�p�*`�I	���H��?ӏ6��#�^�{^�1�{��8�:B;���Z���<���l1A��" ���0����'�q9{���C�m�o�WW�G��h�0���#���6Q̼^�̭ﲞg��ݿ�z��2�!4:*�0���������~�m�
+�2	2^�o5�z�1Z��%L�	hp̃��D�P��3Ҕb43�|�X|�\�tK�$�0����E$�8or��zē�@���Q"pγ���!=������0<�ΰ�]���H	�*�:�l��C��������_Y.S��6i��f(�1`BQ������b'4���$��T"������ �>m�|�����,"3.�T杶T�,� ��/�(P�w�1����v��KZ-�tk��W�}&^[���e��Lo����d��tC�S�@�)J���Z2�,�0�`G(B���4�ZF���h!��2C���`	�b�a��d�cYZ�øC��!E�V�z)�����?�)�k�'���sF@�C
+ݥ�L���ЅJ��P,vM�*<�e��p�E�^?cD����u�r3�F��Ø��dT�Fɧ
+r����"*rȠ�r��z���r�t�X}6^-�3�����پ%И���M_�t�M0����i .`�K)��Mmb]܀C����� �c�W�3�%�vHZUru��8�,՝��c������u(��W�K�9R	e��R��C�	иʍk��\#���ts��s.�"}�����,jF��WFr���w��L����>�|�K˩>'@�͇�y cR��/b7Ȍ<�B�L�%�'q��@g������q��J�p
+�����
+�5���_t�Iq$l"Y�a��C�"߯�G�9�?I�	#�`9D6e�a+;���2��9v$�Q`#9�낌���p_r�Ð͏��
+�ܧ �&7x$0�"�-�7oK񆵆�c�v)Fg�ؗ�H�1�����;%	��=�_v=�dwm�JD�F@=E����J��0��!`q�e�QX���������yw�C`*a�n=br��Y%��*����i5+�̌�`j_��^�\���"'�j@� E�9#�o��M3�u���ғ�ǡ�d`I��>����?Ӱ���9w�t�"~�~'���F��&�7��
+.�;Fb����O��Z�6�2|�rhl7��a8��&#t�<�P�
+�%�sP��v���ݏӁ4��b���uAƫ�P�1x�Sj1<N���L�	$\��'���F�&dd�vW�i�$�[r � R;X�ڼ�KQ�������C;�;tU<w<�R�����?��4��.Ȭu�~)"��n�:s��FX?�s������;���N��%�E�̴4�zB����ƽ�u=��n�QT�\	b�:�|TZ�zB"�;��/Z�x�"�f�d�PP/��q��5],�3�{���?��:�\����1��Y��b"e|��<�|X�/�T2���q�UJP�"�?�<�=|;���	��`�e��><���@GH�!%$�!�������93|�d��v����y��2#��:��o���y�7���<�P�׋kT
+M�S�2�Q0߆4�fx��` Cp���`��j1J��t�����l�wm�.���3C$^�~�Ol�@���<$ؿ����[J�CȾ���s�A��)�e�$p"0�3�Ҁ?��9W�/��J�9W��	)~�I��� � ���v�6��D?�R>�B���>i	��� �І��ϔ�����=0�������\�2�Uh�?:mA޳�E��R���N$�9o"�a�)`�G5�y�HzJ���������M����[��_h-4���Dр-s.��T|4۸����Q����c�����0�*��3߼Q���X�tq^><c5䢁��w^�1��v��
+�h�M"X-�C �z���=1��P���/	�(����g���;L���|����w`�a�
+Y �<0b�U������4�3ΒZ��[8�`@z�J�������?�/۝�B�T���J�z2�+n��_�8��g���>�{
+��$��:� �<��0�,;W���w� �X�b���&%�h���k�n���u�f<���8y�y���͐e�4�O���� �6?�A� ��hG1��Y��2�pX���	O)4�mGM��Q�eRgV��N!u��f*O-U� UH,q^aRH�Ir�ӳ�6T�{��Tq Yr��lQ��0��X�2���;L���ϜF��0
+.܉�v�
+�T\��"���� �0�W�b��G� L�H�WK�?-��M����RO�h��5c�l6h06��3�:�rй*-�9r6]q�0��ܦ���H��1>=�c���t���/�o��d��L�a�0&��b�3(����M���KƢ����Dܭ��gHX�G�R&61-��Q���^�髮5\��ҌO�ah4��͐�q�/���&�g�7(��d�g��@�}����BBmA4u��4�ś7 @mzM�γL�F\�`����~VZ����6�
+������`�^���R5��d�@�LE�.����A�g����(�F�@�,�0��a��<����7(b I�H� � �so�̍��k�:�}��{"�Qm��d� ��Ge���[;ܟ���	�Q��=_|A�?�H�h����5u�a��� ��ڋ�q��@FU~�0��qF!�f͕��	N�.u��&�q䕿&w�f��*�|J�U��$H�'�(���7T��~�M	�����g��ŵhj����1����;_7���R���^��6�L���q�������g�\������_��h1�x@�l뗇`2���
+d������`�6��P�Edt�.�f���G��o�(ӣ�8^�a��X���ٯ�.��k�c(�p���py0�A��j�(���� !e��&1��Y%�7�Ƹ ��(�O��,�A������ҍ�`C��H*}������y�����eK!�a���W���H�N�9ДN�M�h�0bb�F8�p��4
+�(�K)0z,�G��&�j0�S�����Y��+��>G�A*.�����=���k��;4ّ��\҈�I=|�Lؽe@���.y����O�C���W���j�u�Hr����ܛ���Z�jl��;?(��,7�u�
+U��}�;��B-'!�y�o�W�o�]{��z��Nm!,%B�"��4��p��a�e�Pԙ��}|�^#��Bq!���0
+Mngq��������z��мs��a>7�j{�W5�~T�l �F(��M"�ة<��|�6Ԣ�!¸���䍳{�m��}��!q?�N��N0��II��wI�?�ʌc��>��r�!P,��g��}��=�Q�?��Q�Z��WI�����s�����AMU\�_�G0z��nU���-�6�('���gN�1\�p�	�f16���f��p�M��n��j0�0�:���|��1��J�����h���1X��]0$���1�I`dt��=���/m�.�#c:�W>zyH�@Pq8`�0�z�!��N��p"��m�zy��/P)�a���#O�I����e)Z��������!}��>"�����6�ӣ0��䔰��u/JA���aB2Z/b^8��|˕f/5��y=Lf����8Ga�$��%��Sڠ�u�*	�����3��6���8Ԥ2��G:�6�N����I��[^�6�u�	�l���^�9)�Q2���J��� v�t�4��sR��g��H��?�����(7��Q��b�N��8leU��e{��#Ј�� ��ȹ{�$G��p��}�2���2�2��AN��0��C�Uѳ�H����>S�H`4���Ѥù���1T�؁���6T��e�_1��o~�L���=0p� /��2;ɡ@8�9$^�Ln��.3����%��)$���:(J�i�U�k���¶r��Rj���^�/��$���;��ˤ�z�Ⱥ���09=�i(�1�r1��dSc>��i����D���s/�I ����wH9�b�}���)
+�N䏅�)���n.����S�h¥&�a�ێ��Ӧ�GA�Y"��3�y�=���LqE�0����)����#�$��r��a�z�;1�]�<���{L
+�a
+k*W��7���zI_|�Į���f�ƿ�W��e%˻��`�3D����C`�-T�Uk�7(�k �-��/�p���Iz.�>�E��LTu&�J���������H.E�24BB�|z���g�y2ܱӂ�  ,�IDAT-����&J��?+�{�q5)�ڋ���_�5C�Q�3�3��U /-¨��V�� y2��J�`��66OA��ly=%9a�1dk�<C6>x�t<��̺�r�n�>�^��d F��)Dv�����|��nó��+zJI��ؠ��џ1-pT���H& �#�1.Xg�-��C��^�wm�$8bZ`���Rv�E��!�z��q�./���Ck�npJ��6)��;ȳ�7$���$��}hh�c��'���u�S�ݎ�`Rg6�e��N�"��R���,4	
+�*L`����1�ɏSS�n�͎9��Ι'!x�#��������@�.��'%�ֿ.��`�H��K0���\��3m>�g���C�It�3u��F��_I.���p�us6�?-��i�2�}��>;�h�k��핲�}Z����Mƈ;����/n��j��KX�pj�"C0V�E��~M� �Ȇ�I���Jz.�\�P�I�y$���[v0�o� [!�)���bT{Q�yk�|��?�{��ѽ��D�^;$�t �U��n��-m��"*j�/��(�3(O���F7�S'��MD�Y�? 9|C��!�Ϛ#!����C�V&�k�YJ�d��P�>��o�D)3m�O�d�S���$�C{�@~��%~�3���گ�aL#���iY�v��L�PoU��Ke���-��]���r��ZY�����4/���?r��2L9& �k[�hjn1l�A����� C����l�hÃ��puL�)��gJT��x��՘�G��%���m���e� �߳�`aw�B�h����e6�n�� ՃR	��8@�����ap���zM]�}�Z�e,��·3�K�t�6�� ��H<^s�� �NN�ޠ�x��@JO��h�j����h��s�$m���0Q��	��)h�C"�[B�h�]�M� �0�L�W-����Kd��޹�yb>� ʗ��7^$=������c�g�ŝ`_Ǵ��/[�[BA1��+�))Qb�4���P�GF�2�����#,�l�d�ABycɻ[�7-��>8��`�N�7���.]b�����zP!�ɺe��`�Ű�q_��5����v�o��h�:S�����=�z!C�)���FkC>G�w�%�{�`�����v5�E̓� ����������D-�� A��:�xT�W>,E gㇼ�$�W�����is��i0F�G�LDL}�KRԸ�������	��sdʿ|J�#�F���|����埒e|���e��c
+0�������F�/T�<������^�a
+�v��q�5U���P�֣� ���i[B�ɻY��2���Y�x�20m��Hp�2�����J��J8�ً)yy���6?ج�6U�Q�]�X�]A��:����'�����6.Sx���u�0\_H��A����$��AQ� ld�SN3��������}�]o��'��R!ES�	��#���&r�D��F'�jB�}y��o���޷]�M����Ѝ�tͦV��@>��Zf��=/<�s�\%l�?�}�4�	�u\4�
+h2�C�`M� ���G�I��H��`(
+2���l�L�4CYP(�w
+*0�&�0~�}3;�o�j�cIZ��U;ʷ�}��X�v�4C�{Ө��[{0a洒}k�`��B C���<,6�(�p;�Q<W!�!���y��U-������ c �N�Z_�)��" y���cr�;n笴�n��YSެ�Y�L()�s�˄!�>�d|�v�s��/�"7��0�^�6�@>�^R�`�����}��Ш|����[����;�5����Uc5^|FnB�Bt�V�R�N����[�f���WtE���Lx�Lx?�p;��l�A�Ď̩Y�q?s�v;�ݛ9m��6<*Ș�+�2q�������n+]Wh���mZ�x��&��b�8�����0bYz�*���[7}�	�k0֗�?���>R;^yQ�j^�ͭ���-�qU�]�����v q:�a0n��ˣg_,�������V\S{\��َ����2�d��6�Jz���T�%�)��;
+$�ik`��E;�vB��iàp]�`��.Rx�t���k�@c�]���P�bk.��//Ș��.�p�����n:�,��q^��(�d�D�1�w�9�Ɓ/���OZ*�O|��0;�Q<��7�C; �׌j�E�j��U�uiy�M�2�j����Լn�l}� �K�y���5k�������ڠ��!��0?�����/z�����m��g��V$��@��B;à��R��QA
+�=�P�u�n(k���_3oi2�^�� �y.q^�lk�h^O�����:e�_�͙ҡ;.E�Ԉ�8L�f=������Y�:42��${�Th��<1y����]Q+E��Y���t�G.;'�*�����\��P��,�o������:ᐌ�SJ�.�G�e��V�\�?!%��d�W& pR�/� �e��If}�K&7������/�<�f������sS�h�N<����3�Z�L-�2�p���`��:�H�?����~u��Zm&A׫DzK
+;g֥�B��9;�_>y�7s{����"O����yvjj�|���s�`������Sp����Rt�� C.]�X����+�Z�9�Ւ۽-?D�^�_̐$P6�P�3<���?��!	�B���ߏ��(�P�Y��Ji?��) X
+�:f�ܗECh�2.�an)�Mnv�W{qTf��A����z:�8ꑼû,g������h�2u���Ρ�`���u{�6!@G��s�F_\8|���m�κ#�@.ٲ���}����4��j����>�߃��^o���˼�;�Rs�a4���82��TuHt�5 �V!�a�r�J��W��~1t���$\����� W�b�'�p���P�!/��?닅Q�ѵOJ��U�r�!3�����uG�f�~-YT �\HBf�Le�_���kn����Z��^������116l�������^�` �m�Զ��MGCL;:�����h��w���ϗ�W}P~��f�°��A�a��~�?��s�^�����%��A���kyNU\�π� ��8��,�0�֦�d>R�_�*�Y3�E5�MNС���c!h"�^& 6��
+>����^2��i3,�{܎���T�����%R�qf�3��??��-/{W�������Z�/#n��_#>��9 ovN���r�<�3�!�]��P��C;�{	�Nu�S��]B�O@��#�ذuk��k:���weǯ�4�k˺��j��R0T�Q�@N��������d�SE ���k�0 J��m��a.�]�;��)�0���p����d��A�����1Ўk��/��E���d��S7�LY��e������P1�W�H���O���{	����FE�5.[������l h��O�C��j��1Gb�Q �yT� �IZÿ5}.�DC}.��6tj�6$��ي�z�s�\�������B�!��Y0_ �YȘ&d:+���L�o���?+�n�o���gL+�Hf��ݻ$������P�~CkJ�Lwj��6�42�˄�3kH7G*$��{ehZ��e�`�[
+��0 7|e�T6�2�0+{k�D��w���b��+=?��`��F��,[}�q�A�j93�	<
+0f��j��y��m޷��`·^����s�1o��f\�ʁ} 7P@�ހ������w���Q��69\{l����3�4ԭZ��8x ��v��'ɾ�
+�-T����	�&HM98a��(�0i(�:�(Mӻi�$��)e�A� ��7)�R����C�Iaj����������j06�Хμ��O���l^g�LL_!݈����-0&l�ɹ.�i��@���BP�)h@~� Ç��C{L�{���$)��� P^�!��C/�;��m@� 4c�E�l	�B�=��Z�Z����1�/5C�h0b���"���Y�%6u��SU]���E3��A�ܳS�Z��s��ގO�*S��
+�=ۙ��]Ύ� ������2'ϋ�3��lw}����'%�|/}�(e&�pX��B-���Ru����+Ш����6���ؑ��m[��#�"��2�DG���dL �Țd����ܔ#��H��)���q9�m����ީ�%]$�Bls���1�0���v��B;
+�M�2MR.uF����y�і�l�:Y�s�Y$?o�u��=���g�+���p9{��Ab�j%g3(`_��S��
+A�nr&͒��("?�� ��n�Ig�%�P����S��	��"�5��d�ـ/��\�niݽ�m�L}�Ac���v?�\�Y�j��}d��ء!fP;�<1Ѕ�J� �ʡ�K9YݘO#��
+��bd,��W*�-�>�@�t�̙ 0W]+{@F�T
+0ZhN5N��a�$Gj����C:���g���v{S��6��HQx�b��;�L)=g��YH��&�r�L��qzKf�D��^%�l��5�0������	�W�u�򚥧#9�x٬�����g�xQ��B	yj�5���"$�2�95i�� ӹ�01�V��O!�zGI)�g�	�{���}��J:Cm�=U$���fT��@�:I�n��������`���Al#�p<U�L���I���U'KWs�d6��2�cD��i��P��c\F,�0g�[%Y�+�uE�M�0�I�R���+������H��o�������-���e��@6��Y�J�X�hmk��7��`�OL �f"⍪s=r�R�ZP�����qͻ�;�J
+�"q�4�С��P������}��_(۾^'��#��TG��qZS%�{&=��A:��'�Em�nݕ��X0��˙�m�����ύ����I\�K-�o�ȩ���u�Y���I�C�Ϡ��`��%	�!Ę��)Yh,d맖�O)j;s)6({J@�ɨ]h0�h�h14���o�uO<-A�{t��O��7!�!"�j�Q)��Q�8w)���*08vjEn �#��
+B��� �Ƶ��"�N4��6N`]m&�s��+܁��랓������ 1��W��7Ctٟ��'gx��{��-@/�울쟻X��|T���D:2:�J �n6�0N���1�J�VĖ��K�����0���^=&���<�0(��3�m��4�d"����1���5�f�r�Ղ蛤a�q�oy�4�}�[�?`"�M�e���� @�P�"��t麩���w�;�D���U�x��7�����|�C�|S�ޙ��}����z\���)3�E�N��BM�nh�&M�/����d�\��{��Ҳcl��ZgHԈ�Q��t	r���Év�i��{ݳ������>V@H�R���a.^�dH�w���{��R�m����.��+��dW�`.R��d����	C�Y_��T3 ��/#k�G�^'��릖�f A�]�����bPCN���ez)��݅"c�`T8\J�:#	��T`t5��)&�`�,��R{)L-�o.�)hq�����2g�Tb?
+#x)�34��KeGH>��`vp��|0{��O?%�g�]���ڞ��`R�r��c4��s3�	���u�e��SzOY*����}�n�!�}�46,ڷ��� jO��<nq_�$�<%{����n�"�_�vf:A��g�^h��V�}"#+#jS&�vh�g�X��`y�Ed2?'U�<.5_@V2�
+�тam���I�Ԑ@a<;�li4�6�x�r��Ǩٰ�P����V�h���+z�Ϩ��4Bv�&S[�?���JO�W�a�/X$�λP*�O��cɛa؜� I�4���u9B�Pn����.d���7����0Z��/��6N�f�EM�a�C�N�[��s�\�EuY|���-��# Ck |�*M�c�P�-�%�lz�}c��p�C�`0� c��ND�H���QK�Pca.�kq�������Q�`�La+±v�c>= �(Mr���'L1u��;�ÿ֦&Y��ӆF�eF%��l۰^��I�c� ��x>�&ŀ(4��O��|��O��ƴ��_~C�F'�Z��8�ԏ����%�Pb�C�	;�I
+E�"��"[A/�zM�1Ґk�t�
+���w�t���hJ;�P��b�`l���s2�Y�Ll�^v�T|ޱ�(�hz ���yH%�/�*�l2�N�Ѫlk6m��2r�(��9IV�cV5�a���r"� ����Ka�0*�!���9��zl�_	�ܴ~�b*	�J����elI+h��2���5u�|+<K.-Na��K:�|ٙ��Uꖡ�ZӊI�%��Y�w���)����=��a.��ْ��X*ވkB�]1�+[`K*���x������"25YdlZ���jos\�5���2�V�ʝ���y��Um�MF#����yh�D@YIQ�1�%W��e���Z��3�C�RQ� `��`H3�p����&DF�qM���p�Vb��Sz㌅��'Mʦi�!�9��2��`]'�a�>�)��wdþ}�t��^�c5�Ѥ,���~����J�uJ"G+{�O�`����>��>�b�w�E��ˣ2ok#�|/�p���Ul�Q�	,�u!�N4	% �����0��K�e? %���>�Q���b�X�<�<HC(�֣
+�����dC���5��rdH3H�b8`��fnn��!-�V5�m��Y�����ҋX�Ø�/`���ekYU������,��=wI��_H�_B�n�A�}��yF��[+��:t�ז����]�^hgQF���d���BM������c�5�S�Z�8���\&_p���m3�X{9����%M8dǶi�}��7�I�����e���6�3��s�`$���6�4s�,y�UR�L�@Ħ�T��5��y/}�h���M�����ֹ�/�O�F�-@��]�����o���8 �Pc��
+*4�R8$��C@���-�bs眺L��]R��v$Vj��9�X�>�aA���:D1��p�3��+^^���u&�A&������_�'����bYf_v��k�Fp�-��b��`u[X5������n��~h�Ѷ���r��߭P0ÒH�CV1E5�o]V-G��O@���)︙�e�9���3Δ�&�������v�6˰��Y���æj�V�y�	���Db�֛!�N ����x���A��8 _�鯑8m�&O�Rd�Gܺ�z�궵)^�J��m2~��i����S�QF�;�B9��Q���*���X��ՈV��U�C��F%  ���ǧϐ"��L]�P��X�Ah?#3�(��s����p;5��M���)˻v����NR�cC^�Yщ��]����O�5�d�R�̘!�G-	ґ�{a��������_/s�,9�0zRjZ�o�1� P���uk'�cS���ҭQM(u�������1��,p��@<t�t�$���ٌ�9K!�Ph�!5f!��G���ZCw��
+�Oב����H���(�� 0S��˼g����a�)�6��Ms�/�tJ��g'^2%����-y��P���_3�Z���%9v ��Û�n��8���T��&N�*Eu�T�ס����p�r�~<N���T{�<�%��ìƗ�� �ρW8��&Ά��C<hX�]s���3�ʍ�]^w(��L����i�1���KN+����_s��;jKs'���M@�J�������}� �҉���K�H����C�p�n�� _!wV�!5!ͨ�,f4��8p����?�)]MCl��wI�U����H�]��Np�� C��x�d4	��1�Pk�����[$=����F�/�����7J���K�����YΪ��7=�h��Sh�t�BS�g��ed0�&1�L� ^�����6 ͩx�<)�P�3���sD��ۻ*����7��!�}�/���5-��hb[���U@����,r�L��>v3���s����� �m�1�|爐\Ѳ�b߲��w��w$�z=��W��m���@���D�ܡ#��1d��كx��I�6T$3L˩߰^��E�B�OL|�Ϯ���*-�^��k�k0���&��yw�Ĉb�π�����C���-M~�2-�|��a5�X��m@1#�R���?�@F�q�n^{��{����S&�I�έi��)S�5�8`��Hb��\x������W��Ӹs�w���1%QW�k�&邫;��Y���D�x�M]`�,�aQ4m� C�_�2� �ZdL����|S���drn��2
+�"0��ۻ���s�g0-��qtfj1vg��"1����F\!�w���(�Ps�z�L�4.J���:�0}���� J�0}!�)���okENW�D@���o���Pe�탌i*��̡��sL%P�6�
+ �8JhB#�q�+�@�>'��A��`�!�MOP-�C5���N5�w5M������m��s�Nz)�x�.s�˹9T���i��J���sٞ-��d��dQC��&�W> ���������8�����ɼ��il:�׺��>:��Slt�*�p9���?Q���D�JJ!-F�XtM��G���-���ϙ�$�|8���%ky`J��Em&.МԍN�	�%�����~8�gWI��?I�m�����o >d��>�1T���bk����u�Ll;�n00����{`����c��7��i̵
+]w���P&�?�KWIT���%3�w�dQD�ƪ���x��5),.F�uI� ���a�_�ɧ��>6�o�~���[��'Gpy�������j��>�6��K���)�-p���(4�R�ل�U�7iXU;��ˌ��� ��{&N��	��s� �p_�2��K���,1���3��GmF�1�bT����~Q�h1��ܯ��J���4���U���K���)E�6J-�(����j�!�&:��~؈�6��� 8�K�A�=������J�iV�Q`�)O�RI���0c=��>=��p-�x�&7���2�klF;����:&��Ki%4���� /;��5g���͗��qE�y���0C<�v5�d�1;z��o�"����}mL޴���O���TЁ.E%��>���6��zKۻ����/D#w5=@=[t�k��7�5�H��{zJ�X�	5Ho���	��L0�X�r�[���E�r�N���޿rl��'b�K�R`�����*{�;©�K���'��ȁMpTp�V�F�zNI`N��[S	̲u��9n�)y�`h@�U5�[z�������y$����PA�>j	w6�A��3�J�a8���	bse�w�!Mϭ6�cu�� 3��n{��`)q��dHu��8����׹x��1��ݑ-���'`\�7\�'y�[��Ꭴ��領x�S���/]��o�1ۀo����	D
+JF݅z�x\u�)f��
+J:θ�N�L0��5�I�6[G��_it����͡%�	�����#�	����I��P;�o�)KO���/��EZA>�P{Q1����:W1q?*��-�9����d�5nu�q�NQ���J#�zfun鎃�Nf���/`F�:��(�P���uNA���Aw����DRNA��,g��m�a���*�p�eҰ���i^��_����o�N�!���X�Q<D�\���I����!�5Z6� 3Z��1z��4���b�+b5I��	2m�hHd@�l�`� 2�I���C��u���]#��yR��}V���E�8|-�E�R���ͭZL
+�!�2	04;$F���r=��d���p�������7�j-fT�ܡ�ٟ�-��6�c̋2�՞�T.��� ȧ�
+ ���d~?�SM�����;%��&�7��d%��0Ɛ'搀�P��5��8��C��+�x�4c~�|���Sb���sbp`���--���̡G��;A[���Z��t���a+�+/�Z��)aD�Y�q�Jf���G��L�$U�����u����S7�jD�
+@�'P����P_C���BI�\��1q:i�G�l�*}Ⱥ<�iJ=���O�J��7�?ӗ���N��X��'�=�9}��UWK��gIKwg?M�}��j̧����D�̼[É�IͲ6�ht;�̾�^��4�������8�n�������[g��fD�y;�\� �P�������-�Nh(i��Ρ��V���XM�Ϫ�&C���(���(q?�����i��li����Q��V���M~�-ЀhZuIjq�������I��gR�4Mf4<�����Pp1�s������������'[�[�H�;����x����V\��>�`y~T{у��p�lk�䏾#{n�'4��V����� �Wc\
+C�o��O�غ`rn&R=K~\J<0i(I�#��fTn+"n{+�$y�妎6K��C�v���l(��.�v�~5���*���M���)���aT/�r��z��Tk@�����zY���Q�/G͍��-f̷��es�
+�6�B �IV��U.ۃ%��4Yf�s��-������X%QV��@�W�.+���Rڇ�
+��$�]������zI�՝�[Z����]�zTEe�Rƽ\�Q��1!2TQ)�IS���ֽ�Q���_���9*n����o����cM�-J�2�4���b�ڡ�(mC_u��VVHx�L�4e���5��Tف�� ��S ����@�n�uu�Q�=����+̫��<)3�M��,yAE˦��QQ������ό� �0���,��t`�� �f���)JA�P[0Q�:�R�r�rPp��&��Y�-��m����}�3�h|��?�˨n�����jѹ��Lmf��1,
+*���xi���6��u.�p�����2)Ѕ�_B�Uߋ�ڗQ��l�<��$F�xSt�P�BNj��-��
+J�`*CrG�|�C:�$@+�b^Ow�0��V���Y'���٭���-0�Z@+#h���%���}1�
+�o��Ј{*��ɬ�yT��2�IN�`(K��^w�����LL�A�� r�������3�5'�����`����}�J��p�����aR�ᑶ��I���	 ɑoۺ��۞E�s�7�9���u����B_���?v[�q�n�B� n�>
+*\Vͅ�$�p皦љ�����}�~[�{���m�[\Υu(t�
+F֥�bp��n�j(��~�-ව�~�-ව�~�-ව�~�-ව�~�-ව�~�-ව�~�-ව�~�-ව�~�-ව�~�����'Q�    IEND�B`�
+```
+
+### `src/shared/assets/us-banner/us-glow-2.svg`
+
+```tsx
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="216" height="133.222" viewBox="0 0 216 133.222" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="glow" filter="url(#filter0_f_0_59)">
+<ellipse cx="108" cy="66.6111" rx="60" ry="18.6111" fill="#256FEF" style="fill:#256FEF;fill:color(display-p3 0.1451 0.4353 0.9373);fill-opacity:1;"/>
+</g>
+<defs>
+<filter id="filter0_f_0_59" x="0" y="0" width="216" height="133.222" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="24" result="effect1_foregroundBlur_0_59"/>
+</filter>
+</defs>
+</svg>
+```
+
+### `src/shared/assets/us-banner/us-glow.svg`
+
+```tsx
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="216" height="216" viewBox="0 0 216 216" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="glow" filter="url(#filter0_f_0_105)">
+<circle cx="108" cy="108" r="60" fill="#256FEF" style="fill:#256FEF;fill:color(display-p3 0.1451 0.4353 0.9373);fill-opacity:1;"/>
+</g>
+<defs>
+<filter id="filter0_f_0_105" x="0" y="0" width="216" height="216" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="24" result="effect1_foregroundBlur_0_105"/>
+</filter>
+</defs>
+</svg>
+```
+
 ### `src/shared/copy.ts`
 
 ```ts
@@ -50869,6 +54819,56 @@ export function makeCopy<Copy extends Record<string, string>>(flow: string, copy
 ��̐�Xdӯ���u�C�ޣ8Q ��z<e�@�ȇe�D$�/��-l.(  
 ���  lŻ�- (Hbk � � �� �V����$�6  [�.x 
 ���  lŻ�- (Hbk ����E�}R�    IEND�B`�
+```
+
+### `src/shared/data/brokerageOffer.ts`
+
+```ts
+/**
+ * First-deposit offer (4 Dec, PM brief "deposit nudge"): once the Lemonn KYC is done, adding money to the wallet earns
+ * free brokerage worth the deposit, 100% (add ₹5,000 → ₹5,000 of brokerage you won't pay, 250 orders at ₹20; 8 Dec, the
+ * user: was 120%).
+ * It is not cash: it can't be withdrawn or invested, it only cancels brokerage fees. Shared by the Stocks home (the
+ * offer card) and Add money (the deposit), which keeps the picked amount and repeats the offer.
+ *
+ * Sample numbers — prod would read the tiers, ratio and the user's per-order brokerage from the offer API.
+ */
+
+/** The amounts the card offers (₹). */
+export const offerTiers = [2000, 5000, 10000, 25000] as const
+/** The one picked to start with. */
+export const offerDefault = 5000
+/** The smallest suggested amount. Not a minimum for the reward any more (7 Dec): Add money's offer panel and the
+ *  V2 / V3 banners still say "from ₹2,000". */
+export const offerMinimum = offerTiers[0]
+/** Free brokerage per ₹1 added. */
+export const OFFER_RATIO = 1 // 100% (8 Dec, the user; was 1.2)
+/** Brokerage per order (₹), to turn the free brokerage into a count of orders. */
+export const BROKERAGE_PER_ORDER = 20
+
+/** Free brokerage (₹) for adding `amount`: every deposit earns it, no minimum (7 Dec, the user). */
+export const freeBrokerageFor = (amount: number) => Math.round(Math.max(0, amount) * OFFER_RATIO)
+/** About how many orders it covers. */
+export const freeOrdersFor = (amount: number) => Math.floor(freeBrokerageFor(amount) / BROKERAGE_PER_ORDER)
+/** Brokerage credits left for a user who has been trading (sample): the ₹5,000 waiver less ₹1,740 saved (348 orders, 25% of ₹20 each). The wallet's
+ *  Brokerage credits row (prod wallet_card_balance_breakdown_section, 10 Dec). */
+export const CREDITS_LEFT_TRADING = 3260
+/** Credits take 25% off each order's brokerage (the reward ticket's "25% brokerage off on every order"; prod applies the
+ *  highest % discount first). */
+export const CREDITS_DISCOUNT = 25
+/** When the credits expire (sample: prod reads brokerageCreditsExpiryDate from the backend; it sets no fixed period). */
+export const CREDITS_VALID_TILL = '9 Mar 2027'
+/** Orders the welcome reward discounts (9 Dec, PM copy on the reward ticket: "1000 discounted orders"). */
+export const DISCOUNTED_ORDERS = 1000
+/** Free orders for every ₹1,000 added (50): the home banners say it this way, so no one is asked for a fixed amount. */
+export const ordersPerThousand = Math.floor((1000 * OFFER_RATIO) / BROKERAGE_PER_ORDER)
+
+// The amount picked on the card, handed to Add money (one screen to the next in the prototype).
+let picked: number | undefined
+/** No amount (the V2 / V3 banners' Add money): Add money starts empty. */
+export const pickOfferAmount = (amount?: number) => { picked = amount }
+/** The amount picked on the offer card (Add money starts at it), if the user came from the card. */
+export const offerAmount = () => picked
 ```
 
 ### `src/shared/data/companies.ts`
@@ -66346,7 +70346,7 @@ export type MarketHandoff = {
   /** A Market list tab id ('all', 'gainers', 'losers', 'under-100', 'under-500'). */
   tab?: string
   /** Market filters, by group: 'sort' and 'index' take one id, the others a list (see src/flows/market/data.ts). */
-  filters?: Partial<{ sort: string; index: string; quick: string[]; cap: string[]; sector: string[] }>
+  filters?: Partial<{ sort: string; index: string; quick: string[]; cap: string; sector: string }>
 }
 
 let pending: MarketHandoff | null = null
@@ -75583,6 +79583,24 @@ export const otherBank: LinkedBank = { id: 'sbi', bank: 'State Bank of India', a
 
 /** The instant-balance offer (₹, for intraday, MTF and F&O): Profile's row and the Indian wallet's card show it. */
 export const INSTANT_BALANCE = 149
+/** All pledged (User status → Stock pledge): the collateral the pledged holdings give (prod collateralBalance, sample). */
+export const PLEDGED_BALANCE = 18_450.6
+/** Open MTF positions (User status → Open MTF positions): what Lemonn funds (prod totalLeverage, sample). */
+export const MTF_FUNDED = 1_24_500
+```
+
+### `src/shared/data/wallet.ts`
+
+```ts
+/**
+ * The ₹ wallet's sample balance for a user with money (9 Dec, the user: one balance for the whole app). Every screen that
+ * shows the balance — the INR wallet, Add money's "available", the Indian order pad's "Balance", F&O's "Avail." and
+ * option-chain "Balance", Profile — reads it through useInrBalance() (shared/userStatus), which gives ₹0 before the first
+ * deposit and the deposit itself right after it.
+ */
+export const INR_BALANCE = 52040
+/** Of it, what can be withdrawn today (the rest is from today's sells, which settle T+1). */
+export const INR_WITHDRAWABLE = 48210.75
 ```
 
 ### `src/shared/marketStatus.ts`
@@ -75593,6 +79611,7 @@ export const INSTANT_BALANCE = 149
 // Nothing here follows the clock: whoever tests picks the state and every screen that depends on it follows — the order
 // pads' notes, the order result (placed now vs. queued for the open), the US Markets banner on the F&O home.
 // In a real app these come from the exchange calendar and the time of day.
+import { useShownOnPadIn } from './padMarket'
 import type { FlowOption } from '../flows/types'
 import { useFlowOption } from './prototype'
 import { USER_STATUS } from './userStatus'
@@ -75603,7 +79622,7 @@ export type NseMarket = 'open' | 'preOpen' | 'closed' | 'holiday'
 export type UsMarket = 'live' | 'closed' | 'holiday' | 'soon'
 
 /** Where the setting floats beside the phone: the F&O home (banner), the stock pages and the order pads. */
-const MARKET_SCREENS = ['fno-01', 'fno-02', 'fno-03', 'fno-04', 'us-stocks-13', 'us-stocks-33', 'us-stocks-34', 'us-stocks-37', 'us-stocks-38', 'us-stocks-40', 'us-stocks-41', 'us-stocks-47', 'us-stocks-106', 'us-stocks-107']
+const MARKET_SCREENS = ['fno-01', 'fno-02', 'fno-03', 'fno-04', 'fno-08', 'fno-126', 'us-stocks-13', 'us-stocks-33', 'us-stocks-34', 'us-stocks-37', 'us-stocks-38', 'us-stocks-40', 'us-stocks-41', 'us-stocks-47', 'us-stocks-106', 'us-stocks-107']
 
 export const marketStatusOptions: FlowOption[] = [
   {
@@ -75618,6 +79637,7 @@ export const marketStatusOptions: FlowOption[] = [
     ],
     default: 'open',
     floatOn: MARKET_SCREENS,
+    useFloatShown: useShownOnPadIn('india'), // the US pad reads only the US market
   },
   {
     id: 'usMarket',
@@ -75630,7 +79650,9 @@ export const marketStatusOptions: FlowOption[] = [
       { value: 'soon', label: 'Coming soon' },
     ],
     default: 'live',
-    floatOn: MARKET_SCREENS,
+    // Not on the F&O homes (24 Dec, the user: only F&O settings there), though their US banner reads it.
+    floatOn: MARKET_SCREENS.filter((id) => !id.startsWith('fno-')),
+    useFloatShown: useShownOnPadIn('us'), // the Indian pad reads only NSE
   },
 ]
 
@@ -75895,12 +79917,28 @@ export function CurrencySwitch({ className }: { className?: string }) {
 // setting (US Stocks flow, Trade) shows what was picked last and can still flip it; opened straight from the screen
 // list, the pad shows that setting (Indian by default).
 // In the app there is no setting: the pad takes the market of the instrument it was opened for.
-import { setFlowOption } from './prototype'
+import { setFlowOption, useFlowOption } from './prototype'
 
 export type PadMarket = 'india' | 'us'
 
 /** The "Order pad" flow option this sets (read by usePadVersion in us-stocks/screens/trade/version.ts). */
 export const PAD_MARKET_OPTION = { flow: 'us-stocks', id: 'padVersion', default: 'india' as PadMarket }
+
+/** The preview's order pad screens (registered by the US Stocks flow), so shared settings can tell a pad from other screens. */
+export const ORDER_PAD_SCREENS = new Set<string>()
+export const registerOrderPadScreens = (ids: string[]) => ids.forEach((id) => ORDER_PAD_SCREENS.add(id))
+
+/** The market the order pad shows now. */
+export const usePadMarketPick = () => (useFlowOption(PAD_MARKET_OPTION.flow, PAD_MARKET_OPTION.id, PAD_MARKET_OPTION.default) === 'us' ? 'us' : 'india') as PadMarket
+
+/** Floating-card rule (useFloatShown): on an order pad, only while the pad is in this market; anywhere else, shown. */
+export const useShownOnPadIn = (market: PadMarket) => (screenId: string) => {
+  const pick = usePadMarketPick()
+  return !ORDER_PAD_SCREENS.has(screenId) || pick === market
+}
+
+/** Floating-card rule: never on an order pad (the pad doesn't read it); anywhere else, shown. */
+export const hiddenOnPads = (screenId: string) => !ORDER_PAD_SCREENS.has(screenId)
 
 /** Call just before opening the order pad: it opens in this market. */
 export function setPadMarket(market: PadMarket) {
@@ -75993,6 +80031,12 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
 
 const memory = new Map<string, string>()
 
+/** Calls `onChange` whenever any option is set (the preview keeps the address bar's `o=` in step with it). */
+export function subscribeOptions(onChange: () => void) {
+  optionListeners.add(onChange)
+  return () => { optionListeners.delete(onChange) }
+}
+
 /**
  * Showcase links (20 Nov): `?showcase` shows one screen as it is shared (e.g. the risk-meter page for leadership) — no
  * prototype controls over it. `?o=nudges.meter:soft,nudges.meterFill:split` sets options for this page only (never
@@ -76013,14 +80057,34 @@ export const SHOWCASE = linkParams.has('showcase')
  * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
  * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
  */
-export const PRESENT = (() => {
-  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+const PRESENTED = (linkParams.get('present') ?? '').split(',').map((pair) => {
+  const [flow, option] = pair.trim().split('.')
   return flow && option ? { flow, option } : null
-})()
+}).filter((p): p is { flow: string; option: string } => p !== null)
+/**
+ * A one-page link: `?page=<screen-id>` (e.g. `?page=fno-137&present=fno.ordersOnChart`; 28 Dec, the user: a CEO link where only this page
+ * loads, with the filters). Only that screen shows: a tap that would leave it does nothing. It is a presentation link too, and on a phone
+ * its filters (the presented settings, light / dark, Restart) are in one bottom sheet behind one floating button.
+ */
+export const PAGE = linkParams.get('page') || null
+/** Several settings can be presented together: `?present=rewards.mine,rewards.reward` (each gets its switch). This is
+ *  the first one (null when the link presents none). */
+export const PRESENT = PRESENTED[0] ?? (PAGE ? { flow: 'page', option: PAGE } : null)
+/**
+ * A one-flow link: `?only=<flow>` (e.g. `?only=fno`) shows just that flow — the list holds only its screens, and a tap
+ * that would leave it (a navbar tab of another flow, a link elsewhere) lands on the flow's first screen instead. For
+ * sharing one flow with someone who shouldn't wander into the rest of the prototype. Every other link setting still works.
+ * Several flows that play as one journey: `?only=login-live,kyc-live` (comma-separated, in any order; the first is
+ * where the link starts when it names no screen).
+ */
+export const ONLY = linkParams.get('only') || null
+/** The flow ids of an `?only=` link (empty when there is none). */
+export const ONLY_FLOWS = ONLY ? ONLY.split(',').map((s) => s.trim()).filter(Boolean) : []
 /** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
- * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
-export function presentIncludes(flow: string, option: { id: string }) {
-  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set),
+ * and a setting that says it comes along with it (`presentWith`). */
+export function presentIncludes(flow: string, option: { id: string; presentWith?: string }) {
+  return PRESENTED.some((p) => flow === p.flow && (option.id === p.option || option.presentWith === p.option))
 }
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
@@ -76036,9 +80100,42 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
  * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
  */
 export const EXACT = linkParams.has('exact')
-const picked = (flow: string, option: string, fallback: string) => {
+/**
+ * Archived versions (11 Dec, the user: "we have finalised, all default versions are the final ones"): an option marked
+ * `archived` is hidden in every settings list and reads its default, until the preview's "Show archived versions"
+ * switch (preview.showArchived) is on — then they all come back as they were set. A link's `o=` still sets one.
+ */
+const archivedDefaults = new Map<string, string>()
+// Archived values of a live option (28 Dec, the user): `archivedValues` hides those values from every list (its `values`
+// become a getter) and a picked archived value reads the default, until "Show archived versions" is on.
+// Retired values (29 Dec, the user: the shared CEO link must open another version): `retiredValues` are values an option no longer
+// has; a link or a browser that still carries one reads the default.
+const retiredValueSets = new Map<string, Set<string>>()
+const archivedValueSets = new Map<string, { values: Set<string>; fallback: string }>()
+type ArchivableOption = { id: string; default: string; archived?: boolean; archivedValues?: string[]; retiredValues?: string[]; values?: { value: string }[] }
+export function registerArchived(owners: { id: string; options?: ArchivableOption[] }[]) {
+  owners.forEach((owner) => (owner.options ?? []).forEach((o) => {
+    if (o.archived) archivedDefaults.set(`${owner.id}.${o.id}`, o.default)
+    if (o.retiredValues?.length) retiredValueSets.set(`${owner.id}.${o.id}`, new Set(o.retiredValues))
+    if (o.archivedValues?.length && o.values) {
+      const hidden = new Set(o.archivedValues)
+      const all = o.values
+      archivedValueSets.set(`${owner.id}.${o.id}`, { values: hidden, fallback: o.default })
+      Object.defineProperty(o, 'values', { configurable: true, enumerable: true, get: () => (showArchivedNow() ? all : all.filter((v) => !hidden.has(v.value))) })
+    }
+  }))
+}
+export const SHOW_ARCHIVED = { flow: 'preview', option: 'showArchived', fallback: 'off' } as const
+export const showArchivedNow = () => (picked(SHOW_ARCHIVED.flow, SHOW_ARCHIVED.option, SHOW_ARCHIVED.fallback) ?? 'off') === 'on'
+const picked = (flow: string, option: string, fallback: string): string | null => {
+  const id = `${flow}.${option}`
+  if (archivedDefaults.has(id) && !linkOptions.has(id) && !showArchivedNow()) return archivedDefaults.get(id)!
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  const value = linkOptions.get(id) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  if (value && retiredValueSets.get(id)?.has(value)) return fallback
+  const hiddenValues = archivedValueSets.get(id)
+  if (value && hiddenValues?.values.has(value) && !linkOptions.has(id) && !showArchivedNow()) return hiddenValues.fallback
+  return value
 }
 
 /** An option's value right now, outside React (the preview's state link). */
@@ -76052,21 +80149,22 @@ export function useFlowOption(flow: string, option: string, fallback: string) {
   )
 }
 
-type OptionLike = { id: string; default: string; showIf?: Record<string, string[]> }
+type OptionLike = { id: string; default: string; showIf?: Record<string, string[]>; archived?: boolean }
 
 /** Every option of a flow as it's set now (the settings panel's show / hide and nesting). */
 export function useFlowOptionValues(flow: { id: string; options?: OptionLike[] }): Record<string, string> {
   const snap = useSyncExternalStore(
     (onChange) => { optionListeners.add(onChange); return () => { optionListeners.delete(onChange) } },
-    () => JSON.stringify(Object.fromEntries((flow.options ?? []).map((o) => {
+    () => JSON.stringify({ ...Object.fromEntries((flow.options ?? []).map((o) => {
       return [o.id, picked(flow.id, o.id, o.default) ?? o.default]
-    }))),
+    })), '@archived': showArchivedNow() ? 'on' : 'off' }), // re-render the lists when the archived switch flips
   )
   return JSON.parse(snap)
 }
 
 /** Whether an option matters right now (every option it depends on has one of the listed values, all the way up). */
 export function optionShown(options: OptionLike[], option: OptionLike, values: Record<string, string>): boolean {
+  if (option.archived && !showArchivedNow()) return false
   return Object.entries(option.showIf ?? {}).every(([id, allowed]) => {
     const parent = options.find((o) => o.id === id)
     return allowed.includes(values[id]) && (!parent || optionShown(options, parent, values))
@@ -76112,6 +80210,147 @@ export function emailSupport(subject: string) {
 }
 ```
 
+### `src/shared/ui/AerobarCarousel.module.css`
+
+```css
+/* AerobarCarousel: status cards sharing one slot, sliding left in turn, the next one peeking in on the right.
+   FLAG (L3 gap): no L3 carousel; hand-made track as KycStateCard's. Tokens only. */
+.carousel {
+  /* No space above: the page already ends 16 above what's below it (29 Dec, the user: it doubled up). */
+}
+
+.viewport {
+  /* Each card: the slot's width minus the 16 margins and a 16 peek of the next card (behind an 08 gap). */
+  container-type: inline-size;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+/* Every card is as tall as the tallest, so the slot doesn't jump as they slide. */
+.track {
+  --card-w: calc(100cqw - var(--l3-spacing-16) * 3);
+  --card-gap: var(--l3-spacing-08);
+  display: flex;
+  gap: var(--card-gap);
+  padding-inline: var(--l3-spacing-16);
+  translate: calc(var(--i) * -1 * (var(--card-w) + var(--card-gap)) + var(--dx, 0px)) 0;
+  transition: translate 0.5s var(--l3-motion-easing-standard);
+}
+
+.track[data-snap] {
+  transition: none;
+}
+
+.slide {
+  display: flex;
+  flex: 0 0 var(--card-w);
+  min-width: 0;
+}
+
+.slide > * {
+  flex: 1;
+  min-width: 0;
+}
+```
+
+### `src/shared/ui/AerobarCarousel.tsx`
+
+```tsx
+// Two or more status bars in one place (29 Dec, the user: the wallet showed "Confirming payment" and "withdrawal
+// pending" stacked above its dock). Instead of a stack, the bars share one slot and slide left on their own, one at a
+// time, looping; a swipe moves them by hand. The bars are rounded cards (L3 Aerobar floating + inline) 16 in from every
+// edge, and the next one peeks in on the right, so it reads as more to see. One bar shows as itself.
+// FLAG (L3 gap): L3 has no carousel; hand-made track, as KycStateCard's.
+import { Children, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useAutoSlide } from './useAutoSlide'
+import styles from './AerobarCarousel.module.css'
+
+type AerobarCarouselProps = {
+  /** The bars (L3 Aerobars), most important first. */
+  children: ReactNode
+  /** What the bars are about, for screen readers ("Money in progress"). */
+  label: string
+  /** Stop sliding (a still frame behind a sheet). */
+  still?: boolean
+  /** Ms each bar stays before the next slides in. */
+  every?: number
+  className?: string
+}
+
+/** How far a finger moves before it's a swipe, not a tap on the bar or its button. */
+const DRAG_START = 8
+const SWIPE = 32
+
+export function AerobarCarousel({ children, label, still, every = 4000, className }: AerobarCarouselProps) {
+  const bars = Children.toArray(children)
+  const [dragX, setDragX] = useState<number | null>(null)
+  const start = useRef<{ x: number; id: number } | null>(null)
+  const dragged = useRef(false)
+  const slider = useAutoSlide(bars.length, { every, slideMs: 500, still: still || dragX !== null })
+
+  if (bars.length < 2) return <div className={className}>{bars}</div>
+
+  // Taps reach the bar and its button; only a sideways move takes the pointer over as a swipe.
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    start.current = { x: e.clientX, id: e.pointerId }
+    dragged.current = false
+  }
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!start.current) return
+    const dx = e.clientX - start.current.x
+    if (dragX === null && Math.abs(dx) < DRAG_START) return
+    if (dragX === null) e.currentTarget.setPointerCapture(start.current.id)
+    dragged.current = true
+    setDragX(dx)
+  }
+  const onUp = () => {
+    start.current = null
+    if (dragX === null) return
+    if (Math.abs(dragX) > SWIPE) slider.go(dragX < 0 ? 1 : -1)
+    setDragX(null)
+  }
+  // A swipe that ends over a bar isn't a tap on it.
+  const onClickCapture = (e: MouseEvent) => {
+    if (!dragged.current) return
+    dragged.current = false
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  // One extra copy of the first bar at the end lets the track slide "forward" into the loop.
+  const track = [...bars, bars[0]]
+
+  return (
+    <div className={[styles.carousel, className].filter(Boolean).join(' ')} role="region" aria-roledescription="carousel" aria-label={label}>
+      <div
+        className={styles.viewport}
+        data-own-swipe
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onClickCapture={onClickCapture}
+      >
+        <div className={styles.track} data-snap={slider.snap || dragX !== null || undefined} style={{ '--i': slider.pos, '--dx': `${dragX ?? 0}px` } as CSSProperties}>
+          {track.map((bar, i) => (
+            <div
+              key={i}
+              className={styles.slide}
+              aria-hidden={i !== slider.pos || undefined}
+              aria-roledescription="slide"
+              aria-label={`${(i % bars.length) + 1} of ${bars.length}`}
+              inert={i !== slider.pos || undefined}
+            >
+              {bar}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+```
+
 ### `src/shared/ui/AmountEntry.module.css`
 
 ```css
@@ -76134,6 +80373,10 @@ export function emailSupport(subject: string) {
   color: var(--l3-content-primary);
   font: var(--l3-text-heading-36);
   font-variant-numeric: tabular-nums;
+}
+
+.amount[data-size='lg'] {
+  font: var(--app-text-amount-40); /* FLAG · L3 gap: 40, above heading 36 (local token) */
 }
 
 .amount[data-empty] {
@@ -76194,7 +80437,12 @@ export function emailSupport(subject: string) {
 .keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding: var(--l3-spacing-08) var(--l3-spacing-16);
+  grid-auto-rows: 1fr; /* 12 equal keys, the empty one included */
+  padding: var(--l3-spacing-08) 0; /* no side padding: the keys use the full width (7 Dec, the user) */
+}
+
+.keypad:first-child {
+  border-top: 1px solid var(--l3-border-light); /* 1px hairline: a separator above the keypad when no method row brings one (7 Dec, the user) */
 }
 
 .key {
@@ -76212,9 +80460,34 @@ export function emailSupport(subject: string) {
   -webkit-tap-highlight-color: transparent;
 }
 
+.key[data-empty] {
+  cursor: default;
+  pointer-events: none;
+}
+
 .key:active {
   background: var(--l3-surface-secondary);
 }
+
+/* The key-box look (AmountKeypad boxes; 15 Dec, the user: the first-deposit sheet's keys, grey on the page's own colour):
+   16 at the sides and bottom, none on top, boxes 60 tall, 4 apart, 12 corners, label 18; pressed, a key shrinks a little
+   and darkens. FLAG · L3 gap: no L3 keypad; no size-60 token. */
+.keypad[data-look='boxes'] {
+  gap: var(--l3-spacing-04);
+  padding: 0 var(--l3-spacing-16) var(--l3-spacing-16);
+  border-top: 0;
+}
+.keypad[data-look='boxes'] > .key {
+  height: calc(var(--l3-size-56) + var(--l3-spacing-04));
+  background: var(--l3-surface-secondary);
+  font: var(--l3-text-label-18);
+  transition: transform var(--l3-motion-duration-short) var(--l3-motion-easing-standard), background-color var(--l3-motion-duration-short);
+}
+.keypad[data-look='boxes'] > .key[data-empty] { background: none; }
+/* Delete (the last key) has no box, matching the empty cell left of 0 (15 Dec, the user); pressed it still darkens and shrinks. */
+.keypad[data-look='boxes'] > .key:last-child { background: none; }
+.keypad[data-look='boxes'] > button.key:active { transform: scale(0.94); background: var(--l3-surface-tertiary); }
+@media (prefers-reduced-motion: reduce) { .keypad[data-look='boxes'] > button.key:active { transform: none; } }
 ```
 
 ### `src/shared/ui/AmountEntry.tsx`
@@ -76224,6 +80497,7 @@ import type { PointerEvent, ReactNode } from 'react'
 import { Icon } from '@l3/components/Icon'
 import { Stack } from '@l3/components/Stack'
 import { msBackspace } from '@l3/icons/material'
+import { Reveal } from './Reveal'
 import styles from './AmountEntry.module.css'
 
 /**
@@ -76236,9 +80510,11 @@ import styles from './AmountEntry.module.css'
  *
  * L3 gap: L3 has no big amount input and no in-app number keypad — both are drawn here (FLAG), on L3 tokens only.
  */
-export function AmountEntry({ amount, currency, error = false, below, chips }: {
+export function AmountEntry({ amount, currency, error = false, below, chips, size }: {
   /** What's typed so far, as typed: digits and, for $, one "." with up to 2 decimals ("50", "50.", "50.5"). Empty → "0" in grey. */
   amount: string
+  /** 'lg': the amount at 40 instead of 36 (the claim sheet, 7 Dec). */
+  size?: 'lg'
   /** "₹" or "$". */
   currency: '₹' | '$'
   /** The amount is outside the limits: the line under it turns red. */
@@ -76252,12 +80528,14 @@ export function AmountEntry({ amount, currency, error = false, below, chips }: {
   return (
     <Stack gap="24" className={styles.entry}>
       <Stack gap="08">
-        <p className={styles.amount} data-empty={empty || undefined} aria-live="polite">
+        <p className={styles.amount} data-empty={empty || undefined} data-size={size} aria-live="polite">
           <span className={styles.currency}>{currency}</span>
           {empty ? '0' : groupDigits(amount, currency)}
           <span className={styles.caret} aria-hidden="true" />
         </p>
-        {below && <div className={styles.below} data-error={error || undefined}>{below}</div>}
+        {/* The line under the amount (a limit, an error) grows into place rather than pushing the chips down in one jump
+            (16 Dec, the user). */}
+        <Reveal show={!!below} space="08" align="center"><div className={styles.below} data-error={error || undefined}>{below}</div></Reveal>
       </Stack>
       {chips}
     </Stack>
@@ -76286,12 +80564,13 @@ export function AmountDock({ method, decimal = false, onKey, action }: {
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'Backspace']
 
-/** The app's own number keypad (FLAG: L3 has none): big digits on the page, no key boxes, as in Groww. */
-export function AmountKeypad({ decimal = false, onKey }: { decimal?: boolean; onKey: (key: string) => void }) {
+/** The app's own number keypad (FLAG: L3 has none): big digits on the page, no key boxes, as in Groww. Always a 4 × 3
+ *  grid of equal keys: without the "." (₹ amounts) its cell is an empty key, not a gap (7 Dec, the user). */
+export function AmountKeypad({ decimal = false, onKey, className, boxes = false }: { decimal?: boolean; onKey: (key: string) => void; /** A screen's own look for the keys (the claim sheet V3: white key boxes). */ className?: string; /** The key-box look (15 Dec, the login and KYC number pads): grey boxes on the page, 4 apart, shrinking a little when pressed. */ boxes?: boolean }) {
   return (
-    <div className={styles.keypad} role="group" aria-label="Number keypad">
+    <div className={[styles.keypad, className].filter(Boolean).join(' ')} data-look={boxes ? 'boxes' : undefined} role="group" aria-label="Number keypad">
       {KEYS.map((k) =>
-        k === '.' && !decimal ? <span key="blank" /> : (
+        k === '.' && !decimal ? <span key="blank" className={styles.key} data-empty aria-hidden="true" /> : (
           <button key={k} type="button" className={styles.key} aria-label={k === 'Backspace' ? 'Delete' : k === '.' ? 'Decimal point' : undefined} onPointerDown={keepFocus} onClick={() => onKey(k)}>
             {k === 'Backspace' ? <Icon icon={msBackspace} /> : k}
           </button>
@@ -76325,6 +80604,256 @@ function groupDigits(value: string, currency: '₹' | '$') {
   const [whole, fraction] = value.split('.')
   const grouped = Number(whole || 0).toLocaleString(currency === '₹' ? 'en-IN' : 'en-US')
   return fraction === undefined ? grouped : `${grouped}.${fraction}`
+}
+```
+
+### `src/shared/ui/AppMessages.copy.json`
+
+```json
+{
+  "update.title": "New update available",
+  "update.subtitle": "Improved performance & stability",
+  "update.action": "Update",
+  "note.close": "Close note",
+  "nominee.tip": "Nominee Benefits",
+  "dash.first": "DASH AI helps you build your rules",
+  "dash.manage": "You can manage all your rules from here"
+}
+```
+
+### `src/shared/ui/AppMessages.module.css`
+
+```css
+/* The app update bar (AppMessages.tsx). */
+.update {
+  position: relative;
+  isolation: isolate; /* the tint below stays behind the bar's content */
+}
+
+/* The tint: discover-light at the bar's top blending to the page's white at the screen's bottom, running on behind the
+   floating navbar (the pill: 14 up + 56 tall) so the bar doesn't look cut off above the nav (16 Dec, the user). */
+.update::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(100% + var(--l3-spacing-14) + var(--l3-size-56));
+  background: linear-gradient(to bottom, var(--l3-surface-accent-discover-light), var(--l3-surface-default));
+}
+
+/* The bar's row (L3 paints it): see-through onto the tint, its 1px line only on top, room on the right for Update. */
+.update > :first-child > :first-child {
+  padding-right: calc(var(--l3-spacing-16) * 2 + var(--l3-size-64));
+  background: transparent;
+  box-shadow: inset 0 1px 0 var(--l3-border-accent-discover-light);
+}
+
+/* Prod's logo box is 40 wide (contain); L3's icon slot is 20. */
+.update > :first-child > :first-child > :first-child {
+  width: var(--l3-size-40);
+  height: auto;
+}
+
+.storeLogo {
+  display: flex;
+}
+
+.storeLogo img {
+  width: 100%;
+  height: auto;
+}
+
+:global(:root[data-mode='dark']) .storeLogo [data-mode-light],
+:global(:root:not([data-mode='dark'])) .storeLogo [data-mode-dark] {
+  display: none;
+}
+
+/* Update: L3 Primary (16 Dec, the user), laid over the bar's right side. */
+.updateButton {
+  position: absolute;
+  top: 50%;
+  right: var(--l3-spacing-16);
+  transform: translateY(-50%);
+}
+
+/* The market note, V2 (rounded): L3's ghost ✕ laid over the bar's right edge (FLAG L3 gap: no ✕ on an inline
+   Aerobar); the bar's row (its first child, where L3 paints the tint) keeps room for it. */
+.note {
+  position: relative;
+}
+
+.note > :first-child > :first-child {
+  padding-right: calc(var(--l3-spacing-16) * 2 + var(--l3-spacing-08)); /* the ✕'s 16 inset + its 16 + 8 before it */
+}
+
+.noteClose {
+  position: absolute;
+  top: 50%;
+  right: var(--l3-spacing-16); /* 16 from the bar's edge (16 Dec, the user: 8 felt too tight) */
+  transform: translateY(-50%);
+}
+
+/* The Nominee Benefits tooltip's text is its tap target (prod: the whole pill opens the nominee help); it keeps the
+   L3 tooltip's type and colour. */
+.tipLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l3-spacing-02);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The market note's message in primary text, not L3's secondary (16 Dec, the user: "primary color"): it is the whole
+   message, with no heading above it. L3's own variable for the paragraph colour; doubled class to outrank .aerobar. */
+.noteText.noteText {
+  --ab-paragraph: var(--l3-content-primary);
+}
+```
+
+### `src/shared/ui/AppMessages.tsx`
+
+```tsx
+// The server-driven messages' look (shared/appMessages.ts says when they show): the market note inside a page's header
+// card, the app update bar above the bottom navbar. Both are L3 Aerobars.
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Aerobar } from '@l3/components/Aerobar'
+import { Button } from '@l3/components/Button'
+import { Icon } from '@l3/components/Icon'
+import { Tooltip } from '@l3/components/Tooltip'
+import { msCampaign, msChevronRight, msClose, msConstruction, msError } from '@l3/icons/material'
+import { MARKET_NOTE_TEXT, type PageNotice, useAppUpdate, useDashTip, useMarketNote, useMarketNoteAt, useNomineeTip } from '../appMessages'
+import copy from './AppMessages.copy.json'
+import styles from './AppMessages.module.css'
+// Prod's store logos (assets/images/playstore_{light,dark}.png), as they are.
+import storeLight from './assets/app-update/playstore_light.png'
+import storeDark from './assets/app-update/playstore_dark.png'
+
+const LOOK = {
+  note: { type: 'discover', icon: msCampaign },
+  error: { type: 'danger', icon: msError },
+  maintenance: { type: 'warning', icon: msConstruction },
+} as const
+
+/**
+ * Prod's MarketNoteCard, in L3, at `at` in the page's header — rendered only where the "Market note place" setting
+ * puts it (16 Dec, the user, A/B):
+ * - 'top' (V1): a full-width Aerobar with L3's own ✕, edge to edge on the header's top (the page places it flush).
+ * - 'bottom' (V2): a rounded inline Aerobar (in content = rounded, no shadow) at the header's bottom.
+ * - 'below' (V3): the same rounded bar just below the header, above the shortcuts.
+ * - 'afterShortcuts' (V4): the same rounded bar just below the shortcuts.
+ *   FLAG (L3 gap): an inline Aerobar has no ✕ — an L3 ghost icon Button is laid over its right edge.
+ * ✕ hides it until the message changes (prod: until the page reloads).
+ */
+export function MarketNote({ at, className }: { at: 'top' | 'bottom' | 'below' | 'afterShortcuts'; className?: string }) {
+  const kind = useMarketNote()
+  const place = useMarketNoteAt()
+  const [closed, setClosed] = useState(false)
+  useEffect(() => setClosed(false), [kind])
+  if (kind === 'off' || closed || place !== at) return null
+  const look = LOOK[kind]
+  const icon = <Icon icon={look.icon} size={20} />
+  if (at === 'top') return <Aerobar className={[styles.noteText, className].filter(Boolean).join(' ')} type={look.type} icon={icon} paragraph={MARKET_NOTE_TEXT[kind]} onDismiss={() => setClosed(true)} />
+  return (
+    <div className={[styles.note, className].filter(Boolean).join(' ')}>
+      <Aerobar className={styles.noteText} floating placement="inline" type={look.type} icon={icon} paragraph={MARKET_NOTE_TEXT[kind]} />
+      <Button size="sm" variant="ghost" className={styles.noteClose} iconLeft={<Icon icon={msClose} size={16} />} aria-label={copy['note.close']} onClick={() => setClosed(true)} />
+    </div>
+  )
+}
+
+/**
+ * Prod's WarningWidget (the lemon card) in L3: a page notice from the server — heading + message — as the rounded inline
+ * Aerobar the market note uses (in content = rounded, no shadow), tinted by its type. No ✕ (prod has none): it stays
+ * while the server sends it. The lemon mascot goes: L3's icon slot carries the type's icon instead.
+ */
+export function PageNoticeCard({ notice, className }: { notice: PageNotice | null; className?: string }) {
+  if (!notice) return null
+  const look = LOOK[notice.kind]
+  return (
+    <Aerobar className={className} floating placement="inline" type={look.type} icon={<Icon icon={look.icon} size={20} />}
+      heading={notice.title} paragraph={notice.message} />
+  )
+}
+
+/**
+ * Prod's AppUpdateNudge, in L3: a full-width discover Aerobar just above the floating navbar (passed as the Screen's
+ * toast), prod's Play Store logo on the left (light / dark, as prod), "Update" on the right. No ✕: it stays until the
+ * app is updated. 16 Dec, the user: its tint runs on down behind the navbar to the screen's bottom, blue at the top
+ * blending to white (data-app-update; FloatingNav drops its page-colour fade for it), so it doesn't look cut; the text
+ * stays above the navbar. Update is a Primary button.
+ * FLAG (L3 gap): Aerobar's action is Ghost only and its icon slot is 20 — the Primary button is laid over the bar's
+ * right side and the slot takes prod's 40-wide logo. Prod's Update opens the store; the prototype has none.
+ */
+export function AppUpdateBar() {
+  const on = useAppUpdate()
+  if (!on) return null
+  return (
+    <div className={styles.update} data-app-update="">
+      <Aerobar
+        type="discover"
+        icon={<span className={styles.storeLogo}><img src={storeLight} alt="" data-mode-light="" /><img src={storeDark} alt="" data-mode-dark="" /></span>}
+        heading={copy['update.title']}
+        paragraph={copy['update.subtitle']}
+      />
+      <Button size="sm" variant="primary" className={styles.updateButton} onClick={() => {}}>{copy['update.action']}</Button>
+    </div>
+  )
+}
+
+/** Whether the DASH tooltip is up: the two header tooltips take turns, DASH first (16 Dec, design call — they'd overlap
+ * side by side, and prod doesn't order them). */
+let dashTipUp = false
+const dashTipSubs = new Set<() => void>()
+const setDashTipUp = (up: boolean) => { dashTipUp = up; dashTipSubs.forEach((notify) => notify()) }
+const useDashTipUp = () => useSyncExternalStore((notify) => { dashTipSubs.add(notify); return () => { dashTipSubs.delete(notify) } }, () => dashTipUp)
+
+/**
+ * Prod's NomineeBenefitsTooltip, in L3: a Tooltip under the profile picture (wrap the profile button in it), on the
+ * Stocks and F&O homes. "Nominee Benefits ›"; a tap on it opens the nominee help (here: `onOpen`, the profile). It goes
+ * after 3 s or a tap outside, as prod ("stay" keeps it up for review).
+ */
+export function NomineeTip({ children, onOpen }: { children: ReactNode; onOpen?: () => void }) {
+  const mode = useNomineeTip()
+  const dashUp = useDashTipUp()
+  const [open, setOpen] = useState(false)
+  // Waits while the DASH tooltip is up, then shows (and, as prod, goes after 3 s).
+  useEffect(() => {
+    if (mode === 'off' || dashUp) { setOpen(false); return }
+    setOpen(true)
+    if (mode !== 'auto') return
+    const timer = setTimeout(() => setOpen(false), 3000)
+    return () => clearTimeout(timer)
+  }, [mode, dashUp])
+  if (mode === 'off') return <>{children}</>
+  const label = (
+    <button type="button" className={styles.tipLink} onClick={() => { setOpen(false); onOpen?.() }}>
+      {copy['nominee.tip']}
+      <Icon icon={msChevronRight} size={16} />
+    </button>
+  )
+  return <Tooltip placement="bottom" open={open} onOpenChange={(next) => { if (!next) setOpen(false) }} content={label}>{children}</Tooltip>
+}
+
+/**
+ * Prod's DASH coach mark (DashHeaderButton), in L3: a Tooltip with ✕ under the DASH pill, F&O home only, once per
+ * account. "DASH AI helps you build your rules" (no rules yet) or "You can manage all your rules from here".
+ * The Nominee tooltip waits until this one is closed.
+ * Differs from prod: L3's ✕ tooltip closes only with its ✕ (prod: also a tap on the pill or outside).
+ */
+export function DashTip({ children }: { children: ReactNode }) {
+  const kind = useDashTip()
+  const [closed, setClosed] = useState(false)
+  useEffect(() => setClosed(false), [kind])
+  const up = kind !== 'off' && !closed
+  useEffect(() => { setDashTipUp(up); return () => setDashTipUp(false) }, [up])
+  if (kind === 'off') return <>{children}</>
+  return <Tooltip placement="bottom" open={!closed} onClose={() => setClosed(true)} content={copy[`dash.${kind}`]}>{children}</Tooltip>
 }
 ```
 
@@ -76366,12 +80895,14 @@ export const bankLine = (bank: LinkedBank) => `${bank.bank} ••${bank.last4}`
  * a chevron — tapping it opens `BankSheet` to change the bank. With no bank linked it asks to add one instead.
  * Each flow passes its own words (its copy.json).
  */
-export function BankRow({ bank, copy, note, onChange, onAdd }: {
+export function BankRow({ bank, copy, note, logo, onChange, onAdd }: {
   /** The bank money comes from; undefined = none linked. */
   bank?: LinkedBank
   copy: BankPickerCopy
   /** Extra after the bank, e.g. “lands by Thu 8 PM”. */
   note?: string
+  /** The method's own logo in place of the bank's (e.g. the UPI app paying: PhonePe). */
+  logo?: { src: string; label: string }
   onChange?: () => void
   onAdd?: () => void
 }) {
@@ -76390,7 +80921,7 @@ export function BankRow({ bank, copy, note, onChange, onAdd }: {
   return (
     <ListCell
       as="button"
-      iconLeft={<Avatar src={bankLogo(bank)} initials={bank.bank.slice(0, 1)} shape="rounded" size={32} label={bank.bank} />}
+      iconLeft={logo ? <Avatar src={logo.src} initials={logo.label.slice(0, 1)} shape="rounded" size={32} label={logo.label} /> : <Avatar src={bankLogo(bank)} initials={bank.bank.slice(0, 1)} shape="rounded" size={32} label={bank.bank} />}
       label={copy.method}
       description={note ? `${bankLine(bank)} · ${note}` : bankLine(bank)}
       iconRight={<Icon icon={msChevronRight} />}
@@ -76400,12 +80931,15 @@ export function BankRow({ bank, copy, note, onChange, onAdd }: {
 }
 
 /** “Pay from”: the linked banks as radio rows (picking one closes the sheet), then “Add another bank account”. */
-export function BankSheet({ banks, selected, copy, onSelect, onAdd, onClose }: {
+export function BankSheet({ banks, selected, copy, onSelect, onAdd, onClose, raised = true }: {
+  /** false: bank rows without the shadow. */
+  raised?: boolean
   banks: LinkedBank[]
   selected: string
   copy: BankPickerCopy
   onSelect: (id: string) => void
-  onAdd: () => void
+  /** Leave out for no “Add another bank account” (Payment options: the live app adds banks elsewhere). */
+  onAdd?: () => void
   onClose: () => void
 }) {
   const id = useId()
@@ -76414,13 +80948,13 @@ export function BankSheet({ banks, selected, copy, onSelect, onAdd, onClose }: {
       labelledBy={id}
       onClose={onClose}
       header={<BottomSheetHeader heading={copy.sheetTitle} headingId={id} />}
-      footer={
+      footer={onAdd &&
         <ButtonGroup aria-label={copy.sheetTitle}>
           <Button variant="tertiary" size="lg" fullWidth iconLeft={<Icon icon={msAdd} />} onClick={onAdd}>{copy.addAnother}</Button>
         </ButtonGroup>
       }
     >
-      <BankOptions banks={banks} selected={selected} name={id} onPick={(bankId) => { onSelect(bankId); onClose() }} />
+      <BankOptions banks={banks} selected={selected} name={id} raised={raised} onPick={(bankId) => { onSelect(bankId); onClose() }} />
     </Sheet>
   )
 }
@@ -76429,12 +80963,14 @@ export function BankSheet({ banks, selected, copy, onSelect, onAdd, onClose }: {
  * The sheet's body alone — the linked banks as radio rows — for a screen that hosts its own L3 BottomSheet (US Stocks).
  * `card` (default): each bank a bordered card row, 8 apart (the chosen one gets border-dark); `plain`: flat rows.
  */
-export function BankOptions({ banks, selected, name, onPick, variant = 'card' }: {
+export function BankOptions({ banks, selected, name, onPick, variant = 'card', raised = true }: {
   banks: LinkedBank[]
   selected: string
   name: string
   onPick: (id: string) => void
   variant?: 'plain' | 'card'
+  /** false: card rows without the shadow (border only), L3 ListCell `raised`. */
+  raised?: boolean
 }) {
   return (
     <Stack gap={variant === 'card' ? '08' : '00'}>
@@ -76443,6 +80979,7 @@ export function BankOptions({ banks, selected, name, onPick, variant = 'card' }:
           key={bank.id}
           as="label"
           variant={variant}
+          raised={raised}
           selected={bank.id === selected}
           iconLeft={<Avatar src={bankLogo(bank)} initials={bank.bank.slice(0, 1)} shape="rounded" size={32} label={bank.bank} />}
           label={bankLine(bank)}
@@ -76451,6 +80988,276 @@ export function BankOptions({ banks, selected, name, onPick, variant = 'card' }:
         />
       ))}
     </Stack>
+  )
+}
+```
+
+### `src/shared/ui/BrokerageProgress.module.css`
+
+```css
+/*
+ * Free brokerage unlocked — the claim sheet's V4 progress card (BrokerageProgress.tsx). A light-green card (the
+ * "unlocked a deal" strip of food apps), the title and the amount unlocked on one line, the L3 ProgressBar with the
+ * milestone dots and a ⫽ break drawn over it, the milestone labels under it, and the nudge line.
+ * FLAG · L3 gap: milestones on a progress bar are hand-made (dots, break, label buttons). Tokens only.
+ */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l3-spacing-12);
+  padding: var(--l3-spacing-16);
+  border-radius: var(--l3-radius-16);
+  background: var(--l3-surface-accent-success-light);
+  text-align: left;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l3-spacing-08);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--l3-spacing-06);
+  color: var(--l3-content-accent-success-default);
+  font: var(--l3-text-heading-14);
+}
+
+/* The tick is grey until something is unlocked, then green with a small pop. */
+.check {
+  display: inline-flex;
+  color: var(--l3-content-disabled);
+  transition: color var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+
+.check[data-on] {
+  color: var(--l3-content-accent-success-default);
+  animation: pop var(--l3-motion-duration-medium) var(--l3-motion-easing-ai-pop);
+}
+
+.value {
+  color: var(--l3-content-accent-success-default);
+  font: var(--l3-text-heading-18);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bar, with room for the 16 dots on its 8 line; a new scale (past ₹1L) fades in. */
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--l3-size-16);
+  animation: fadeIn var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+/* The ⫽ break: a short gap in the bar, in the card's own green, with two slanted strokes. */
+.break {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  width: var(--l3-spacing-08);
+  height: var(--l3-size-16);
+  background:
+    linear-gradient(var(--l3-content-secondary), var(--l3-content-secondary)) left / 1px 100% no-repeat,
+    linear-gradient(var(--l3-content-secondary), var(--l3-content-secondary)) right / 1px 100% no-repeat,
+    var(--l3-surface-accent-success-light);
+  transform: translateX(-50%) skewX(-20deg);
+}
+
+/* A milestone: a white dot ringed in the track's grey; reached, solid green with a white ring. */
+.dot {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  box-sizing: border-box;
+  width: var(--l3-size-16);
+  height: var(--l3-size-16);
+  border: var(--l3-spacing-02) solid var(--l3-surface-tertiary);
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-primary);
+  transform: translateX(-50%);
+  transition:
+    background var(--l3-motion-duration-short) var(--l3-motion-easing-standard),
+    border-color var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+
+.dot[data-reached] {
+  border-color: var(--l3-surface-primary);
+  background: var(--l3-surface-accent-success-default);
+  animation: pop var(--l3-motion-duration-medium) var(--l3-motion-easing-ai-pop);
+}
+
+/* The last dot sits on the bar's end, inside the card. */
+.dot:last-child {
+  transform: translateX(-100%);
+}
+
+/* Milestone labels, each under its dot (the first and last flush with the bar's ends). Tap = type that amount. */
+.marks {
+  position: relative;
+  height: var(--l3-spacing-20);
+  margin-top: calc(-1 * var(--l3-spacing-04));
+  animation: fadeIn var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * 100%);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--l3-content-secondary);
+  font: var(--l3-text-label-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateX(-50%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mark[data-edge='start'] {
+  transform: none;
+  cursor: default;
+}
+
+.mark[data-edge='end'] {
+  transform: translateX(-100%);
+}
+
+.mark[data-reached]:not([data-edge='start']) {
+  color: var(--l3-content-accent-success-default);
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--l3-content-primary);
+  outline-offset: 2px;
+  border-radius: var(--l3-radius-04);
+}
+
+/* The nudge: "Add ₹5,000 more to unlock ₹10,000". */
+.line {
+  margin: 0;
+  color: var(--l3-content-primary);
+  font: var(--l3-text-description-14);
+}
+
+@keyframes pop {
+  50% { transform: translateX(-50%) scale(1.25); }
+}
+
+.check[data-on] { animation-name: popPlain; }
+.dot:last-child[data-reached] { animation-name: popEnd; }
+
+@keyframes popPlain {
+  50% { transform: scale(1.25); }
+}
+
+@keyframes popEnd {
+  50% { transform: translateX(-100%) scale(1.25); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track, .marks, .dot, .check { animation: none; transition: none; }
+}
+```
+
+### `src/shared/ui/BrokerageProgress.tsx`
+
+```tsx
+/**
+ * Free brokerage unlocked, as a progress bar with milestones (claim sheet V4, 13 Dec, the user's idea: "like Swiggy's
+ * add ₹30 more for free delivery"). The amount typed on the sheet fills the bar; milestones ₹5K · ₹10K · ⫽ · ₹50K · ₹1L
+ * sit on it, and the line under it pushes to the next one ("Add ₹5,000 more to unlock ₹10,000").
+ *
+ * The brokerage has no cap, so the bar never says "maximum": past ₹1L the scale switches at once to ₹1L · ₹2L · ⫽ · ₹5L ·
+ * ₹10L; past ₹10L the bar is full and the line says there's no limit. The scale is not linear: each milestone has a fixed
+ * place on the bar, and the ⫽ between the 2nd and 3rd says a stretch is skipped.
+ *
+ * A milestone's label is a button: a tap types that amount in (one tap to "go for ₹10K").
+ * FLAG · L3 gap: L3 ProgressBar has one value and no milestones — the dots, ⫽ break and labels are drawn over it here.
+ */
+import type { CSSProperties } from 'react'
+import { Icon } from '@l3/components/Icon'
+import { ProgressBar } from '@l3/components/ProgressBar'
+import { msCheckCircleFill } from '@l3/icons/material'
+import { formatInr } from '../money'
+import { RollingNumber } from './RollingNumber'
+import { freeBrokerageFor } from '../data/brokerageOffer'
+import { makeCopy } from '../copy'
+import copy from './DepositClaimSheet.copy.json'
+import styles from './BrokerageProgress.module.css'
+
+const t = makeCopy('depositClaim', copy)
+const inr = (n: number) => formatInr(n, { decimals: 0 })
+
+/** The two scales (₹ added): up to ₹1L, then up to ₹10L. Each milestone has a fixed place on the bar (PLACES). */
+const SCALES = [
+  [0, 5_000, 10_000, 50_000, 1_00_000],
+  [0, 1_00_000, 2_00_000, 5_00_000, 10_00_000],
+] as const
+/** Where each milestone sits on the bar (0–1). The ⫽ break sits between the 3rd and the 4th. */
+const PLACES = [0, 0.3, 0.55, 0.8, 1] as const
+const BREAK_AT = (PLACES[2] + PLACES[3]) / 2
+
+/** "₹5K", "₹1L", "₹10L": short Indian labels for the milestones. */
+const short = (n: number) => (n >= 1_00_000 ? `₹${n / 1_00_000}L` : n >= 1_000 ? `₹${n / 1_000}K` : `₹${n}`)
+
+/** The amount's place on the bar (0–1): linear inside each stretch between two milestones. */
+function placeOf(amount: number, marks: readonly number[]) {
+  if (amount >= marks[marks.length - 1]) return 1
+  for (let i = 0; i < marks.length - 1; i++) {
+    if (amount <= marks[i + 1]) return PLACES[i] + ((amount - marks[i]) / (marks[i + 1] - marks[i])) * (PLACES[i + 1] - PLACES[i])
+  }
+  return 1
+}
+
+export function BrokerageProgress({ amount, onPick }: {
+  /** The amount typed (₹). */
+  amount: number
+  /** A milestone tapped: type this amount in. */
+  onPick: (amount: number) => void
+}) {
+  const scale = amount > SCALES[0][SCALES[0].length - 1] ? 1 : 0
+  const marks = SCALES[scale]
+  const free = freeBrokerageFor(amount)
+  const next = marks.find((m) => m > amount)
+  const line = amount === 0
+    ? t('claimSheet.progress.start')
+    : next === undefined
+      ? t('claimSheet.progress.noLimit')
+      : t('claimSheet.progress.next', { more: inr(next - amount), next: inr(freeBrokerageFor(next)) })
+  return (
+    <div className={styles.progress} data-surface="success">
+      <div className={styles.head}>
+        <span className={styles.title}>
+          <span className={styles.check} data-on={free > 0 || undefined}><Icon icon={msCheckCircleFill} size={20} /></span>
+          {t('claimSheet.progress.title')}
+        </span>
+        <RollingNumber value={inr(free)} className={styles.value} />
+      </div>
+      {/* key: the scale switches at once past ₹1L (a quick fade, not a slide) */}
+      <div key={scale} className={styles.track}>
+        <ProgressBar value={placeOf(amount, marks) * 100} size="md" status="success" label={t('claimSheet.progress.title')} valueText={inr(free)} />
+        <span className={styles.break} style={{ '--at': BREAK_AT } as CSSProperties} aria-hidden="true" />
+        {marks.slice(1).map((m, i) => (
+          <span key={m} className={styles.dot} data-reached={amount >= m || undefined} style={{ '--at': PLACES[i + 1] } as CSSProperties} aria-hidden="true" />
+        ))}
+      </div>
+      <div key={`marks-${scale}`} className={styles.marks} role="group" aria-label={t('claimSheet.suggest')}>
+        {marks.map((m, i) => (
+          <button key={m} type="button" className={styles.mark} data-reached={amount >= m || undefined} data-edge={i === 0 ? 'start' : i === marks.length - 1 ? 'end' : undefined} style={{ '--at': PLACES[i] } as CSSProperties} disabled={m === 0} aria-label={t('claimSheet.chipLabel', { amount: inr(m), free: inr(freeBrokerageFor(m)) })} onClick={() => onPick(m)}>
+            {short(m)}
+          </button>
+        ))}
+      </div>
+      <p className={styles.line} aria-live="polite">{line}</p>
+    </div>
   )
 }
 ```
@@ -76498,6 +81305,483 @@ export function CenteredTabs(props: ComponentProps<typeof Tabs>) {
     <div ref={rail} className={styles.rail}>
       <Tabs {...props} />
     </div>
+  )
+}
+```
+
+### `src/shared/ui/DepositClaimSheet.copy.json`
+
+```json
+{
+  "claimSheet.addMoney": "Add money",
+  "claimSheet.chipFree": "Extra {free}",
+  "claimSheet.chipLabel": "{amount}, get {free} free brokerage",
+  "claimSheet.custom": "Custom",
+  "claimSheet.customHint": "Any amount",
+  "claimSheet.customLine": "Type any amount on the keypad",
+  "claimSheet.cta": "Add {amount} & claim",
+  "claimSheet.discountLine": "Get 25% brokerage off on every order",
+  "claimSheet.get": "+{free} free brokerage",
+  "claimSheet.lowLine": "With {amount}, you can buy very few contracts",
+  "claimSheet.orders": "₹0 brokerage on your next {count} orders",
+  "claimSheet.progress.next": "Add {more} more to unlock {next}",
+  "claimSheet.progress.noLimit": "No limit. Add more, get more",
+  "claimSheet.progress.start": "Add money to unlock free brokerage",
+  "claimSheet.progress.title": "Free brokerage unlocked",
+  "claimSheet.recommended": "Recommended",
+  "claimSheet.suggest": "Suggested amounts",
+  "claimSheet.title": "Claim your free brokerage"
+}
+```
+
+### `src/shared/ui/DepositClaimSheet.module.css`
+
+```css
+/*
+ * The claim sheet (DepositClaimSheet.tsx): the wallet's amount entry, and under it what the amount gets — a gold ticket
+ * "+₹6,000 free brokerage", plain gold (a notch on each side; masks are alpha only, black is not a colour on screen) and one line.
+ * FLAG: hand-made ticket (no L3 reward component). Tokens only.
+ */
+/* Home dims more behind this sheet (7 Dec, the user): the scrim at 75% black, not L3's 60%. The sheet root holding this
+   surface redefines the overlay token for its own L3 Overlay. FLAG · L3 gap: no deeper overlay token. */
+:global(div):has(> [role='dialog'] .surface) {
+  --l3-surface-overlay: color-mix(in srgb, var(--l3-base-neutral-black-base) 75%, transparent);
+}
+
+.surface {
+  /* hook for the scrim rule above */
+}
+
+/* Spacing to the user's Figma (4249:663, 7 Dec): the sheet's own 16 sides and top, plus 24 here = 40 above the amount;
+   24 under the cards (the sheet's bottom padding), no extra sides. */
+.entry > div {
+  padding: var(--l3-spacing-24) 0 0;
+}
+
+.reward {
+  padding-top: var(--l3-spacing-10); /* 68 from the amount's top to the ticket: the Figma's 64, +4 (7 Dec, the user) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+}
+
+.ticket {
+  padding: var(--l3-spacing-08) var(--l3-spacing-20);
+  border-radius: var(--l3-radius-08);
+  /* Toned down (7 Dec, the user): plain flat gold with dark gold text — no metal, brushed lines, bevel, frame or
+     engraving. Dark theme: deep gold with light gold text (9 Dec, the user). FLAG · L3 gap: honey base hues (no gold
+     surface / content token in L3), as --app-gold-ticket / -ink in local-tokens.css. */
+  background: var(--app-gold-ticket); /* gold 100 (7 Dec, the user; was 200) */
+  color: var(--app-gold-ticket-ink);
+  font: var(--l3-text-heading-16); /* 16 (7 Dec, the user; was 18) */
+  font-variant-numeric: tabular-nums;
+  -webkit-mask:
+    radial-gradient(circle var(--l3-spacing-06) at 0 50%, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--l3-spacing-06) at 100% 50%, transparent 98%, black) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--l3-spacing-06) at 0 50%, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--l3-spacing-06) at 100% 50%, transparent 98%, black) right / 51% 100% no-repeat;
+  animation: ticketPop var(--l3-motion-duration-medium) var(--l3-motion-easing-ai-pop) both;
+}
+
+.orders {
+  color: var(--l3-content-secondary);
+  font: var(--l3-text-description-12); /* 12 (7 Dec, the user; was 14) */
+}
+
+/* Suggested amounts (7 Dec, the user's Figma, node 4249:663): a grey card (surface secondary → tertiary, top to bottom)
+   whose 1px edge frames a white top with the amount, and whose bottom band holds "Extra ₹6,000". Room above the row for
+   the RECOMMENDED pill. The amount picked: a dark 1px edge, the band stays grey.
+   FLAG · L3 gap: hand-made card button and pill; the pill's 7px Figma text is label-08 (L3's smallest). */
+.tiers {
+  align-self: stretch; /* full width (360), as in the Figma */
+  padding-top: var(--l3-spacing-16); /* 40 from the orders line to the cards, as in the Figma (24 gap + 16) */
+}
+
+.tier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1px; /* 1px: the grey edge */
+  border: 0;
+  border-radius: var(--l3-radius-12);
+  background: linear-gradient(var(--l3-surface-secondary), var(--l3-surface-tertiary));
+  color: var(--l3-content-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--l3-motion-duration-short) var(--l3-motion-easing-standard);
+}
+
+.tier:active {
+  transform: scale(0.96);
+}
+
+.tier:focus-visible {
+  outline: 2px solid var(--l3-content-primary);
+  outline-offset: 2px;
+}
+
+.tierAmount {
+  display: flex;
+  flex: 1; /* fills the card where there's no band (₹2,000), so the cards stay one height */
+  align-items: center;
+  justify-content: center;
+  padding: var(--l3-spacing-08) var(--l3-spacing-04); /* 8, not the Figma's 10: L3's 20 line height on 14 type already adds 3 (card 60 vs 61) */
+  border-radius: calc(var(--l3-radius-12) - 1px) calc(var(--l3-radius-12) - 1px) 0 0;
+  background: var(--l3-surface-primary);
+  font: var(--l3-text-heading-14);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tierFree {
+  padding: var(--l3-spacing-04) var(--l3-spacing-02) var(--l3-spacing-06);
+  color: var(--l3-content-primary);
+  font: var(--l3-text-description-10);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The ₹2,000 card has no band (8 Dec, the user): its white top rounds at the bottom too. */
+.tierAmount:last-child {
+  border-radius: calc(var(--l3-radius-12) - 1px);
+}
+
+/* The amount picked: only a dark 1px edge (7 Dec, the user); the band stays grey. */
+.tier[data-picked] {
+  box-shadow: inset 0 0 0 1px var(--l3-content-primary); /* 1px hairline: drawn in the card's 1px padding */
+}
+
+/* RECOMMENDED, a small green pill on the card's top edge. */
+.recommended {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  padding: var(--l3-spacing-02) var(--l3-spacing-06);
+  border-radius: var(--l3-radius-full);
+  background: var(--l3-surface-accent-success-default);
+  color: var(--l3-static-white);
+  font: var(--l3-text-label-08);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+/* Under one order's worth: keeps its space, not shown. */
+.orders[data-hidden] {
+  visibility: hidden;
+}
+
+@keyframes ticketPop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket {
+    animation: none;
+  }
+}
+
+/* ── V3 (8 Dec, the user's Figma 4277:2900). Sizes and spacing from the frame:
+   amount top → ticket 62 (ticket 8 / 16 padding); orders → cards 48 (32 + the 16 tab); cards 8 apart, a white top over a
+   grey band (secondary) inside a 1px tertiary edge; RECOMMENDED a 16-tall light-green tab behind the ₹5,000 card (label
+   7 in Figma, 8 here: L3's smallest); the panel 16 all round, 20 between the line, the keys and the button, 32 corners;
+   the line 14 semibold; keys 60 tall, 4 apart, white, 12 corners, digits 24.
+   FLAG · L3 gap: hand-made panel and key boxes (no L3 keypad); no size-60 token. */
+.entry[data-look='panel'] .reward {
+  padding-top: var(--l3-spacing-04); /* 50 line + 8 + 4 = 62 from the amount's top to the ticket */
+}
+
+.entry[data-look='panel'] .ticket {
+  padding-inline: var(--l3-spacing-16);
+}
+
+/* V3 (8 Dec, the user): only "+₹5,000 free brokerage" at 18 in the ticket; the 25% line is the panel line. */
+.ticket[data-look='panel'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: var(--l3-text-heading-18);
+}
+
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l3-spacing-20);
+  padding: var(--l3-spacing-16);
+  border-radius: var(--l3-radius-32) var(--l3-radius-32) 0 0;
+  background: var(--l3-surface-secondary);
+}
+
+.panel {
+  padding-top: var(--l3-spacing-20); /* mock-up: the line sits 20 below the panel's top */
+}
+
+/* The line at 14 with a green % badge before it (8 Dec, the user). */
+.panelLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--l3-spacing-08); /* 8, not the mock's 12: L3's heading 16 is bolder (750) and wider, so this keeps it one line at 392 */
+  margin: 0;
+
+  color: var(--l3-content-primary);
+  font: var(--l3-text-heading-14); /* 14 (8 Dec, the user; was 16) */
+  text-align: center;
+}
+
+.panelLine > :first-child {
+  flex: none;
+  color: var(--l3-content-accent-success-default); /* green (8 Dec, the user; was gold) */
+}
+
+.panelKeys {
+  gap: var(--l3-spacing-04);
+  padding: 0;
+  border-top: 0 !important;
+}
+
+.panelKeys > * {
+  height: calc(var(--l3-size-56) + var(--l3-spacing-04)); /* 60 (Figma 61; L3 has no size-60) */
+  border-radius: var(--l3-radius-12);
+  background: var(--l3-surface-primary);
+}
+
+.panelKeys > * {
+  font: var(--l3-text-label-18); /* L3 label font (8 Dec, the user; was heading 28). 18 is L3's biggest label; V1 keeps heading 24 */
+}
+
+.panelKeys > :active {
+  background: var(--l3-surface-tertiary);
+}
+
+/* ₹2,000 or less: the warning line, its icon black, shaking side to side once as it comes in. */
+.panelLine[data-low] > :first-child {
+  color: var(--l3-content-primary); /* black, like the text (8 Dec, the user; was warning orange) */
+}
+
+.panelLine[data-low] {
+  animation: shake var(--l3-motion-duration-long) var(--l3-motion-easing-standard);
+}
+
+@keyframes shake {
+  15%,
+  55% {
+    transform: translateX(calc(-1 * var(--l3-spacing-06)));
+  }
+
+  35%,
+  75% {
+    transform: translateX(var(--l3-spacing-06));
+  }
+
+  90% {
+    transform: translateX(calc(-1 * var(--l3-spacing-02)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panelLine[data-low] {
+    animation: none;
+  }
+}
+
+/* Custom tapped (18 Dec, the user): the panel line points down at the keypad, its arrow bouncing, and the line shakes
+   side to side once (the same shake as the low-amount line). */
+.panelLine[data-nudge] > :first-child {
+  color: var(--l3-content-primary);
+  animation: nudgeBounce var(--l3-motion-duration-long) var(--l3-motion-easing-standard) infinite alternate;
+}
+
+.panelLine[data-nudge] {
+  animation: shake var(--l3-motion-duration-long) var(--l3-motion-easing-standard);
+}
+
+@keyframes nudgeBounce {
+  to {
+    transform: translateY(var(--l3-spacing-04));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panelLine[data-nudge] > :first-child,
+  .panelLine[data-nudge] {
+    animation: none;
+  }
+}
+
+/* V3 cards are V1's (8 Dec, the user). 32 under them to the panel (the sheet's 24 + 8). */
+.entry[data-look='panel'] {
+  padding-bottom: var(--l3-spacing-08);
+}
+```
+
+### `src/shared/ui/DepositClaimSheet.tsx`
+
+```tsx
+/**
+ * The claim sheet (V4 / V5 first-deposit offer, opened by Claim now on the home banner).
+ *
+ * 4 Dec, the user: the slips and amount buttons all pulled for attention and nothing read. Make it the wallet's own
+ * amount entry and dock (AmountEntry + AmountDock, as on Add money): one big amount (₹5,000 typed in on open, the caret
+ * blinking, the wallet's keypad below), the offer's amounts as chips (₹2,000 · ₹5,000 · ₹10,000 · ₹25,000; a tap sets
+ * it; each a small card: the amount on white, "Extra ₹5,000" in a grey band under it, ₹5,000 marked RECOMMENDED — 7 Dec,
+ * the user's Figma), and under the amount only what it gets:
+ *  - "+₹5,000 free brokerage" on a gold ticket with depth (7 Dec, the user; was lime) (the "+" says it comes on top of the money, not in place of it), then
+ *    "₹0 brokerage on your next 250 orders" (the 100% rule is not shown: 7 Dec, the user — users don't need it);
+ *  - every amount earns it (7 Dec, the user: no minimum), so the ticket always shows (₹80 → +₹80).
+ * Add ₹5,000 & claim (primary, 7 Dec, the user — an exception to "money buttons are brand", so the lime doesn't fight
+ * the gold ticket) → the first-deposit Add money at that amount (deposit-28); empty, "Add
+ * money" (disabled).
+ * No header (7 Dec, the user): the amount opens the sheet; "Claim your free brokerage" is its accessible name only.
+ * L3 gap: no big amount input or keypad (shared AmountEntry, FLAG); the ticket and the amount coupons are hand-made (no L3
+ * reward or coupon component).
+ */
+import { useEffect, useState } from 'react'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Grid } from '@l3/components/Grid'
+import { Icon } from '@l3/components/Icon'
+import { msArrowDownward, msPercentDiscountFill, msWarningFill } from '@l3/icons/material'
+import { formatInr } from '../money'
+import { Sheet } from './Sheet'
+import { RollingNumber } from './RollingNumber'
+import { BrokerageProgress } from './BrokerageProgress'
+import { AmountDock, AmountEntry, AmountKeypad, amountValue, typeAmount } from './AmountEntry'
+import { freeBrokerageFor, freeOrdersFor, offerDefault, offerTiers } from '../data/brokerageOffer'
+import { makeCopy } from '../copy'
+import copy from './DepositClaimSheet.copy.json'
+import styles from './DepositClaimSheet.module.css'
+
+// Shared (8 Dec): the Stocks home's Claim now and the INR wallet's first Deposit both open it; its words live beside it.
+const t = makeCopy('depositClaim', copy)
+
+const inr = (n: number) => formatInr(n, { decimals: 0 })
+
+export function DepositClaimSheet({ onClose, onAdd, startAmount = offerDefault, look = 'panel' }: {
+  onClose: () => void
+  /** 'keypad': V1, the wallet's keypad on the sheet. 'panel': V3 (8 Dec, the user's mock-up), a grey panel at the
+   *  bottom with "The more money you add the more you get", white key boxes and the button; RECOMMENDED as a green tab
+   *  behind the ₹5,000 card. 'progress': V4 (13 Dec, the user), V3's panel, with a "Free brokerage unlocked" progress
+   *  bar under the amount in place of the ticket and the amount cards (BrokerageProgress). */
+  look?: 'keypad' | 'panel' | 'progress'
+  /** The amount typed in on open (V6: the coupon tapped). */
+  startAmount?: number
+  /** Add money at this amount (the first-deposit Add money). */
+  onAdd: (amount?: number) => void
+}) {
+  const [text, setText] = useState(String(startAmount))
+  // Custom (18 Dec, the user): people only ever took a suggested amount; they didn't see they could type one. The last
+  // card is "Custom": a tap empties the amount and points at the keypad (the panel line turns into "Type any amount
+  // below" with a bouncing arrow, and the line shakes) for 3 s or until the first key is pressed. The card stays
+  // picked once tapped; every tap plays the hint again.
+  const [nudge, setNudge] = useState(0) // 0: off; each Custom tap counts up, so the hint plays again
+  // Custom stays picked once tapped (18 Dec, the user), whatever is typed, until a suggested card is tapped.
+  const [custom, setCustom] = useState(false)
+  // The hint line goes back to the usual line after 3 s (18 Dec, the user); a new tap restarts the 3 s.
+  useEffect(() => {
+    if (!nudge) return
+    const id = setTimeout(() => setNudge(0), 3000)
+    return () => clearTimeout(id)
+  }, [nudge])
+  const amount = amountValue(text)
+  const free = freeBrokerageFor(amount)
+  const orders = freeOrdersFor(amount)
+  // "+₹5,000 free brokerage" with the amount rolling digit by digit to each new value (8 Dec, the user: it jumped
+  // instantly). The copy is split around the amount so the words stay in copy.json.
+  const [getBefore, getAfter] = t('claimSheet.get', { free: '\u0000' }).split('\u0000')
+  const getLine = <>{getBefore}<RollingNumber value={inr(free)} />{getAfter}</>
+  // Every amount earns free brokerage (7 Dec, the user), so the ticket always shows. Under a single order's worth the
+  // orders line keeps its space but stays hidden (the sheet doesn't jump).
+  // V3 (8 Dec, the user): the ticket holds only the free brokerage; "Get 25% brokerage off on every order" is the
+  // panel line above the keypad.
+  const reward = look === 'progress' ? null : look === 'panel' ? (
+    <span className={styles.reward}>
+      <span className={styles.ticket} data-look="panel">
+        <span>{getLine}</span>
+      </span>
+    </span>
+  ) : (
+    <span className={styles.reward}>
+      <span className={styles.ticket}>{getLine}</span>
+      <span className={styles.orders} data-hidden={orders === 0 || undefined}>{t('claimSheet.orders', { count: orders.toLocaleString('en-IN') })}</span>
+    </span>
+  )
+  /** A small amount: at or under the smallest suggested amount (₹2,000), but not empty. */
+  const low = amount > 0 && amount <= offerTiers[0]
+  const onKey = (k: string) => { setNudge(0); setText((v) => typeAmount(v, k, { decimals: 0, maxDigits: 7 })) }
+  const pickCustom = () => { setText(''); setCustom(true); setNudge((n) => n + 1) }
+  const action = (
+    <ButtonGroup aria-label={t('claimSheet.title')}>
+      <Button variant="primary" size="lg" fullWidth disabled={amount === 0} onClick={() => onAdd(amount)}>
+        {amount === 0 ? t('claimSheet.addMoney') : t('claimSheet.cta', { amount: inr(amount) })}
+      </Button>
+    </ButtonGroup>
+  )
+  // V1: the wallet's own dock (keypad + button), as on Add money. V3: a grey panel with rounded top corners — the line,
+  // the keypad as white key boxes, the button (8 Dec, the user's mock-up).
+  const footer = look !== 'keypad' ? (
+    <div className={styles.panel} data-surface="secondary">
+      {/* ₹2,000 or less (8 Dec, the user): the line warns that this buys very few contracts, to push for more. It shakes
+          once, as the amount turns low, not again on each key while it stays low (18 Dec, the user); the normal line
+          stays still. */}
+      {nudge ? (
+        <p key={`nudge-${nudge}`} className={styles.panelLine} data-nudge aria-live="polite">
+          <Icon icon={msArrowDownward} size={20} />
+          {t('claimSheet.customLine')}
+        </p>
+      ) : (
+        <p key={low ? 'low' : 'more'} className={styles.panelLine} data-low={low || undefined} aria-live="polite">
+          <Icon icon={low ? msWarningFill : msPercentDiscountFill} size={20} />
+          {low ? t('claimSheet.lowLine', { amount: inr(amount) }) : t('claimSheet.discountLine')}
+        </p>
+      )}
+      <AmountKeypad onKey={onKey} className={styles.panelKeys} />
+      {/* the button straight on the grey panel (no ButtonGroup dock, which brings its own white surface) */}
+      <Button variant="primary" size="lg" fullWidth disabled={amount === 0} onClick={() => onAdd(amount)}>
+        {amount === 0 ? t('claimSheet.addMoney') : t('claimSheet.cta', { amount: inr(amount) })}
+      </Button>
+    </div>
+  ) : (
+    <AmountDock onKey={onKey} action={action} />
+  )
+  // V3 uses these same cards as V1 (8 Dec, the user).
+  // Suggested amounts (7 Dec, the user's Figma, node 4249:663): a white top with the amount, on a grey card whose 1px
+  // edge and bottom band show "Extra ₹5,000". The offer's own amount (₹5,000) wears a small green RECOMMENDED pill on
+  // its top edge. A tap sets the amount; the one picked gets a dark edge, its band stays grey (not in the Figma, which shows none
+  // picked).
+  // Three amounts and Custom (18 Dec): ₹2,000 made room for Custom (it's the "very few contracts" amount anyway).
+  const tiers = offerTiers.slice(1)
+  const chips = (
+    <Grid className={styles.tiers} columns={4} gap="12" role="group" aria-label={t('claimSheet.suggest')}>
+      {tiers.map((q) => (
+        <button key={q} type="button" className={styles.tier} data-picked={(!custom && q === amount) || undefined} aria-pressed={!custom && q === amount} aria-label={t('claimSheet.chipLabel', { amount: inr(q), free: inr(freeBrokerageFor(q)) })} onClick={() => { setNudge(0); setCustom(false); setText(String(q)) }}>
+          {q === offerDefault && <span className={styles.recommended} aria-hidden="true">{t('claimSheet.recommended')}</span>}
+          <span className={styles.tierAmount}>{inr(q)}</span>
+          <span className={styles.tierFree}>{t('claimSheet.chipFree', { free: inr(freeBrokerageFor(q)) })}</span>
+        </button>
+      ))}
+      <button type="button" className={styles.tier} data-picked={custom || undefined} aria-pressed={custom} onClick={pickCustom}>
+        <span className={styles.tierAmount}>{t('claimSheet.custom')}</span>
+        <span className={styles.tierFree}>{t('claimSheet.customHint')}</span>
+      </button>
+    </Grid>
+  )
+  return (
+    <Sheet label={t('claimSheet.title')} onClose={onClose} footer={footer} className={styles.surface}>{/* no header (7 Dec, the user): the sheet is named for screen readers only */}
+      <div className={styles.entry} data-look={look}>{/* the Figma's spacing (7 Dec, the user): 40 above the amount, 24 below the cards */}
+        {look === 'progress'
+          ? <AmountEntry amount={text} currency="₹" size="lg" chips={<BrokerageProgress amount={amount} onPick={(m) => setText(String(m))} />} />
+          : <AmountEntry amount={text} currency="₹" size="lg" below={<span aria-live="polite">{reward}</span>} chips={chips} />}
+      </div>
+    </Sheet>
   )
 }
 ```
@@ -76887,6 +82171,12 @@ export const Flag = ({ code }: { code: FlagCode }) => (
   pointer-events: none;
 }
 
+/* With the app update bar (shared/ui/AppMessages, data-app-update) the page under the pill is the bar's tint, which
+   runs to the bottom: no page-colour fade over it (16 Dec, the user). */
+*:has([data-app-update]) > .frame .fade {
+  display: none;
+}
+
 .pill {
   position: absolute;
   right: var(--l3-spacing-16);
@@ -76966,7 +82256,7 @@ export const Flag = ({ code }: { code: FlagCode }) => (
   gap: 0;
   min-height: 0;
   padding: 0;
-  color: var(--l3-content-secondary);
+  color: var(--app-nav-inactive);
   background-image: none;
 }
 /* Inactive labels in L3 Description/10 (500), not Label/10 (650): at 650 the text read stronger than its thin icon in
@@ -77015,7 +82305,7 @@ export const Flag = ({ code }: { code: FlagCode }) => (
 
 @keyframes navPop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes navRise { from { opacity: 0; transform: translateY(var(--l3-spacing-04)); } to { opacity: 1; transform: none; } }
-@keyframes navFadeBack { from { color: var(--l3-content-primary); } to { color: var(--l3-content-tertiary); } }
+@keyframes navFadeBack { from { color: var(--l3-content-primary); } to { color: var(--app-nav-inactive); } }
 @keyframes navGlowIn { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -77032,15 +82322,25 @@ export const Flag = ({ code }: { code: FlagCode }) => (
   color: var(--l3-content-accent-success-default);
 }
 
-/* Inactive tabs (24 Nov, user): as light as the Mutual Fund / F&O navs' L3 icons (their 40 / 60 parts), and the label
-   the same colour as its icon in every nav — content/tertiary for both. (The L3 NavIcons in the sub-navs keep their
-   baked 40 / 60 shares.) A user call over the "no tertiary text" default. */
-.pill :is(button, a)[class]:not([data-selected]) {
-  color: var(--l3-content-tertiary);
+/* Inactive tabs: icon and label in one colour, every icon solid (SolidNavIcon), the same in every nav. Dark: content/
+   secondary (23 Dec, the user: "keep opacity 100%"). Light: content/primary at 50% (23 Dec, the user;
+   was secondary, 60%). FLAG: L3 has no 50% content token. */
+.pill {
+  --app-nav-inactive: color-mix(in srgb, var(--l3-content-primary) 50%, transparent);
 }
-/* …but the labels stay content/secondary (24 Nov, user: "labels back to secondary"); only the icons go lighter. */
-.pill :is(button, a)[class]:not([data-selected]) > span:last-child {
-  color: var(--l3-content-secondary);
+
+:global([data-mode='dark']) .pill {
+  --app-nav-inactive: var(--l3-content-secondary);
+}
+
+.pill :is(button, a)[class]:not([data-selected]) {
+  color: var(--app-nav-inactive);
+}
+/* L3 draws the sub-navs' Home option itself (NavIcon backHome: content/primary through baked 40% / 60%): swap in the
+   solid artwork (--app-nav-home-mask, set by FloatingNav) and the option's colour. */
+.pill li[data-key='home'] :is(button, a):not([data-selected]) [style*='--mask-src'] {
+  --mask-src: var(--app-nav-home-mask) !important;
+  color: var(--app-nav-inactive);
 }
 ```
 
@@ -77049,6 +82349,8 @@ export const Flag = ({ code }: { code: FlagCode }) => (
 ```tsx
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MaskIcon } from '@l3/components/MaskIcon'
+import * as navGlyphs from '@l3/components/BottomNavbar/glyphs'
+import type { NavIconName } from '@l3/components/BottomNavbar/NavIcon'
 import stocksIcon from './assets/floating-nav/stocks.svg'
 import marketIcon from './assets/floating-nav/market.svg'
 import marketSelectedIcon from './assets/floating-nav/market-selected.svg'
@@ -77088,6 +82390,34 @@ export type FloatingIconName = keyof typeof floatingIcons
 
 export function FloatingNavIcon({ name, selected = false }: { name: FloatingIconName; selected?: boolean }) {
   return <span className={styles.icon}><MaskIcon src={floatingIcons[name][selected ? 1 : 0]} /></span>
+}
+
+/** L3's navbar artwork for each tab name (as L3's NavIcon maps it: Funds / Positions / Dashboard reuse Market / Portfolio). */
+const navGlyph: Record<NavIconName, string> = {
+  stocks: navGlyphs.stocks,
+  market: navGlyphs.market,
+  portfolio: navGlyphs.portfolio,
+  mutualFund: navGlyphs.mutualFund,
+  fno: navGlyphs.fno,
+  mfFunds: navGlyphs.market,
+  mfDashboard: navGlyphs.portfolio,
+  mfSips: navGlyphs.mfSips,
+  fnoOptionChain: navGlyphs.fnoOptionChain,
+  fnoPositions: navGlyphs.portfolio,
+  fnoScalper: navGlyphs.fnoScalper,
+  backHome: navGlyphs.backHome,
+}
+/** L3's artwork with its baked 40% / 60% parts made solid (fill-opacity dropped). */
+const solidGlyph = (name: NavIconName) => navGlyph[name].replace(/ (fill-|stroke-)?opacity='[^']*'/g, '')
+
+/**
+ * An unselected tab's icon in one solid colour (23 Dec, the user: "use content secondary for inactive tabs, keep opacity
+ * 100%"). L3's NavIcon masks content/primary through 40% / 60% opacity baked into the SVG, which in dark mode didn't
+ * match the floating nav's own icons; this masks the same artwork at full opacity in the option's colour
+ * (content/secondary). FLAG (L3 gap): NavIcon has no solid unselected look.
+ */
+export function SolidNavIcon({ name }: { name: NavIconName }) {
+  return <span className={styles.icon}><MaskIcon src={solidGlyph(name)} /></span>
 }
 
 /**
@@ -77148,7 +82478,7 @@ export function FloatingNav({ children }: { children: ReactNode }) {
   // data-surface="primary" so the OS navigation bar still takes the navbar's colour (it looks for the page's last part).
   if (!floating) return <div className={styles.docked} data-bottom-nav="" data-surface="primary">{children}</div>
   return (
-    <div className={styles.frame} data-floating-nav="" data-bottom-nav="" data-motion={motion} data-glow-at={glowBelow ? 'bottom' : undefined}>
+    <div className={styles.frame} style={{ '--app-nav-home-mask': `url("${solidGlyph('backHome')}")` } as CSSProperties} data-floating-nav="" data-bottom-nav="" data-motion={motion} data-glow-at={glowBelow ? 'bottom' : undefined}>
       {/* The page's colour behind the nav: solid at the bottom, fading out above the pill. */}
       <div className={styles.fade} aria-hidden="true" />
       <div ref={pill} className={styles.pill}>
@@ -77224,7 +82554,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'Backspace']
 export function Keyboard({ onKey, decimal }: { onKey?: (key: string) => void; /** Show "." in the bottom-left key (amounts in $, fractional shares). */ decimal?: boolean }) {
   const keys = decimal ? KEYS.map((k) => (k === '' ? '.' : k)) : KEYS
   return (
-    <div className={styles.keyboard} role="group" aria-label="Number keypad" data-surface="default">
+    <div className={styles.keyboard} role="group" aria-label="Number keypad" data-surface="default" data-keyboard="">
       {keys.map((k) =>
         k === '' ? <span key="blank" /> : (
           <button key={k} type="button" className={styles.key} data-kind={k === 'Backspace' ? 'fn' : 'digit'} aria-label={k === 'Backspace' ? 'Delete' : k === '.' ? 'Decimal point' : undefined} onPointerDown={keepFocus} onClick={() => onKey?.(k)}>
@@ -77332,7 +82662,7 @@ export function KeypadSlide({ open, children }: { open: boolean; children: React
 ```tsx
 import { BottomNavbar } from '@l3/components/BottomNavbar'
 import { NavIcon } from '@l3/components/BottomNavbar/NavIcon'
-import { FloatingNav, FloatingNavIcon, useBottomNavVariant, useColourNavIcons, useFloatingNav } from './FloatingNav'
+import { FloatingNav, FloatingNavIcon, SolidNavIcon, useBottomNavVariant, useColourNavIcons, useFloatingNav } from './FloatingNav'
 import styles from './MainNav.module.css'
 
 export type Section = 'stocks' | 'market' | 'portfolio' | 'mutualFund' | 'fno'
@@ -77361,7 +82691,7 @@ export function MainNav({ value, onChange }: { value: Section; onChange?: (value
         onChange={(v) => onChange?.(v as Section)}
         items={items.map((i) => floating
           ? { ...i, icon: <FloatingNavIcon name={i.value} />, selectedIcon: colour ? <NavIcon name={i.value} selected /> : <FloatingNavIcon name={i.value} selected /> }
-          : { ...i, icon: <NavIcon name={i.value} />, selectedIcon: <NavIcon name={i.value} selected /> })}
+          : { ...i, icon: <SolidNavIcon name={i.value} />, selectedIcon: <NavIcon name={i.value} selected /> })}
       />
     </FloatingNav>
   )
@@ -77404,6 +82734,289 @@ export const goToTab = (go: (id: string) => void, section: Section) => {
   }
   const id = tabScreens[section]
   if (id) go(id)
+}
+```
+
+### `src/shared/ui/OrderDateGroups.module.css`
+
+```css
+/* OrderDateGroups — shared by stocks Portfolio → Orders and F&O Positions → Orders. */
+
+/* Orders grouped by day (OrderDateGroups): the groups end 16 above what's below, as the flat list did; a day's cards
+   sit 8 under its row. */
+.dayGroups {
+  padding-bottom: var(--l3-spacing-16);
+}
+
+/* Open orders: where the next page loads (a loader while it does), as tall as the loader so it can come into view. */
+.moreEnd {
+  min-height: var(--l3-size-24);
+}
+
+.dayList {
+  list-style: none;
+  margin: 0;
+  padding: var(--l3-spacing-08) 0 var(--l3-spacing-16);
+}
+
+/* Each day is a plain row in the page margin, so it drops the plain row's own 16 inset (L3 rule for plain rows inside a
+   margin): the date lines up with the cards' edge. A hairline above and below it (30 Nov, the user: separators, not a
+   card per day); two closed days share one line (the next group tucks 1 under). */
+.dayRow.dayRow[data-variant='plain'][data-size] {
+  padding-inline: 0;
+  padding-block: var(--l3-spacing-12);
+  border-radius: 0;
+  box-shadow:
+    inset 0 1px 0 var(--l3-border-light),
+    inset 0 -1px 0 var(--l3-border-light); /* 1px hairlines */
+}
+/* Open, only the line above: its cards follow straight under it (30 Nov, the user). */
+.dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
+}
+.dayGroup + .dayGroup {
+  margin-top: -1px; /* 1px: the shared hairline */
+}
+
+/* Opening and closing a day (26 Nov, user): the row's border fades and its padding eases to the plain row's, the
+   chevron turns, and the cards' block grows from 0 to its height (grid row 0fr → 1fr) as they fade in. */
+.dayRow.dayRow {
+  transition:
+    padding var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    box-shadow var(--l3-motion-duration-medium) var(--l3-motion-easing-standard),
+    border-radius var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayChevron {
+  transition: rotate var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayGroup[data-open] .dayChevron {
+  rotate: 180deg;
+}
+
+.dayBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--l3-motion-duration-long) var(--l3-motion-easing-standard),
+    opacity var(--l3-motion-duration-medium) var(--l3-motion-easing-standard);
+}
+
+.dayBody[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.dayBodyInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* B · one card per day (30 Nov, the user): the day is a bordered card (1px border/light, radius 12, as the closed card
+   cell was) that grows open with its orders inside it — edge to edge, no corners or edge of their own, a hairline
+   above each. */
+.dayGroups[data-look='card'] .dayGroup {
+  overflow: hidden;
+  border-radius: var(--l3-radius-12);
+  box-shadow: inset 0 0 0 1px var(--l3-border-light); /* 1px edge */
+}
+.dayGroups[data-look='card'] .dayGroup + .dayGroup {
+  margin-top: 0;
+}
+.dayGroups[data-look='card'] .dayRow.dayRow[data-variant='plain'][data-size],
+.dayGroups[data-look='card'] .dayGroup[data-open] .dayRow.dayRow[data-variant='plain'][data-size] {
+  padding-inline: var(--l3-spacing-16);
+  box-shadow: none;
+}
+.dayGroups[data-look='card'] .dayList {
+  gap: 0;
+  padding: 0;
+}
+.dayGroups[data-look='card'] .dayList > li {
+  box-shadow: inset 0 1px 0 var(--l3-border-light); /* 1px hairline */
+}
+.dayGroups[data-look='card'] .dayList > li > [data-interactive][data-variant] {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: var(--l3-spacing-16); /* 30 Nov, the user: 16 inside, the date row lines up */
+}
+/* A card with a footer strip (the Indian card's DASH note, 30 Nov, the user): the body keeps its 16; the grey strip is a
+   rounded box (radius 12) inset 16 from the left, right and bottom, like the rest of the card's content — not edge to
+   edge. 1 Dec (user): no right margin — the strip runs to the card's right edge (its tint fades out there), the button
+   keeps 16 to the edge so it lines up with the figures above. FLAG (L3 gap): L3's Card footer strip is full-bleed only; no inset / rounded option. */
+.dayGroups[data-look='card'] .dayList > li > [data-interactive][data-variant][data-footer] {
+  padding: 0;
+}
+.dayGroups[data-look='card'] .dayList > li > [data-footer] > :first-child {
+  padding: var(--l3-spacing-16);
+}
+.dayGroups[data-look='card'] .dayList > li > [data-footer] > :last-child {
+  margin: 0 0 var(--l3-spacing-16) var(--l3-spacing-16);
+  padding: var(--l3-spacing-12) var(--l3-spacing-16) var(--l3-spacing-12) var(--l3-spacing-12);
+  border-radius: var(--l3-radius-12) 0 0 var(--l3-radius-12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dayRow.dayRow,
+  .dayChevron,
+  .dayBody {
+    transition: none;
+  }
+}
+```
+
+### `src/shared/ui/OrderDateGroups.tsx`
+
+```tsx
+// Orders grouped by the day they were placed (26 Nov, the user: "segregation of all the orders by date", as the current
+// app's Orders page). Shared by stocks Portfolio → Orders (Indian and US, Open and History) and F&O Positions → Orders
+// (4 Dec, the user: "replicate the same component in the FNO positions page"). Each day is an L3 List cell ("24 Nov 2026" + a chevron) that opens or closes
+// its cards; the newest day starts open, the rest closed. A calendar icon leads the date (30 Nov, the user). Every day is a plain row between hairlines (30 Nov, the user: a separator above and below each date, not a card). 
+// FLAG (L3 gap): L3 has no accordion / disclosure row — a tappable ListCell renders a button with aria-pressed and takes
+// no aria-label / aria-expanded, so a screen reader hears the date but not whether it's open.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from '@l3/components/Button'
+import { Icon } from '@l3/components/Icon'
+import { ListCell } from '@l3/components/ListCell'
+import { Loader } from '@l3/components/Loader'
+import { Stack } from '@l3/components/Stack'
+import { msCalendarToday, msKeyboardArrowDown } from '@l3/icons/material'
+import styles from './OrderDateGroups.module.css'
+
+/** The sample orders carry no year unless it isn't this one ("24 Nov, 10:42 AM" / "24 Nov 2025, 10:10 AM"). */
+const SAMPLE_YEAR = 2026
+
+/** "24 Nov, 10:42 AM" → "24 Nov 2026"; "24 Nov 2025, 10:10 AM" → "24 Nov 2025". */
+export function orderDay(placedAt: string): string {
+  const day = placedAt.split(',')[0].trim()
+  return /\d{4}$/.test(day) ? day : `${day} ${SAMPLE_YEAR}`
+}
+
+/** How long the next page "loads" in the prototype. */
+const LOAD_MS = 800
+
+export function OrderDateGroups<T extends { id: string }>({
+  orders: allOrders,
+  label,
+  renderCard,
+  dayOf = (order) => orderDay((order as T & { placedAt: string }).placedAt),
+  more,
+  pageSize = 8,
+  loadMoreLabel = 'Load more',
+  loadingLabel = 'Loading more orders',
+}: {
+  /** Newest first (the lists already are); groups keep that order. */
+  orders: T[]
+  /** The list's accessible name ("Indian order history"). */
+  label: string
+  renderCard: (order: T) => ReactNode
+  /** The day an order belongs to, as its row reads ("24 Nov 2026", "Today"). Default: from its `placedAt`. */
+  dayOf?: (order: T) => string
+  /** Paging, as production's Orders (orders_list.dart; 30 Nov, the user: "this also use to have load more"). History:
+   * a "Load more" button under the days; Open: the next page loads by itself when the end of the list scrolls into view,
+   * with a loader under it. Left out: every order shows at once. */
+  more?: 'button' | 'scroll'
+  /** Orders per page. Production loads 100 (ORDER_HISTORY_LIMIT); the prototype pages smaller so it shows with the
+   * sample orders. */
+  pageSize?: number
+  /** The flow's words for the paging button and loader. */
+  loadMoreLabel?: string
+  loadingLabel?: string
+}) {
+  const [count, setCount] = useState(pageSize)
+  const [loading, setLoading] = useState(false)
+  const orders = more ? allOrders.slice(0, count) : allOrders
+  const hasMore = !!more && count < allOrders.length
+  const groups: { day: string; orders: T[] }[] = []
+  for (const order of orders) {
+    const day = dayOf(order)
+    const group = groups.find((g) => g.day === day)
+    if (group) group.orders.push(order)
+    else groups.push({ day, orders: [order] })
+  }
+  // "Orders by day" archived 30 Nov (the user's call): B · one card per day, its orders inside it. A · rows between
+  // hairlines ('rows') is archived; its styles stay in OrderDateGroups.module.css.
+  const look: 'card' | 'rows' = 'card'
+  const [open, setOpen] = useState<Set<string>>(() => new Set(groups.slice(0, 1).map((g) => g.day)))
+  const toggle = (day: string) => {
+    const next = new Set(open)
+    if (next.has(day)) next.delete(day)
+    else next.add(day)
+    setOpen(next)
+  }
+
+  // The next page. As production: if everything it brought belongs to the last day (closed), that day opens.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const loadMore = () => {
+    if (loading || !hasMore) return
+    setLoading(true)
+    timer.current = setTimeout(() => {
+      const added = allOrders.slice(count, count + pageSize)
+      const lastDay = groups[groups.length - 1]?.day
+      if (lastDay && added.length && added.every((o) => dayOf(o) === lastDay)) {
+        setOpen((now) => new Set(now).add(lastDay))
+      }
+      setCount(count + pageSize)
+      setLoading(false)
+    }, LOAD_MS)
+  }
+
+  // Open orders: load when the end of the list comes into view.
+  const end = useRef<HTMLElement>(null)
+  const loadRef = useRef(loadMore)
+  loadRef.current = loadMore
+  useEffect(() => {
+    if (more !== 'scroll' || !hasMore || !end.current) return
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) loadRef.current()
+    })
+    watch.observe(end.current)
+    return () => watch.disconnect()
+  }, [more, hasMore, count])
+
+  return (
+    <Stack gap={look === 'card' ? '12' : '00'} className={styles.dayGroups} data-look={look} aria-label={label}>
+      {groups.map((group) => {
+        const isOpen = open.has(group.day)
+        return (
+          <section key={group.day} aria-label={group.day} className={styles.dayGroup} data-open={isOpen || undefined}>
+            {/* A plain row with a hairline above and below, open or closed (30 Nov, the user: was a card when closed). */}
+            <ListCell
+              size="sm"
+              className={styles.dayRow}
+              label={group.day}
+              iconLeft={<Icon icon={msCalendarToday} />}
+              iconRight={<Icon icon={msKeyboardArrowDown} className={styles.dayChevron} />}
+              onClick={() => toggle(group.day)}
+            />
+            {/* Always there, so it can open and close: its height eases between 0 and its cards' (a 0fr → 1fr grid
+                row), the cards fade in; closed, it's inert (26 Nov, user: "should feel like expanding"). */}
+            <div className={styles.dayBody} data-open={isOpen || undefined} inert={!isOpen}>
+              <div className={styles.dayBodyInner}>
+                <Stack as="ul" gap="16" className={styles.dayList}>
+                  {group.orders.map((order) => <li key={order.id}>{renderCard(order)}</li>)}
+                </Stack>
+              </div>
+            </div>
+          </section>
+        )
+      })}
+      {hasMore && more === 'button' && (
+        <Stack align="center">
+          <Button variant="secondary" size="sm" loading={loading} onClick={loadMore}>{loadMoreLabel}</Button>
+        </Stack>
+      )}
+      {hasMore && more === 'scroll' && (
+        <Stack align="center" ref={end} className={styles.moreEnd}>
+          {loading && <Loader size="sm" label={loadingLabel} />}
+        </Stack>
+      )}
+    </Stack>
+  )
 }
 ```
 
@@ -77619,6 +83232,112 @@ export function Reveal({ show, appear = false, space = '00', align = 'stretch', 
 }
 ```
 
+### `src/shared/ui/RollingNumber.module.css`
+
+```css
+/*
+ * RollingNumber: one clipped line, each digit a reel of ten lines moved up by its digit (a tenth of the reel each).
+ * Inherits the font of the text around it. Tokens only (motion from L3).
+ */
+.number {
+  position: relative;
+  display: inline-flex;
+  height: 1lh;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+
+.digit,
+.sign {
+  display: inline-block;
+  animation: dropIn var(--l3-motion-duration-medium) var(--l3-motion-easing-decelerate) both;
+}
+
+.digit {
+  height: 1lh;
+}
+
+.reel {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--d) * -10%));
+  transition: transform var(--l3-motion-duration-long) var(--l3-motion-easing-ai-pop);
+}
+
+.reel > * {
+  height: 1lh;
+}
+
+/* The plain value, for screen readers (the reels are hidden from them). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A new leading digit (or comma) drops in from above. */
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digit,
+  .sign {
+    animation: none;
+  }
+
+  .reel {
+    transition: none;
+  }
+}
+```
+
+### `src/shared/ui/RollingNumber.tsx`
+
+```tsx
+/**
+ * A number whose digits roll to their new value (an odometer), for amounts that change as the user types or picks
+ * (8 Dec, the user: the claim sheet's "+₹5,000 free brokerage" jumped instantly).
+ *
+ * Give it the formatted text ("₹5,000"). Each digit is a reel of 0–9 that slides to its digit; anything else (₹ , .)
+ * is drawn as it is. Places are matched from the right, so the units stay the units when the number grows, and a new
+ * leading digit drops in. Screen readers get the plain text. Reduced motion: no rolling.
+ * FLAG · L3 gap: no animated number in L3.
+ */
+import type { CSSProperties } from 'react'
+import styles from './RollingNumber.module.css'
+
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+
+export function RollingNumber({ value, className }: { value: string; className?: string }) {
+  const chars = [...value]
+  return (
+    <span className={[styles.number, className].filter(Boolean).join(' ')}>
+      <span className={styles.srOnly}>{value}</span>
+      {chars.map((c, i) => {
+        const place = chars.length - i // from the right: keeps each column's key as the number grows
+        return /\d/.test(c) ? (
+          <span key={`d${place}`} className={styles.digit} aria-hidden="true">
+            <span className={styles.reel} style={{ '--d': Number(c) } as CSSProperties}>
+              {DIGITS.map((d) => <span key={d}>{d}</span>)}
+            </span>
+          </span>
+        ) : (
+          <span key={`s${place}${c}`} className={styles.sign} aria-hidden="true">{c}</span>
+        )
+      })}
+    </span>
+  )
+}
+```
+
 ### `src/shared/ui/Sheet.module.css`
 
 ```css
@@ -77676,6 +83395,15 @@ type SheetProps = {
 
 type Publish = (id: string, sheet: SheetProps | null) => void
 const SheetHostContext = createContext<Publish | null>(null)
+/** Where the host draws its sheet (the phone screen), so a second sheet can stack over it there. */
+const SheetContainerContext = createContext<HTMLElement | null>(null)
+/** Inside a sheet that holds a form: a sheet opened from it (a picker) stacks over it instead of replacing it. */
+const SheetStackContext = createContext(false)
+
+/** Wrap a sheet's content in this so the sheets it opens (pickers, alerts) stack on top of it (L3 allows two). */
+export function SheetStack({ children }: { children: ReactNode }) {
+  return <SheetStackContext.Provider value>{children}</SheetStackContext.Provider>
+}
 
 /**
  * An L3 bottom sheet over the screen.
@@ -77687,8 +83415,9 @@ const SheetHostContext = createContext<Publish | null>(null)
 export function Sheet(props: SheetProps) {
   const { interactive } = usePreview()
   const publish = useContext(SheetHostContext)
+  const stacked = useContext(SheetStackContext)
   const id = useId()
-  const hosted = interactive && publish !== null
+  const hosted = interactive && publish !== null && !stacked
 
   // Hand the latest content to the host on every render; take it back when this sheet goes away.
   useLayoutEffect(() => { if (hosted) publish(id, props) })
@@ -77696,6 +83425,8 @@ export function Sheet(props: SheetProps) {
 
   if (hosted) return null
   const { header, children, footer, labelledBy, label, className, placement = 'bottom' } = props
+  // Opened from inside a form sheet: the second sheet, over the first (prototype only; the board shows the first alone).
+  if (stacked) return <StackedSheet open onClose={props.onClose ?? (() => {})} header={header} footer={footer} labelledBy={labelledBy} label={label} className={className}>{children}</StackedSheet>
   return (
     <>
       <Overlay open className={styles.scrim} />
@@ -77725,6 +83456,7 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
 
   return (
     <SheetHostContext.Provider value={publish}>
+     <SheetContainerContext.Provider value={container}>
       {children}
       {container && shown && (
         <BottomSheet
@@ -77742,7 +83474,169 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           {shown.sheet.children}
         </BottomSheet>
       )}
+     </SheetContainerContext.Provider>
     </SheetHostContext.Provider>
+  )
+}
+
+/** The element sheets open in (the Screen's SheetHost), for a sheet a page renders itself (e.g. a help sheet). */
+export const useSheetContainer = () => useContext(SheetContainerContext)
+
+type StackedSheetProps = Omit<SheetProps, 'placement' | 'utility' | 'onClose'> & { open: boolean; onClose: () => void }
+
+/**
+ * A second L3 sheet stacked over the one already open (L3 allows two; the stacked one's header may show a back button,
+ * BottomSheetHeader `onBack`). Render it inside the first sheet's content. Prototype only: the board's static sheets
+ * show the first sheet alone.
+ */
+export function StackedSheet({ open, onClose, header, children, footer, labelledBy, label, className }: StackedSheetProps) {
+  const { interactive } = usePreview()
+  const container = useContext(SheetContainerContext)
+  if (!interactive || !container) return null
+  return (
+    <BottomSheet open={open} onClose={onClose} container={container} header={header} footer={footer} aria-labelledby={labelledBy} aria-label={label} className={className}>
+      {children}
+    </BottomSheet>
+  )
+}
+```
+
+### `src/shared/ui/ShortcutCircles.module.css`
+
+```css
+/* Shortcut circles (ShortcutCircles.tsx) — the Stocks Home's V6 look (flows/stocks/components/Home.module.css, "Small
+   circles"). FLAG: raw mix / shadow values, as there (L3 has no coloured elevation or edge wash). */
+
+.cell {
+  --ring: var(--l3-content-accent-us-stock-default);
+}
+.cell[data-tone='in'] {
+  --ring: var(--l3-content-accent-success-default);
+}
+
+/* The whole cell is the tap target: no card of its own (Figma 6754:62886 has none), rounded so its press layer isn't a hard box. */
+.cell > .tap.tap.tap.tap { /* beats F&O Home's .flatCards ring on clickable cards */
+  border-radius: var(--l3-radius-12);
+  background-color: transparent; /* colour only: the `background` shorthand also wiped L3 Card's grey hover layer (background-image), 3 Dec */
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--l3-spacing-08);
+  padding-block: var(--l3-spacing-04);
+  text-align: center;
+}
+
+.circle {
+  display: inline-flex;
+}
+
+/* Figma 6754:62886 (24 Nov, user: "copy this exact design"): a 40 disc on surface-primary, a 1px subtle edge, a very
+   soft glow; the 20 icon centred. FLAG (L3 gap): the 16 glow is a raw value (L3 has no such elevation). */
+.disc.disc {
+  background: var(--l3-surface-primary);
+  box-shadow: inset 0 0 0 1px var(--l3-border-light), 0 0 var(--l3-spacing-16) color-mix(in srgb, var(--l3-content-secondary) 6%, transparent);
+}
+
+/* The 20 icon (Avatar's icon slot for a 40 avatar). */
+.disc.disc > * {
+  width: var(--l3-icon-size-20);
+  height: var(--l3-icon-size-20);
+}
+
+/* The icon's colour is set on its own wrapper: L3 Avatar colours its icon slot itself. Artwork (an img) keeps its own colours. */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--l3-icon-size-20);
+  height: var(--l3-icon-size-20);
+  color: var(--ring);
+}
+.icon > img {
+  display: block;
+}
+
+.label {
+  font: var(--l3-text-label-12);
+  color: var(--l3-content-secondary);
+  white-space: nowrap;
+}
+
+/* look 'mini' — the Stocks Home's V6 disc (flows/stocks/components/Home.module.css, [data-look='mini']), copied so F&O
+   home V2's shortcuts match it. FLAG: raw mix / shadow values, as there (L3 Avatar has no tinted edge or coloured elevation). */
+.cell[data-look='mini'] .circle {
+  position: relative;
+  isolation: isolate;
+}
+/* The 1px edge outside the disc: the market's colour at 30% at the top, fading to the surface at the foot. */
+.cell[data-look='mini'] .circle::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px; /* 1px edge */
+  border-radius: var(--l3-radius-full);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ring) 30%, var(--l3-surface-primary)), var(--l3-surface-primary));
+}
+.cell[data-look='mini'] .disc.disc {
+  background:
+    linear-gradient(to bottom, transparent, color-mix(in srgb, var(--l3-border-light) 20%, transparent)),
+    var(--l3-surface-primary);
+  box-shadow: 0 4px 4px color-mix(in srgb, var(--ring) 4%, transparent);
+}
+/* The 24 art centred in the 40 disc (L3 gap: Avatar's icon slot is 20 for a 40 avatar). */
+.cell[data-look='mini'] .disc.disc > *,
+.cell[data-look='mini'] .icon {
+  width: var(--l3-icon-size-24);
+  height: var(--l3-icon-size-24);
+}
+```
+
+### `src/shared/ui/ShortcutCircles.tsx`
+
+```tsx
+// Shortcut circles: the Stocks Home's shortcut row (Shortcuts V6, Figma 6662:8516) as a shared part, so every home
+// that has a row of shortcuts draws them the same way (23 Nov, the user's call: F&O Home's shortcuts "same as the home
+// page"). Four across: a 40 disc (white easing to a light grey, a 1px edge in the market's colour fading out, a very
+// soft shadow) with a 24 icon in the market's colour, its name under it in secondary text. The whole cell is the tap target.
+// Built from L3: the disc is an L3 Avatar (Type Icon, 40), the tap target a flat L3 Card, the layout Inset + Grid.
+// FLAG (L3 gap): the disc's wash, edge and shadow are local (L3 Avatar has no such look); the Stocks Home still draws
+// its own copy (flows/stocks/components/Instruments.tsx, look 'mini') — move it onto this part when that flow is next touched.
+import type { ReactNode } from 'react'
+import { Avatar } from '@l3/components/Avatar'
+import { Card } from '@l3/components/Card'
+import { Grid } from '@l3/components/Grid'
+import { Inset } from '@l3/components/Inset'
+import styles from './ShortcutCircles.module.css'
+
+export type ShortcutCircle = { id: string; label: string; /** A 24 icon (L3 Icon); it takes the market's colour. */ icon: ReactNode }
+
+/** `tone`: the market's colour for the icons and the disc's edge — `in` green (Indian markets), `us` blue (US Stocks).
+ *  `look`: 'plain' (default, Figma 6754:62886: a grey hairline edge) or 'mini' — the Stocks Home's V6 disc exactly
+ *  (flows/stocks/components/Home.module.css, [data-look='mini']): a 1px edge in the market's colour fading to the
+ *  surface, a faint wash and a soft shadow of that colour, a 24 icon (the two-tone art). */
+export function ShortcutCircles({ items, tone, label, onOpen, look = 'plain' }: { items: ShortcutCircle[]; tone: 'in' | 'us'; label: string; onOpen?: (id: string) => void; look?: 'plain' | 'mini' }) {
+  return (
+    <Inset paddingInline="16" paddingBlock="00">
+      <Grid columns={4} gap="08" role="list" aria-label={label}>
+        {items.map((item) => (
+          <div key={item.id} role="listitem" className={styles.cell} data-tone={tone} data-look={look}>
+            <Card variant="flat" padding="none" className={styles.tap} onClick={() => onOpen?.(item.id)}>
+              <span className={styles.body}>
+                <span className={styles.circle}>
+                  <Avatar size={40} className={styles.disc} icon={<span className={styles.icon}>{item.icon}</span>} />
+                </span>
+                <span className={styles.label}>{item.label}</span>
+              </span>
+            </Card>
+          </div>
+        ))}
+      </Grid>
+    </Inset>
   )
 }
 ```
@@ -78157,7 +84051,9 @@ export function TextKeyboard({ onKey }: { onKey?: (key: string) => void }) {
   const [held, setHeld] = useState<string | null>(null)
   const release = () => setHeld(null)
   return (
-    <div className={styles.keyboard} role="group" aria-label="Keyboard" data-surface="secondary">
+    // A press anywhere on the keyboard (a key's edge, the gaps between keys, its padding) keeps the field focused, so the
+    // keyboard stays up (29 Dec, the user). Only the keys type.
+    <div className={styles.keyboard} role="group" aria-label="Keyboard" data-surface="secondary" data-keyboard="" onPointerDown={keepFocus}>
       {ROWS.map((row, i) => (
         <div key={i} className={styles.row} data-row={i}>
           {row.map((k, j) => (
@@ -78348,6 +84244,263 @@ export function TransactionListCard({ title, icon, status, amount, when, onOpen,
 }
 ```
 
+### `src/shared/ui/UsBanner.module.css`
+
+```css
+/* US MARKETS banner (teammate's design 9001:3). No L3 banner component: a card-like button from L3 tokens. */
+.wrap[data-inset] { padding-inline: var(--l3-spacing-16); }
+.banner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--l3-spacing-08); width: 100%; padding: var(--l3-spacing-12); border: 0; border-radius: var(--l3-radius-12); box-shadow: inset 0 0 0 1px var(--l3-border-accent-discover-light); background: var(--l3-base-hue-blue-900); color: inherit; text-align: left; cursor: pointer; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.glow, .glow2 { position: absolute; pointer-events: none; }
+.glow { top: calc(50% - 76px); left: -106px; width: 216px; }
+.glow2 { top: calc(50% - 14px); left: -46px; width: 216px; transform: rotate(11.73deg); }
+/* Flag picture: static still of the animated US flag, tilted, bleeding off the left edge. */
+.flagWrap { position: absolute; top: -15px; left: -54px; display: flex; align-items: center; justify-content: center; width: 151px; height: 106px; pointer-events: none; }
+.flag { width: 138px; height: 79px; object-fit: cover; transform: rotate(12deg); }
+.copy { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--l3-spacing-02); min-width: 0; padding-left: 58px; white-space: nowrap; }
+.kicker { display: flex; align-items: center; gap: var(--l3-spacing-04); font: var(--l3-text-heading-10); letter-spacing: var(--l3-letter-spacing-ai-caps); color: var(--l3-base-hue-blue-400); }
+.status { display: inline-flex; align-items: center; gap: var(--l3-spacing-04); margin-left: var(--l3-spacing-04); }
+.live { color: var(--l3-content-accent-indicator-up-default); }
+/* Coming soon: a small light-blue tag on the dark card (27 Nov). */
+.soon { padding: 0 var(--l3-spacing-04); border-radius: var(--l3-radius-04); background: color-mix(in srgb, var(--l3-base-hue-blue-400) 20%, transparent); color: var(--l3-base-hue-blue-200); }
+.closed { color: var(--l3-base-neutral-charcoal-400); }
+.dot { width: 6px; height: 6px; border-radius: var(--l3-radius-full); background: currentColor; animation: us-pulse 1.6s ease-in-out infinite; }
+.headline { font: var(--l3-text-heading-14); color: var(--l3-base-neutral-charcoal-50); }
+.sub { margin-top: var(--l3-spacing-02); font: var(--l3-text-description-10); color: var(--l3-base-neutral-charcoal-400); }
+.arrow { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: var(--l3-size-32); height: var(--l3-size-32); border: 1px solid color-mix(in srgb, var(--l3-static-white) 12%, transparent); border-radius: var(--l3-radius-16); background: color-mix(in srgb, var(--l3-static-white) 10%, transparent); color: var(--l3-static-white); }
+@keyframes us-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+```
+
+### `src/shared/ui/UsBanner.tsx`
+
+```tsx
+import { Icon } from '@l3/components/Icon'
+import { msChevronRight } from '@l3/icons/material'
+import { useUsMarket } from '../marketStatus'
+import flag from '../assets/us-banner/us-flag.png'
+import glow from '../assets/us-banner/us-glow.svg'
+import glow2 from '../assets/us-banner/us-glow-2.svg'
+import styles from './UsBanner.module.css'
+
+/** The banner's strings, from the flow using it (each flow keeps its own copy.json). */
+export type UsBannerCopy = {
+  eyebrow: string
+  live: string
+  headline: string
+  sub: string
+  soon: string
+  soonHeadline: string
+  soonSub: string
+  closed: string
+  closedHeadline: string
+  holidayHeadline: string
+}
+
+/**
+ * "US MARKETS · LIVE" flag banner (teammate's design 9001:3): F&O Equity home under the quick actions, Mutual Fund home
+ * under the holdings. The whole card is one tap target → US Stocks. Follows the prototype's Market setting (US market):
+ * Live (green pulsing dot) · Closed / Holiday (when it opens) · Coming soon (blue tag, no dot).
+ * `inset`: 16 from the screen edges (default); off where the page already brings its 16.
+ */
+export function UsBanner({ copy, onOpen, inset = true }: { copy: UsBannerCopy; onOpen: () => void; inset?: boolean }) {
+  const market = useUsMarket()
+  const state = market === 'live'
+    ? { tag: copy.live, tone: styles.live, dot: true, headline: copy.headline, sub: copy.sub }
+    : market === 'soon'
+      ? { tag: copy.soon, tone: styles.soon, dot: false, headline: copy.soonHeadline, sub: copy.soonSub }
+      : { tag: copy.closed, tone: styles.closed, dot: false, headline: market === 'holiday' ? copy.holidayHeadline : copy.closedHeadline, sub: copy.sub }
+  return <div className={styles.wrap} data-inset={inset || undefined}>
+    <button type="button" className={styles.banner} onClick={onOpen}>
+      <img src={glow} alt="" aria-hidden="true" className={styles.glow} />
+      <img src={glow2} alt="" aria-hidden="true" className={styles.glow2} />
+      <span className={styles.flagWrap}><img src={flag} alt="" className={styles.flag} /></span>
+      <span className={styles.copy}>
+        <span className={styles.kicker}>{copy.eyebrow}<span className={`${styles.status} ${state.tone}`}>{state.dot && <span className={styles.dot} aria-hidden="true" />}{state.tag}</span></span>
+        <span className={styles.headline}>{state.headline}</span>
+        <span className={styles.sub}>{state.sub}</span>
+      </span>
+      <span className={styles.arrow} aria-hidden="true"><Icon icon={msChevronRight} size={24} /></span>
+    </button>
+  </div>
+}
+```
+
+### `src/shared/ui/assets/app-update/playstore_dark.png`
+
+```tsx
+�PNG
+
+   IHDR   �   �   ��   	pHYs  ,K  ,K�=��  iiCCPDisplay P3  x�u��K�P�O�R�:�2�C��
+vqh+E0T�S�~	m|$)RqW)�X�Yp��TpqpDݜ:)�hxޗT�"����8�s�\�P+�(閑LĤ�Ժ�{���S�f���,
+��������O�YM�v�O\��.�v�S�]՟ɚ���A�����m�	�%1h)���ǂ�.�;��d���X�
+j��I,�;�|��e����ޟ�W���Q�a&�PQ���ӎ?�-rW`P.�,�DI���Сa2qAꐸs�~���mm��mp�/��B8������x n�L5TG���r��	0���(�a��!w{�{��c�v��#�����+�)j�1)O>   tEXtSoftware Figma���c  WDIDATx��	�n�U���zx�-��zЄal��-�@����Ė��2�X��Ja;�8qWB�]I �q��*$qU@�*�&vD&A��IHn3I-��������5|k�������{-������s��������k�s�����Ͼ��ѵ�+.�~��F�ꃀ<��������=��'w���[kO\�r�O��k��mJ�۔^����:�U}�9 �i�'�I�����/�^�q:s�. U}�*^���\MO�P�D<�����'q�̀z�󴑞�A�{?��/{��n��z�{|��o���q���vz�5��[a�[�E_��I������<��c�<v��z�@}���5r?~ډ�t郸���@�=����p�>�҅^��������9��v7��������V�2�POR݁��o�W��Q�������Y��z���=�|����C���'�H�{?��_��8E:5PO
+���~����;�s#���������k��|J��
+��O���P��P������9�s4��y_��7��aO
+�����G�@:��'~�/�|�w�<=����>�oŽ/���e�c~��~�L'�#_�3��������'��v���<y�]���@zj�z�q��8A�M��I�o��s���}��o�g����=����U;W��q 5� -~�s� =OǤy�r���p����ye�@���7��7�K?�޿v��tlz���n<�������C�Ԧ����ͱѫ��8O��$�?��.�4�9Ī������kvH�ֹ��ϔ~���I�ly�������[��;TiG{/���w����t�4���Xu��u�ӿͦs��?��t�N���ӇX��g��{�:��}���7=g��t��CV[IZ���������[�����y��4�\]�Ct{�D��z���M�<��[IW}/ٽj�O������:~��/�o69O��n|bL����_5�T��j��ѥ�<��[M7>�+{�]��v;���=���ρz�n=�)����9����ti��G"k�<5P��y:�4�SO���gx����ޖON~l뜟�2]3��\�y�}�ӆQ[�Z��� ��{�����������2l]�Y��t��iŨ��� )�w���7��1�cJ�)�h���+@?�(w��`Dzƽ�����{��ӂQG�J�9xP�^N�� �bLj��Bm���h)�py�5p�W,�J��}�Uϙv;�1������� ;8�[� ]�hǗ�(y7���|Y����|�݊5����p΃s��n��g98��v .�X��#�"��T��]l|d��th�*�9f�fͬG�G/cC{j�{q=,��uXO����mcT���T�i��Ŀ�ΉB���ڿ�H���/sH�{asI�����A��j�����@PI��X[]��{Y�y"�\���)PGs>
+�����fV�9�e�4�ǟ#�p�g�]g�a�{A���E��%�Yze,������OvN�#U!��yb�\����'	����s��S�����|ڏ�똉w �<���(`m��W���d���H�66˩^\Z͋��b�K�0���
+,������4�x���g�kp&�����g�c��O���>�mf�0�d��*c���ƴ�V�f�=O�o�#���ȴ�˟w�9zq��cD�ۭ�V�e��	*�(0�3��=�4���q00��5(5V���='�z�Ε���� ���{b.���}]�"�|���3iin\)���lu	�l��%��:f�a��.g��*Λ,�*�D��Cg�k���)W�w�wR�K�{�C�z�2(����J�_e-�lZd�iFeAG����8]߿��>Ș\0�H13��k���C1B}٨�:\�-�嶫ێM��� r�$���ԕ���o
+�m�e�LN7T
+����Y�9�4M+PƠ�����>��c�Y9̣��:���o;�EYR���[�vI�)%�/����`�ː�t0M`��lqn
+��@.d{@��E��ڠ1cz����.��)8��D���bT쾟j6?q��Km��ELT6�`���0�@.}\��Z��"
+o{�|��M�/�"��m+�C貿P�hƫ����Al$u��`n�"��������ė>l(�V7���놬d���jBV�x��ٕ��y���ϴtK@M��~�9�,��O&"��U�l"��� �}A� ����T�ޭA�W�|V:)���V���%0E+��"���X��-//�������0��<Pu���A�+2���nm�x���_>�琡!��ܔ��[*OPS�%I��p�����8[a0X�<ُ-��3	��
+O��0�P�|+��킩�d�� ������9R�:��� �`���T+@�|i#�}?�nLҔ'U2ԥ�G�Ra�>5�����l�bǧ[:1�.�P��5AL��q!����x�,v���H	1{����ea4Y�����I��uTh��r-rx�+�GWFB�}�U{�FH�$K�X�V��e�|�O�trFu���Y�a� 릖�*t~`lHaO�#���
+s<6a�t�� P�M��T�uE�Y����j�LX8�K~�}�����l�כ��<yE���t,P�-L:����Mo������&p� Z�Օ��l��&1 B�����0�B���uh����$ �a6�2髙(�3��n9��h#d��ݘ$�"%li�4�-�<�`=����43ji�xش���mZ��Y�L����td��z�m�Z���s��|ZjK,��xj�����Y��&rK��mm�[�D5(�����"D#<$��-��P�$5G��⛈8}:���2��A�M�)��$�5�_;�}t��9�����zD��c6�uHK��K�����7��4�㠕cjyE7�Ѕ���#5;(��j�l�����.�����	L���R��tI'bTA5!�2�{��AOV�)XA=�1'j8%�|ݰ�^4���&4��5�͝=�p�A�f�I��TX�����s+Y�ZjC���/���B���
+�Ŝ�&I���Ų��t"���̡��+���4�ZKv��n[NƼ��>��#�7��VF��yxZ�Nv�M�9�je�"���w�1ż������S�j��W)y�?;L͔���7$�
+�Cϊ�z"�����V$G���$T�����D/Q�<�����l\W>`[�ԏ�-�&X�c�OG��1'j�r����j��5*�%��tBa���`i�ϝY<��	�'gV���9gV��݉t���09*`��a�կ�|n>B�!5�}�v0�b���j"]o�[r�0�a5�P�XfV,�v�@<�\�Q�Wk�X@5G-��g\� [��9�����:;��Վj��_V����_�~��8ز�z������/���j�4�ܮ��Ny�2�V�o�r����(
+ى�Ym}��6�Vn�ȁ��HLX�)k�ې�2��pM^΄�a�,qX���	�^w����Ƶ�u;���IeG:J����KWE����N���5-��Es2Q�R�fgI4=v�{=��Bm!�n���&�̲�gf���ZF�;���B�Y�����-��1/�f `s��7k���*)���n�Y�����㇟���hc������NϵJ�d�O�|.��j`���*�3�$����k&!s��B�Jn�+U���
+�*�=a�K���d+aB�t ��.T S]ʋ#h%�/�B����i���݅&wg�N�29H�l�U�\�ECcR�MYS�s��qЮ��X2'sRn������/VB��%��Y�X�޼�E�޻D���Miw����K�� #����kc0��� z���DK���Q'��4�-c��'Z'O�,�unTax��#3�r桼�6�Ĥ��Eb�$f���P��DaK�+���F5�a-����X��Q0�tZ�e�2���I#@�e\v��"J]X����맹sZ����s���Dk/P�8R<՝�,{�>�(�o��1�LǱ�D�1'hU� �����9�}��q�C�-����\���h�`[I�ݟvS��Y.avEJS��R�=_{�B��0sڒ��ɂI�@��I~iۤŷ\�(90���*�F�>�y1f2(6�ɭ���Jd��.���n��>9�|<�Ź⬛��`HK�e����7��_������W~�i|�_������B%�/-f�<���)	sYjX*`b�Zr�]Y�b��D���}��-����ե�R��G`g�� -c]�;#f��h�k`B�����ud"��l�<��r}\N(�^xļR'hT]��Y��݋W��?�cы�J?�yxٟ�=x�_�<<�_�7>v�LP�D���4�e+U�d�3���������+��\c�(w.������E���8�5@Ջ�ȫ�2��c��v�Z���!���%�(��Q##�;������]M�(���� ������ �t�.��z�u;о�>|����g�=}�H�z?gvm��ﻦZ����� �J��k��̄�]��XNlD�%ZK�Օ��+$Q��k����XU`v�]��ͦ��j��u��	le4� ��p�k*M6ƪVAzɸ*PkD�M��_�; �&��K^����ȏ=�O����i�O�����GpkZ���iw�sS+ֲ�[%-�*�^��et@�� -͎�Am(�e�1S�����u�`�x�ͤcwO� X�<:w���%�o��;�5�8�S�d�� ;p�����}����/}	n&�L�ү������K�����joG0�K�U���`@�2R��ՙ�u�k5:����a�H����'N�ƨ�]��rͧ�t�F'�VV
+3ډ�)��U�S�c�*�1M2[�/��yI1(k�{�5�#�v®B7��t�ho4<�^�[M3`Ƿ})^�'�p�.� �-���e@�݁5�`
+� W�e`�[B!���8_�J*cH�v�Xf3�(�H������e8�%�s+頏j.�>��ّ���;]�C�뙵��
+�-	���¶����V���?��H����s��k��?��^���K 6bx!�i6�դ|���XZb\�wA1�����:]�v4�#��g��Z�4}dŠ\1n&��牔�f���T�;�>*�sc�Xa�d�Kh�}߇�������)�j������|<��G���������2�m��r���t7L_	�<��ӧ�2�|�\޲�;O�!Ĭ�<���*~��R*�^�gi����\�
+E�=#bJv�~ꁷK{�Pn����SɬYTV��(�th��rC#��}���R�L$4��4����uNw� ��7�/~�.~0@lj�׬Mm`�v�>edX�1)̻�s�(,r��cB,��+�6Q�5.k/�}�l�eU���R�(�0>���s��k��Z�*I� ������q�ALH`�CZ2 [�[�q����y����S�ǯ�������f�Z�US�۲U�Dә"�y8W����xЄ�h7����3qk���:���%��PF_��]�h�Rns�}s���K���I�Yqh���z�Q�L`Ӂ
+�,_V���@���E�v�uN�3���Q|bا�l�̞ۀ��c	�	�_������Q�3/�"������z����"W&=�0��<�{�<�b� ���o���z�'�����̼�ɘ�v�?5rs�.��K$l����ɋM6�2���˿g�fw࡯�<����E�Q�>� 7ً�����ɯ/a,R��aD9�ț+����|I>��$��I(x����5#���z�Z����M-/�Y+�wq�U���l�E�&���
+H%}${��(��������W�v�v�����/����%��s�5̿D���î!f�!"�X��s!�@~M�M��S�d4�$�kճ��dt7�4� P5�$~cP�b��e�*��V%�!�]�1W)�-��8)O��X�P��5�������nX���P_��|ѣ�&G������9y�Xk��Y���"���$G!�s�,�[��I/,,�j���H���le��vf�Z��;��O��]e\���\G>��l�K6�DF��`_!0'��}���p+�	�^x�x�� ��W��K��'��g�U�O����	N���-�5\�IR�^��ߍƣ������c
+�A���3a�H�g�^E�7:/S���2�#�4VNꟁ�ʰQ�W|�Rj�]@ʱ'�	�����y��[;w�?�B.PZ�Qq����'`^��$��l)ȇ��9�� ����k�Q��}r��doZ�.�U�O�If�M����>IC�`���df���[��`⑾+��o2����x����>ܷ�c;�D�7o�N0&��7]�e�0Fu�c�-� ����G[���|G%�̺��]�JFR���[�_�mp�Dr\l(���Τ�% ��MB{7�S��ΌT .��B �Ay\r����v�ދ|����_����`D�c��[�{䦿3��6��}�ֶ]���"e[a�QA�����찠0|����k} �x�v����NEsA��� �f?�~K����l&�T
+Ü<�I��鮗>������o�B���}Ğ�  �m��?`�{�-��V�Cu��H��Fqv��ݲ"#�c>/C��������>�z�pC��~B�C5L8���f̘��۹�d?ފ+ �� ���0n<|G�:���y1��߇G���V��}Y&�/�}f�.��7�'����V�rd����x�>���/Fha����T�*�h��Z��؜V��UIQW����}�}nA4Y��o�U��l��=x���.���x�C����/,;�P}YԽ�,X>�`?���`�k$���W��2����,��y X���Ũ�<���]�Z=��s
+��ɾ�����$�&tL�AA�� 6{8��AB��`��?�=��{>���@����'�o��W<�C�-1��/}^�XOS��@��䫊ɺ�*�论|]�>��H�P�Tl2����N9>�Y�J����)�{���dR�	�v�L�p���( �+4����D���Mw
+�3H���_-��ؗ]������_u�����`P����7�\��
+��CZD�i%��$S��?O���!A疗}b���j�Ȗ��['fײ��:�
+����@�?XW
+�������0�¨�n7X�@�if��k/������g_{#�Xd����f��l�������#�����|BD9Y�p��vͨ�IF*�����m�P9��L܀�o5�'Q� �ӡ���}����M�n����@�i�ۿ�2���W���IP��8IJ]'�@P�ٓ#UpK�� �0���$L�����z���4����]̬(�-̸�k%;�J���JJm�!I� \��x�y0��������IA��k^w�۷]·���p{ՈA=n����m%]��M����$��.�dm �n��o�6ke2�	�>@ U����[��� ��`^������q���ƪ�x[�T9(��������tV`�����A����+�������x�-�*B��Z�G#G;�Eښ<m��ǲ��(3&ު��NM�*�l���i��"�B7�8R���}�P�v�h� |d�Mz���#|)��1�:;�.�V�:��-��n5��!ŷ�5|�[���$�:�*�]��ZG1�	ݨ�F��X+�D�>���G����tNP���c��'���}69��7t�$I~e����
+��X�b�ɘ������sr��+Y�IgRN_�c�'��������?�$lN���7BV�� �<�-~{���X20�DD���N>Fc�����fJ���'M����h��­�Xh��$�!�}i=V�4�8M����)�z;@��[�po}�TX��f��sy!ĺ�g0��Sč%�,�'�.�IC�e֯Gx�mX��	!�l�+,���\�����
+<�3��I)�I.B�NCnH=���<Xo7H=�`���(~��V??W����e�x�ʖ�o��ʿ�y�b���$�i5�
+�e�R_�'�C��0��)���:qj��>�b6mm���^�.�8��)�z��7��K��K��AyB�	�&hs��n�-������t>��q��*2��
+:������;���	ocC6�R�@��!p�vN�iX�4H���]��?ط)�+��Q�T�!n�@�����3��p;Ur��(�2aɉ	e5럯�'S<�Z���2���xeI!�2/������fP�ɒG��w&�`}6@��կL���l����� Yֱa�+�ɮ�� /*F��t��GE�0���a+*�4�A��i8�˥����:sR=٠Z��O ���	�h��z������tN/X�3V�nI(V�2��Ȩ ���	�]KY��GµS�
+�,u��ڤ���C�=1-�g�b4#»�Ǟ�#��q
+� �z�O�*��I�M�0J-���{x��y�f
+0��.�#�7��~��<)�����R }07��z�7W������!<�?�&��֍��� �,��:�v�H)���T�l��P�Uē,Ȋk�(`��C�;�����������x��'/��R��o���b+�f�I�k���#0��D�!s0J(K��)�g5���r�D�#�:���)u��|nS#�m�������An�YZq��T���������M���w����wW�[X"6S�<����^�K�Ü%�^JPo�>IZoJ�b
+)]�8�Е@�h̡�NG�F�A)C���"�q�p��RO�X󣂿���*Ň,��`T�'%,[j�a?X<��Q�VVON'��@2���֫n����;>5ܚ����Y���&`4���SfH=�i�~�߼���JȈ�хBN|��u�S	�c�b>6�ק�P�:(t2RY-�r{dԣ���"���ߵ^)Ƣbi�+:�m隹6��f�{�q �t�����?�3�(�8T��d �)�k�R�ҁviW�0�a�=\�GÐ���V�R
+�u�ɱ� :_;�Ă��G%_S��Zg�aV��o?9iz�S�=H=�`��Η�v�O]|�;��_��1��BNt�������������a�A@�	`�uk<�-��N2b�|T_�����PT@��qI��ĩd򭑡�kf��t+�U*β�S�&+��-�UO�
+�����p�t���Y��C�Y�z�]���n��G�ٞe0��p,����AX��<j}���Kx�X�s[�2&uO0�R�$;9+�_�0�Q:		P��S���
+`�2ޘ������'@��'/H�%�>��y���r_�O��������o�7��ͤ���w���u~�}��u*8t�jm�$'|8�3��w�
+�s�?���ƤJin�O�&�b��V�� }��T7�zz��-���w�!�%���Ϛ���:gt�k7�,ӭ��ӭ��S��w�ؽ��'���f�k�l`�;$��U���`p��!�	�'B�¦S��g������?�
+��U7��jԷ*ȐPפx��o���/�m��g%�j��Q�~9�����zV �t3`}�;/�{~�">yi�Elŀ������q�r,�N� ����?������^n_�)s����5N�XV��|�*���[R���k�8��o]�!��g����L�+�J�o-�5H=���}�=���}�y�����f�yx�?�[���2���]����˯�݋urά�`�2�o�ޤ`|���S���v��}�=��72i1�q$-C����Ǡuv�i�n�x,&^����_:�����e�t� �t�O_i��~�y�[���>�֜���A���f�tI+h'���dJADYy�͸�#RZ�"+�Ç�}�r���D�?�;�}���}�Y���_��,�%��ɶ�À�:5�ß���yR?��WoGC_)i�������L�/c������+�_�����[����m���E�Z�.]y�Kpuw��/������|~�����ˠ���>,��Y^�>ժ�{�����n��#R��3�����@��T<�G. ���ۃ�na[+�J(ɜ�w]�q�Ĩypf����0�����.�BX�e��i̼o~���]�`�}w���Bw��Q!E5�(Bc<�h���ϟ�`wYn\}r�)R��Tc��EW����p�#�x1���
+�JK��ke��2�%�'�e���|�O��?�|���u/~�N�*������!�Q�	���2��(��o�>�t6�b?���ȍN����P����v�u�h��©�K	&��4 �c�������%]�����~Է���B
+=�>��a)u֔0�~�=��(�oe�PT@�U�ƒs�r<g_��3��UnO#'�7d��R�ʟ�����2܁t��yQ��X3ʵڷ�K^ϋ�݁��ɋ�壇��ֹ���ϑ&����L5�o������n��'ju�?*P��d�6���r�v�3���e/�C[�QtΥ2�����/7�.gBh_����D�1�CPbK Zf�B�Dr��1�����Ľ�z���C� �Z�t�"��I�Mv�E;p����O����ȯ�����NYq���ęNd�u�Ζ�'����Wpi���~�z��]�s��4cD�
+�n>�"]�/���N�r������Dl�ￍ�sB�kw{�x��:_��J�&�i?PY��}���s`����;�lc�k�(�M� Q�w��!�<s��+�v�(=�&Y�Y�'!�L����8������Y4eb1�����`�50����+;3�?_���iŴ=��)i�|�����9�ߑ���2�ס�LG��`�/���26�l��'��t�D�_Z��#O���i|��ѓ�0��.����:? ��{ۮ���K��L���	64�SV �'6ni �Q�`q<.����kd����!��?G���i�YX�GQ����/��Q����R��|�i<&5� ��:�};���oNS7ٻ�X����>�4)���)�q�Ք.�O0Մ����&X���MSe�i
+���"Y�̾���ꟼB'��Y��ƭpʳE��VCH֒i�&6bT u����!|+J�����;܊�Gz��ة���Ƥ C|p4L��H}��[�+ȣ3��>�2��������
+�.)�jD;M,���AJse��v���s�j�ٔ����8�@&�v;��Hk�RT#�A*Xa�
+��eP�J6�������R��ҙ'Hd�ƱuG���ݚ�=�h��љz �}��ϝ%������({��ڬ�Y�o,�欰�K6��}7����
+M���w_���%�x�<8Cw��9V������[~��;����W�囊��66�y�n������tdu���p�TS�}����-����z;F�2�뇵�j��8�K�/�2�g���Ϊj�.HDp�ּ8��^������{��ג��w�+��}dܔ�9�I,:#e2�K�$�!�o�h���^�9}�eP��dc�?s�����
+�u�,lz��ߗ�}����|L@�s�q��޿;�����\��˓�?����~;;����CN���	���)·� r/��]�h�F�s�{��S�}�����8
+۬2��(�`�ϰ֕t�~�0P��*�P���e��)fܮ9��B�8*HxBy�����PR�����i
+�@�2aB��V�@����/��R8e�� ��Ҿ{���Aޏ=����G��kWw����	����@�Y$G��N��f�X^�;:�y9������>S7��"��'6%J�;\C��{(����+��c#���~_B������2��f�ˏ�|@����q��)��2��?Mv^��%^�B0K�-54܀���wt�'j�\��в�#�xt��>���PAS������5i�6�p�������R<��ե�,�<�n~��g:r�l��*-BI��iʽ�uV��8�{6�
+�)��l��謭S�l�O"|��CS)`��`��*UL�i,;(�g.�]=7�����Q��aJ+lE�y
+����!��wq_'2�w�'wß���&�?O/˝�����\}ԋGW���x���g0�V�z��'�����P�8��w������2X΄���5���]VG5����QH�Й.}�)��(����L���� 1>M
+��x�i��-�>D�ZVP� #��{�)⨚b�5��nEy�1#.��T������T���P�K?y���`	��]9�k�)!o��Rv��{�?��߁��K����dO��[|TM��h�K7�������~�����p�C�fe��Aׁ�B��^'3ӝ	m(��,w �������45���7vf�x�<�G���x	\H�9~�W#���7f�g_�tS��2�J��+S����\��L��Jy|dU���&�/�G��l��M�l5���)�:9k�_r�U/�9c7��:3�x��G.�fߍ���X�J^�����1����w�;�d�z�a{&EY��������ľɈ�&�(`�0ґoTc�`�p8K讀b�h2�L�V�C�"��$�X(��i�Fy����`�`��Y�f���a���5����)�B�����E�&�`w0�� \�|�@�Ny��sv#���L�l��Ό��2�ҽ7.�M�n<|��8�ɛY0/��U�C5IY(�;*�ѝ��4�+��gOpN���X���$<H�j�`)�\-�Z�~��^GS�Ϙ��-�ouBlQF.؎�$�����^�f� '���em�;�h�_����LY��bj�� k�-#6^��?r��/���I�/�{e���M�4@�]H���~_���C�?�|)´�1���`��>>��Ǐ^��k�V�:c�ɔ�Uc��-�ΎȉFL~��{S�T��߈���?l"�D����;����կ��: ��G��D��u~���O���"c�[�=T%s��9���lF�3Z��q�,��o\64sVꝵq�})�]�B���4<C#~�?��., z��48@+��bwi���������n慘y�3���26'�������:�>qΰ'��8C�\�dM%�(A �@�dk�M���`��o�8�Ő�q�^�,�$S���-�-:�p�Kg�rs8�:����Op0�b���6�4�7w� 8�?�˲��&c���
+GoClµ�J�����\9��"�C��������/]���_��S;&�b��GG6���O7�ޏhC�3����o20BI�M��CT�J�D��:)b?��w��L�'�����W�:PrQ�w�Mng�IQ|�d�Δ1q����ઓ�����o�Oז�X\�q�6?�9࿀U'[[7yl����'��+8L�g|���:�JX+�_&�2��5#b�����|�/�x!꒴�0��0�����O\՝?�{4�����O���[�tJl��λ��u|��F��El�ʄi��t�:.��S��Կ7;��T���Ͱ��帢p|5�2w
+- KS=��/9v`}��l����.|H���@��k�/�9�$�\ɯ�d�<P0�4XHP�an������gn�w5���,�FaY(�����k�uE���2؍��-�6�1�O��1X��;P��z�e.�c�QE����l�>�6�"S�-+X�h�:�$_�|�a�O� ʔ�0o��.�l����G�2w��/6Z%�N��]1��<�g�̸��oT^+�H��7;�b�o�؝����7>q_����O��>�3�y���,4�q0w�9�&s� ���F��܁��|�?�Z�<=E�Mp��R[���oW���8����x!�/)����l��$zdʁ�h
+q�x:PC��k>�0�σ`�R� Jy��FEVN*��Y�`Q]�K�����B?��;�ď|�:~������^q7B&�u￮��]L�׮O�K���e�+��N^�FTa��ɸd�PQ bp�Y����eL��M--%�?���o�'�P�b-z}���y�L�W(.��|)�2�w���ߕ��6�e�����A�Z*Eg���,��6��&�fC��6$&`�ŏu3���ExS�Sg,S����;�������u�y���S��w%�@��� �u&�� g�� ;����Fg�i�b&1��}ͼ���V�R��ɞ��ū�OK�(&�40��/1���٢_���ױ�h/.�е�����C����+��J&͜k9��l�H1�������YHU����划	
+�G�.�fRt�{�����jM*�3]㝰OM),��id����Q���8T�3�X��˝ά�jQSj���J�M��B�k���YQ��)`m��b3
+�JV����h~L�0*�QdP�'��2�!�zq��9�st0�k�R.1Z�n��B�K�t��R:�������Y���r�g��63��	<�e�|t���1���=W�T�H(�u����־�a7��㠣M��B��p9�h���Z� V':f\'�r|I:�qz��>n�R,�(O�k;B�G�����lU�q9�B�T ?+��L�F2��w�j'(|C>hp������Pf��p��D������~Ӱ:��T-O�=���כּ_�������J��zY\u���.��e�%�O �8��b1RuKr�A�q#Y6̸�E�i��4LhC
+,�*8�2%���Y�x�+���|�'��_�̩O!,�b��:k�_�ZyK��T3I�&(��Y3���IpS�E�R�ub���`J�prO��n�����|�#�.N�y�`�-�
+T�L�(����L���Kc㇬̯�A��q95�r�$oNV�vc��M}� �VB��g�`�])��X����Ӕ+T]!�3�ܡ`Ez��C��3���Aa[�o�a�9u�������2g%��uo�򪑳��`�fyGQF�4�|���m�`eg���M��W�z��`�d�R�K="��6k�_M��w$�$ƣ���`\�E�̲A:����H(u�NiZ��Q=���c��c�=�j��.��RjG�?f����[+��ڤk�a�`nX@߫# ڪ��Ù� ��6�`�:��Z;�3������0ͼ��m!ά�v�0sπU�֊�����o����1!�I��;LZRu�ޯa��q5�!E��A�[63������y�&�m�SsЙ�����y_�Qó�X.t�Z^�[ /��(&(���`]��4�QO�yg*1��0�Zx�GG9��n"�A���D#�N���6x.~^��T��GQ^�B�`��c:�V��=�U�6H��+��L�ʉ0�����3�f��BN5dxr>pt��^�}�;7S�th�����Ac���<1�``�(�Z�.���V�y���Z�-^w2�k�q������hS��Y1ڣ9Y��y�
+�}���M��%�M)�T�������l�x�bX?-��>���n����՞BL�8fU�J8y��'Y����,QV��/'T8n?��u��=��������gN���t�$</_|�K��X�U5L��^<OSiZ�U/��D�fm̽�Fq��G��~F��-h5b�D,�$�����v?%E��g��;3����J�|��p��m���(�u"����K�ȹ����W/~ؤ�d��<Ɇ6�/��)��X,=�Z�H9 C��6zf�Y/�\SID�9�t���b�;X�IA�@�1�RR9[χ(���=uE�^�JD0��l���~{��.��O�m�q?"ad"NZ�AQ��=��)�j ���s'��X��u3I����'��B@m��2����m��^x���h�
+v��p}�|��ˠ(��4��&f.@��t����@D�/nZ�7�a0ߺQ���2і�۽�[kyQ>R!s��O�L�܇��)��}�w�J0���6I�o7�Gƒ=�38� �d�s]�	%�o�z+�_����,g"��a�{�{4c~��?vr�L�~;k��X�l�~���g:�xr`�>�>�]A�?�6�T�Jt�1N��f���*ɬ���BN+�nm5�SC��A��e(	@gtP�ܖ)qk+9F��4+��%���]�Z<m1]���( �{�\��>ھ�Di���_��O'2�&@�ɣU�f{0�_�s6^���YW�KX�O�� �	@=R[�_�MJ3�Ju�cU��|l�t"�MŌ�$���1[�~L_����!�����$�X.b{VS�N�>'h-}�0�BlJ�"R���z1��,��8�]� d��8.<�ɟb�ç��<�
+�諹#/YZ|�:���dy��b�� ��u!w3C�:L�� [s���G��� �1�&fD���;p&ոd�1H��� ��	�<��f��,��	s�˄��z�5u����upvM��nM�����wLyl�c��i	��vO�i�S0�z��b;�f6�������JL��Y��	�	Nv��J�O�(�B�� h�z�W=�L�#�p*rl�|7�I���@|��#�>�)��:�J���@Q�|[�m.q��Ф]��c�ί�L���ԗp�[���sj�H��ف� ��#��W@5:V��	Q�?���~K��M��8� �՞�0T��d_s�[���^=�U�Ē��M�n��de�'�so����Ȳ��[��Sg[_����?ڧDA��Orq�+�0�S��0>`�X�Q��<��QmS Ybkl`̘�r�H��e���r=o��Ǡ
+�	����\P�R`��]l���%��T��hA �D�68>A��_S�ep�3�4����I���"�A�Mi�]l�H�X��9v8�s �s��#$�"f���������/�L~MoG�E����@?<}��N�	��454@��3�N ���~���h����Dt_������u�eU�`�)4�M�dw�z3�s���U���49��? ��*��d2aއ�`K"����ι?��]����B0µR�G��jƬR]��ڵ["��fz͉����x1
+���6w�G]�ZV+�p�Q�T�I�&q��ƒ��<�T;��k%�=�A�XL�Q }�����Y�pb	H����ΩR^Vd�J��+@	+-E�L"B���d
+5�+���-��We�0�Z��mV��֊
+S���ѥ�P��^I�A�R��Is{on2�@��OM�m�4�<;�47Ò���=�Mb�g�:�GQ�F.���%֛nדt���vF�W3k���,�Ϫv��
+����d�Q���)�p��� ]��7II��Va�-�\@��%_H�U�.~T�c�8��,���N1��aඏ2v�� �	#���:�13YKTk�D*K��Z�%&M!�� X��FZ�f��FF���鷝�z3�@|�߾���M�e,w9�O宲V�$�NJY���G�Ù4>�ZJ~8\I�|ч:���.����=� $S��i��z���w�D�>�!�S��':/��	T"?�*Ctf��4�
+��� fU@� /�
+��`S�ǭ
+�|ø%�-s6h-Y�bN~���[��B�>������rt�Gb��C�V�0�>�ѷ��&p���eb&Ν����z�"@��� ���$��9AlOHA���`@yq6i4hps��Q@o��;��uP���9�Ts�L�1^g��)ϸ��;R}��3Bw�]�DU�'no���%�I>[rW6��x'xCW%3'J��D�F�T�*�@�r#�6� ��n0�z��Yc�<(	��	������G�Ҥ%#y����X�O������s������(/�,�Y�������\�ogCYD!!(?��/ K���!��G�f[�}�w�6?�� �޻��n�hr�L�IޢwxNxr Z����nA�T���^���sx�VI���{���9R�`mL۟7����"&,2�
+�ߝ�am��	�ݕ�CN�s�른Z����&t��/mJ٠���֦BtL����_�~�}]zq��~��N��A�+Y;��d�zۘ��@%^�r�������b�Q`(l�s@?� ce�������*h��%�C}�3���Y/&��M�r.IqmQ&@�r�)W�5�IƋ�������V:�u���LƵ~���ڝv0���B@ps�{�D3�-��|T#�9*����!��:���s��4�L@6�946�!��"A�RW�$*h�g�D��f��B�}��(3��X��Vn�O�!|����T����˲)���o��ռг��?��%�A��h�?,ڴ��G�$�)"
+���G��,@��xrGJ��-Ά��l���<u-~�!! �xsʠ11�U�:���GO��ǭC���>L�$X9���I��?׊��w�˭��Ql���֨~f]	��5�1��.����܇��g��������~R�^H�\1��qqG�4>d�~�R��PV��6_���Ϯ�<!7xstlH�����%�%�����t�Vs����O��Om�ay4r�tF55��J�K�f�2Kw��1�е^�q�(XЖ�4��8�C�<~*��]�Q��ӟ�,�_TA���y.W�tb�Z֌��󉛳t�f��I�K4 �P"k{��p�=�P��K�O}Gi�w� 5("��"�f]��D�����r��t��[+��i�IqX)3/�T�?zS��7���THS����������C�o	u�E�"`1FQ��7,1�мU�"���ۧ�����J�$I�Qu�I�wc�Q�`�iJN�p�]/f0��ULC����Td[d��O+&��bz<hސ�V�e��M�^.Ϯ-\�b�!�g�|�^�<�GA2$�)��7,R�s&ʣe�Z��e:��K0L�xB�m���T�c�h<�|X�6�$!Y
+I)�'-(��嶂�LM�m�5 ɘo�24��g�v$۱�B�U3!BH�[�SFsgNu+�iTZ59���X��Ұߕ�l�L�aج���D������P�R{C��!�E�cЂ�2�9�9["A	�A�Ed 8�ɥYRܣ`Yl�c0��fui*{X�e��20��^&��anH�":����h̉i�PKi���$�锳�QBp.&� ;��������o��>%�D��B�S��-�
+ G�w`�&(m0��$i��-J}�G�c�U(�C��e3��$[]IA�%V���4��Q�_˅j�l9�k6}`�缃�)��	LSdQ�d� !�s�dj<V��b��4�yA�O�3�ϕ	� D;�Ny����
+uh�$p�<�+=��y�=�e`�@P�2����;�a�u��,)+�4����� -D�L�k��`��XvA��i�ST�QS�i��L���@V�0&<.qj��jp�DVu��Q����9b{�D-j$��f��<��V>�&��������@+Y� ,bB�H>'5&�J�z��
+jW(�u��4~3��I@a�d<�<KZ¨S�OP�]�پ��.��t7�Mk��bU�l�p��V�.ɶ �YŞ��"g�������`G�#Z0�̦�\ �66�"H���]Qy3O��`�~1xSƥs�s�� ���GaMB�hf{�],���ȧ�	��{����=�)����VN�5�li��8�.�jܧ�2o� �Bh�)�^�>�a��vո�+�"�&�{2�L-�s��)nFZ�4�~�0&��o��E2z%�M�������X��^}n~� 5 5��PfvNI���ѴK�5�iuS�&���@(��2�2]$2�n����Q �]2oΘ�S~���#��p��*>�,�&İ��Z��×J�F�!���}�,z!b����`�̭�������8
+�P�㰚+e���,1��J]�n����L�����+O��f2]�a�S@*�hc{�tʕ)��'{ 	��/rЮ-o�q֎8��㱟 9n���2�c�IYʄf�ۗ,ꦘ&%�c3��l���ʏ�H��%M0*��Mt��3jq~�:%����3Rar��Ҡ:�����zj����ͻ^���9S;f:��#�%���7�e�ݗ
+�B�; 2���oٌ��J����g`<C?Q7�hioރ�b�����BP�����e�F�Ia#�I����}���׵�l��B2p@wE֐��1\
+�7'�ȖMGům�!��P��RY�{�ۥ�Z'Z��T� �XA�:�r�^:�@#N���5��x`SHYޖ~��&���ү�Y�MJ�Ҷ����1L:��m�9����,eq+@�18W�x%�A��4�����U��(nm?��W��a̟�����M�6�MsD�IB�N-�_����1��F��XIs�AWl��ld.{�B�b�T�V�V��`���eQg��(n�j �+I�m.A.�����r?5��/��)K/��O�&Y��B�Bʴ���D��� ��i�2V�0�s� �ùdL��O�V��?sx��c��2������p]&n����>N���3�;|��?�e��ɤ����(���?�yGy�hQ�c�B����rD�G�Iz�PR�ؾ=�m��p�E����_�z��*�4�����Q����@u�죮L�0@���r�˫K��"eļP�Z�0z=��,O��5�]��x�Ξ~�^hY�0�c����ҟj�ʨ�[��$eУ�Bn|[��eɑ
+��T�l+>m����4N������T�K�.�c"R&3���@)��
+�i
+r��nɮu��9k�!��BO��,���7�<q�0�[-�p�"��K��>��O. S�f��Gx�}D��)�6�a)�*b�80*�i�je��A���#�8���S�MAA��3j�p��`�̋���ؘ/� 5Ζ�|7��9pdK��Rl����t)�$�aegQ�m�u�Bil��n $���Lc��6���� <�mY�9�ʾ^��
+Sb���\0��L�(_I��Z���w�i��s�S>����| ��=Ib� g�V�8[�<��>QܧDy����d ���`��v�]����V�+E2w'���D!�Y
+���g k��B����fW����v�&)��#c�y�TL�Þy.�A�$���4�߯׃�O
+�C�{R���i~i&��v<o��z&D�K~�4K���D�O�	����#�PZ�M������k�c�<[ـX���y�����]�������6�e,��>�{}�4�nl���@{q���S���#���fY�L2|�b$Y��^_��M��-�T3=BOɵc���R�����"GF)̼�GgjW.r�0��Ġ46cZzCVT�N壢�uN6����5K��Ʋ���u�V���ӞC����s}~e=�.[��+w�����] 'H�B��GX�h��+��,�f"u��T��
+�N�@ ^�U�s���浏��7l&=#�,�i�G�']ǃt�7���{�O��o_{9�4հ֖\�k8�˗Q�����u�Iyj��݌������Q����k���Vq���/)�w����{P�m��Ns_?�:X�Rk�C>�i�٭2�X���bO�a�1�!Vފ��e��k����I쒧����OW\���f�Z.�3˼`�ITs����n�"'�9��?�|o���{��bT@j���S��]���gY1���[�`����$`�U7�$nH�<b�[��)�JcĠ��,+#{�k%᫳��DR�\��4�2���ՠ6��)E08U��o��]�Z�����<�ܓ�?�ۖ�rVi�۾��1�V���qn��ӆ�On�G+����5��}U���L�ڡ��?3v���{k�qH�O�:�{W�<��z��4[Lw�αܓZ�}��c+?3薜Gpn���Nk!�:*{S�ƨ�S'���)'S"(�YZ���%�V��|��|�}>�V<����P�����~�Γ�?��}e��ͤC���V�3{�{쬿ϝ���r:�@~�РͿ'z��!��㠶r�ڳ��r�'�PY\�_?�?)@�3�c����L�����ƃ�Ya`���J�d���뱯}[K�';���F��+c�,n��`���5xc_�~쫏�	�fKi�s��C.þs��w��}miă	�
+?�[�7^wH�{۵q��#'I��y�;s3�/m��4��k�P��x�Y�}�N�����$)���t���y:O��<���t���y:O��<���t���(�ZR�J�h    IEND�B`�
+```
+
+### `src/shared/ui/assets/app-update/playstore_light.png`
+
+```tsx
+�PNG
+
+   IHDR   �   �   ��   	pHYs  ,K  ,K�=��  iiCCPDisplay P3  x�u��K�P�O�R�:�2�C��
+vqh+E0T�S�~	m|$)RqW)�X�Yp��TpqpDݜ:)�hxޗT�"����8�s�\�P+�(閑LĤ�Ժ�{���S�f���,
+��������O�YM�v�O\��.�v�S�]՟ɚ���A�����m�	�%1h)���ǂ�.�;��d���X�
+j��I,�;�|��e����ޟ�W���Q�a&�PQ���ӎ?�-rW`P.�,�DI���Сa2qAꐸs�~���mm��mp�/��B8������x n�L5TG���r��	0���(�a��!w{�{��c�v��#�����+�)j�1)O>   tEXtSoftware Figma���c  >IDATx�}y�%�U�9o��,Y�bldd�0�H.��X6�Ba��`UY�1���qlШR1I�����I�(�&!bd
+c��.oPX��F�eɑ���,����{~��{�u��}ߌF�̼���r����s��~��@���q����{Bt#	]�DW�ί��<�d5v��;W�x���q}��^z��I��I~�r��xI߿�cC����ïϳ���e�:P;��Э��ʹ�Ǫ�ف�������w�dk@�t'�s���e���h��g����r��St��_���������{a��A~�]r�
+���@��5rÊY?����҆�1���r#]@��](]v1ѵ�]t���h'�By��c'�|����'L���g�h�l�9 �p�랰�R�=����<x��_ ����Sd��z�jg�h���T�v ��'�>_��cE�{��w�u2������+_����c�:p>��@�r��D�k=î�td��,�����S4ҎE��+��x��1.����!����I_����[�%���~���������n��a��������3"�_m]ݴn�j��Tg�w ��&ҹ��gD�\� �HkdP�_Z�Hw�N:�v�yɊoK��oz�|?���7>uҝ���_Q��v��C4z3`=��֊��F�=ҝ�d�t�n�]���1Vj�i�!����=v�'��sV.�+�q4.͌_������|��bՕ��=�T���#{;���MD�X6��S��%��&P;�O�ET���t'�J�P҈���f�3tc+꺫h';�X�;��Dײ�M�.��'>�v��=�Sڮ�5?�	�����+w���d2����So�aM�ʲ���v��=�P�Jk��Q����Q;ق�lQUe�w�vf'ې�Fp�ZP����徝�dS�wF}4���h��s��g'gG�[C^�\�j<��h'�e��(I�����.��\����	� ��=��;َ�s�Z�b����1�9�K�uI$�ӻ�Z+��;o&T�n�ЬF �aȌ�kNcL�����Q#�l�E��į�!�������^Κ����4�},M-&�!�V����,;AxĭعU�WFE��kd�c�E�8�u�%3����}��x����AMN��[�c̱Ə렓۫����*��*K�ōƹetKPM�s���RA:cp*��&���:idT���)�n�P�c�-غ�Y��b�2\�@/y��f7y �P�4W��$�H�K�?~b��]^Qte�lW���e�sKn����7���<(���-54�-��	'
+ӈ�i
+b{�#�t�!�k_2���R}��i�ƨ���k����� 1��8���A��^HX]x�]��:-��C����FEu{�i��,kw�(��=�4��[[M˕k�����B���%}ֳ�y:ts��-4��-w�2랁ںkS��.��Tҍ�K�%��7�Gd:ܽ������
+R�؊�C[���|�=�m��V�)��1�1k��jL4,5�)����V�L19�zF����#�Ċ+�a�&^�%�pGN���x7�{��=@U�cO'9s�J�
+�f��]y`��a䴽�@��0qQ4(^��
+�r�S��LE&\P��@�t�0�l�Je�vAnև��e��h(��T�� @�,��)+Z�F�k��2�R��n�����/�0�|a��@e��$��БB� ,�Ɔ+eJ�h"�iD��*6Kb���>p%��� i����#j<ä.'#Dוff�|t��۲��w���(H�S;��T�!���k׊'���`�da��u����B@qu^�"���=��YZ�J� w��" u5�("喾n��إw��@[vh`�Y�L�qF��*�7�ot-�`��1+q���J*l[Y�3�V(�n����7Y����}4����W��\*>�^�Tc�b��2��Êݥq:ձ� ޸6��hl?8omp��G'��<�Y��Iʡ��n�ø�PE`}��j����Ė��m;�<��S�H�y�Y�̞՝�0��1t���8��m���	���Og�nyXa���G}μ��Ƈ�T���{Ȝ+.��;�y�@L�Fa�t��0�9�U(�K��-�$[�2��4Ś�-&����H
+O�	���$��O&���fsg�oոs�a�5��jT/BU>�Gv
+���|�lv��	����"���*H�3��P��`Μ�(cYi�1tI\X}=Nc�Tz�+P/���D���?Ӻ�%���
+�`y]^���$���8 myƭ�	��ֵ-��J�L�c8�p5	�5��0�n�#��Tж�k6�"2�U#��[��DS|���>��z� �:V�g��y�n�MBt|X�R8y`��+dIA��)�`$���I�X�ׯ��1��<C�K21��%�TI&8_���2V��i����Z2���6�/�ųg1q"�"�L����'bAO
+7�-�^/3ӊ���7� d7���r��o�+4C�|18N�	@Z,�5h��"�K�.��^&�u��5Ud��2��b�S`/�����J;FY�-֑i�rd9��`�)v�.F��"
+�z�u��� T�ā�o���4o]Rl}r�ծ#%�ͭ�N��w�-:�����2�ծ�K��A�f�'p�1l,���iE�̮:j\i�V�U$G�ӈ񐥪���:�G����2I2S9-�8<P��[P�_A�Ń�� j�)�L���.�-�(P����}���VA��� ��t��aEpEoT�G�u��ҳ�]��E9�)3Sqr� ���)P���t�@ "k�'�+EZ0���"�N
+9�
+LI�A�h ��%L'�(E���#��\�^�HXg�˂��K���B���'����Q�s7$L'�(0H����sÕ8U~������M>���3_Ő�]'����L���~�,�}�A�&��]A�$,�3�s쫂�U<������&S�#�x��o�Ts�SG8�H5��Ϋ�� 8T�v�
+0R`dǜ
+���W���ef�F7+pHH��9�!x9s�+o�������Vh<S�ﭘŽ_˹�Ϲx��-ɬ{���C)>� �'#L�:�|\�T�nqR�9�
+�B�2��-0�l����Ҳ��N�ku��$h8�3� +&⢾6_b��w�ｊmI
+�M%�qa3��(U��X2�HD?&P�Jܐ&�/�Y&���>K��\��K��/9|��@PDq�P*ٛ՜�MjM�����l�vLKބ+�	�#V	ů���f���$�z�2d�;B��,�U���d2PKE?H �RX>Kא�փ����&=���5P��1z˧޺��=�:Gy�_F����J����b���{A+*�K�I�M��֐�|x�nb`}�cd��9�t��a2��T��&��$��e�}܂�� K�%fj��&#]�q6���S�hB�Ƹሀl�Z�XY���ӿ��_�{��O5��>M���_�������?��=��Ħ#2���c-�~`k:ٱ#Y{��ԙב�/�O��6��
+��爷�JEWK��eR�����V-�@�]�q��?|���Ii�;>R�����_C���7�܃�I_�����L��.KIuK�C�Ir#�i�<�oH���Z�Ap$�4��;���^ �cN��%��cg82M�E��e�Q�GD�L��E�;�
+ ��e�i�C�4|Z7� ��kdԎ%����~����|���+^L/��y�^ɦV[�c#�`Irc-L��;"Q�8N�(=�j�%�=CSM�ty�Q��sm�2�@8UZx�%�0�Ln�u�2ʨޏn�(kc�>& �)9W@ّxEI�̼waKw:v�����I�HǮ���_�����=+�/{f-�R\�2�G����q��Y��z��v`U����&+y�u�&{�4;'.�B!ǐ�-�P}�=ʸ�
+nw%� ���9�7���j�E}�AJ&�i\�w����什J����ѯ|���n������-I��7�0�h J8�C��f,�E�}��� �W&���߁��Ò�
+S��4�'��/��RU��0�� пT�m�t����{��wC}��n�O}�N]�ګ���Ny�/����L/~�}��*=�>�e�)�U	n�59�	�-	���v��^a��0X��ۭ�mA�Nr̀E�O�a�[�ɯ�ԉWe���9Kp�	�^�
+��b
+�*�/!���]��o�mHǮ���ߣW���һ�������.����G�	���*���JCg,I�>.��Qr�ȸK�W�>�r�kr,�mf�$�M�#8
+����a��a�j��׊�W!^S۳��	�qP�� 4ԁ5�m=p��m�����?@����7���;@槒�!0���S�/k`\��@�uNr� ��rR� �40 A���I#��E�N,�K��Y��fcna��>a��Lo�����0��ı�P���l�P�������y���?yP�wIعo�H��z��� ��E_����mB�h�1mX�B2oF[�Y�H�����G%A�]��Qg.qxb��W:�?UV�x�.���AJ��X;y�_�!���{�e_~����J�(6����W������u� �h�9O����Np���C>�0��Ĭ����i���̓Y�F�/��:YD,�㓥� ΀*@����9^�����z��Kۖ��Տ��a����缹O�'o^��	���lp��*y�:����stt&�s�u�K�)����N���>��������ĕ�/�T�2/�p�h�A�����L
+�K0�K�f}/��t��i?��G�K?�g?�bٷ�r��Xii��| ��:��/�r�]� X�r��	 &�4py���_�&��%Y��K�to��ZT^���'�(��̄�A��l�Tpk�ڤ�a:|�k�����So��x���>�m�/]}�:��(�	�I}�p�@t�@M�M �3^�aI�"��-2�}��¬Ω�_!�W�T���c\�@��2n^�$fac<H��~ mN� ���7�)�CS��=� ����D����u��ρɯ3�Pyޱ09k2�� 
+�$ @�iH�ck�k���M��ۖtXY4�Z� �b�U%���,ɇZ�����}�1�:�#��9_d?M�]:�*ێ�A�����Ǌ]_O��/�G���Uǖ�r�
+Hp�	�oh�@G�?;�I)�0���a�>�Y�`�8Y:r-w�� jz��,J�qG�)�¤�̬��eL�y�1��r��9(�v��z'����H��c�e��J�A:,��t�M}�&`U�����:����pikK��T5�/,�W�ӊHz�*�W�rI�nb�VT����rq�e"P��&�.N]C�-��܁7|�w��������w�$<����o�RF�'�"�dxJ� n�Љ����m��K�VAp��.���$5<���1�yS��5� ���ND`.�I�V�3�� ��ɧ�x�^�G���]��P�f�4���=�%X�G����S		a��&�[F�eOl�ө‚:����[i<�ؕ8&q�o`�2�:��50�cO�1m�MFdq��k'���>���gz�=^0��XB��>���H�+�8�n��(ʲQ��N��jy����VQ}c,�M\�N(�Xt�#��]��<�lK�Â�:Ӵ���v���?�:������]T�6A僀Ǩ @��b������] ��P���tVϧI��5E���R�ǹ�5���Rf����A�pϪ'�I�tr�`}���\t���]�[芻^� ��{�P � 8�J�Z�]&O�aُ,)k��V��\��]#媿�R46ͭʌ�{� ����A,]fH�t}�B���4�?XH�l*���q�߸�K|]��?@���o�1S?|d�E	�W����\���W�i�>t<�\nn@�& ux��X�!�SK�k�"/�>��1)�c��a����*��HU���.;�z���F=�6 l eh� +�> �%r��[!m��B�,�H���r��d����6���Q1L_�Nhi�i���V��-�g8ۃ���/���ԕ�n���W�e��܁�P�O�j�)�a_Ht�]$��3���_�B��{��Q�i���JT2�U�s�i�U��.5�`5.�w�,=e�$�K�ٳ�%��T��\�r��D����Dɴ;�:ױ�
+ {m�w��IE ��N��׼Lխ�&m�%��#��o	Ҝwt���U��c:��`^�ZzK�M�X���g�T��|�.��?��V�����֬�p�[��}wp�"{V,�D&!��Qe�#�Ƹ=lOQ���z��&���Wg0Y> X�&]���8�������^�ځ���*�p�o�5]��^۟; 8�_/���OO`��t�)�1�#.j�S�X3H��'�9����m�5tz�H|uDH���n�t��F0�(X�;Ysd[ E��7�ew|]t�0���M��R��x�,=FO���i��F__�5�faX�9}K�qy,41)�5�J���?8���e3�� E�zaV
+��u%��*�z�>���p���F�yU�@E�S�$�J�S] �ꗴ�{��r���0f:FY�1�4��˕�^7�����'�u�A�ҁ��{݅��2�OE�-��{��:)��KT���5m���T|f�\�ySfi�WG�f�?�j�`]�}�V�.�d?q��:�HUzV=�����8RR�i	�|Gb^�t�ʢ�e�]�T����Z	f!�*	�E�\���ê�D샐X����Ͻ�bQ¹4��@��~	�t>n%Su�?���L��)�k瀬��O��<$>Dź�aS����I�� i���Q��z�jG��RO��))x9�q̒D7��~N�r��M^4xk�Gmmd�K��٭s\����J'�JnZ��T�˱_%l��t`=|�+�*H;��vUD�K͡�O���=���.Uҗ�FC�M�*j0|�8U��-M"AV'�@@u9Ul��X.���u�yU�X�{��:���������t�%Od`��!����~�>�U�$|��Z�!��'lO�[�7�&���Ø���b�&����[;q�)^8$N_p�������䇯����t�D����$��d�˝{�\{ �~L�o6���,�X��r_1�*3�̊���XQZ�Q���	�N{m��t ����|}6�z��/"�=҉!i.�,��A'��5�l���n�E�n���@r�T&s�mq��&̫�}�R��V���B�2~a��p�	��҅8J9���ڸ��]��cT�u��.���W�E(��`+&n�d��6HU�'��
+�C�#jMt��Cϙ!+Ĕ}�b���[�;}��[��O���D�&�o7_]��ҶT`���j�c����*֓_�
+:��@����,\��x�!/n�C�e&uh_Ǽ�R<�CN����?�C��%���<_��t%�O�~��?0	�*X���i?�[<�x���C�Qْ� wǑB�+�륿PX�r�_�����6M½�~6q-{~�V�l 2P��p�o��E?�����r�O�:XO^�bz�+~�N^�}��}N1�)�/E�w�0��*	C��kAs ْ�"���)����6a���2mk��-_ >�*��t��]�@�3�{]v����t`���o<J{�ӗ>�N\��t沯#^��em��]Q~���_�V�g�3WJ�}��ܐ��R��V��;;���&_�1��;E5�y���
+�:7r�Y�>i�ۖ��*{kg�_��t�	/��Ё'�-�M�B�_f�A�@���2v=b�(Q?H��L3M�v5�8���XH�-pK��˻u_�i@$�&�X�R�M�z��/�cW��j�.�����7�?�o�x�t�f�: c<7��鬏v]��ho:�qě@['#4Υ[���;U{�m�Te*XO^r#=���_�����ʍAm��PY��M���Pw�5(�y׋3�j)���|{#�T�"pFԄ%�7�1� !�Z2��G���=��i� U�G]�t�q��������k�����E�Q�3-c����芬7o����'��e?�#aL�<��:���u1�)]��?��W��r��4�3|rp%��xǓ	[��+�)�w�o���n�N	u�z;�})k�p��6��t����F�@e�EZ�����Tg�H6���n�N�4��(���n�����������|�'��G�[)8D������aԮ����ì����V��]K^�jZ^���X�S�^���#�NDT1��-ʋ+8��{�xD�uTķ�*72����{�w�;����ɸ$�0��@2�Ǹ���V���X5a�*���%� ��~���S�%:t��26��*D-pMg,�����Ghy���F:���`��`~C
+g����5ϧ��"T����T���τ�Oą��7l��.���o.�z���$@��2N� �0��qe�`��Ugy�g�b��`�����խ@@���4]s�+U����=����NR:N��I��R:�ϥ�����|�!
+ cPJ�*ϕ�`�8.�ң/������{�#��
+{�l�RG>�El?V��Zm�K�R��NQg�����y�Mk����u�ϛ�a/�AC)��" 7��[OC�Rth�y����ؙW�@��~�
+��'t34iu�d3�]��/*���"Y��k&�K
+ �W��fǹ�~����M��Kd��r�'���D��b:qs��I��P��靈[W#������-Swm�7P@8�9L)�Ė�����5�3x+�v<��G7F몥_��E�#��N�����j��~y�t�~'�~��1g2&Ϫ������^�,z�uf�����u;�s�wb_t�P&F8Ʈ)L�������E�_`T]?oK�=�_.��>z���PM�;ĂR*i���j�5��8��T�j��o���޸��}��y]�!
+X�z)wЂp��ɩ_D'��l:��o��P���	��D�:�4 Rd��rFo�]�X��<`C�%6���tl�u�0&�� ��5�M�>LFUk�L��qJ�&/J T�!_:}��Չ#)����2���1����t=q��I����է>7,�jg����
+�<�t��o!��bX,�S2���@;`�YӀ�������0��ω��dٚ�׀CJLlH��1v�1FՊ�vq������]Q'Tx�����,�+�Y��_j�Q6LiK��4�$����]?Z䂜\��g�Uw�6�T��j� e�x��;u����o�z:���m;5u
+����q��GǮl�3P���@�pRX�87IR�4�@��Z�*0x�Z��G�ZOX�w[S|+ћߧ�����RX�.&��� 6d(O>R�E;[�|Z��>j'H_yǿ1����հ?'�k���S�Wf���?�N<��z�6 ʆ��E�T�i��qA�Qݵ����:��I�qSx^H	����c_���C��9+c�?������U�p���#]��B�$���Ƴ��r\��G�0�L�{U��������Vi!��00��>F�����U� Y��_@}���uS���'҉g>��=��D�����n)h9���(鑆U�2Vf^ �[@��"�4,���f1�7��6�C~�qq��g~� ҍ��,ټ�����)oWDB˒A�A����O�ΰ��K��1������8�+9|����<]u��꾱��NN=�)t��ҙk��x`h�M(J�Ka�S���Ћ�bA�)1ot��s0������V"@��`��`R|[�k'�j�����vd�Q0S��3��`�!R ��ut	j�0t����i��.ɔ�Ţc�!�%+����_Oם��V�I�T�3�_Aǟ�<:�5_��67 V���X��@r�[p��*�~�p�@'�j��~BZ`׳H�c�k
+`4;����U�\�/l5�Ɓ�Jn[�>��
+;/ٳ
+Z)S�aVh�$2��ś�g3�y�7Oi9l�wM��t�_�/�@��3^;�Ť�?��g=�N�xӪ����6��1�
+NC�F���Efb.�n )2�� �����xk�!�`[+�k�D@f^!�Ü��2�/�.�}1eկ`���"�M W��C� �I!n-�<�҆��������`3Ա���~��ӗ>r�
+����Ԛ�T��4��{
+}�o���!�
+�����2��~�%�����^����*?��nE�f��RE�@Ӌ����ΰ���$�jh�&!������w�t� X��H%�7/#:<�ᾝ.�H�S�=}S��',��|�+&=j>i�MTV�6���E�F�W@�����yx�̚Ιv��������i m�L?Gv�6�D��-�y���ZShmNp�0�8�I��B��0���b뒘5�j�7�����C�����y��R�ы~�@��E���/9��䑣+�-�fo\�q}>u�]L'�q�j�~0�:-���oa�3����ᚸd�r?�(��U?C������3�t����p��F\��G�,�I�Sf�q��P��`��݆?�8i������i�����b�P�]��M�[��c���Y~��7>i�Y��!8v��s���>���������jO��r�tp���{�I��8yAz�h���t���;����i��M��S�z��<���smϔ���g�ȇ�z��Q���~�4��v�ў��� ��Q��cK�7�W{�����~)e+p3� ��4jm-]��)"yZ�F�LT��v�s�$^Y�Z��Mϣ?��V�i��?�t�k���_@��|e3�ݛ����dux��y���^;'���e5/<���0���f�{�1�2�� �L
+2X�n�G4����wL�<7u���A�����)�8���#�O\ ez��9�����0|'m?���d0�����<��o�CG?M��復�L���#�|.=�7���8b>)ki���%�G�.t׊b��Pf�!�>#�jT����l��Æ�DH�sYA�����.KV �?�0˼v5eX���Ynf���B��2k���+z���O�ҵ�ȼG���ӷR� ��\r�N���E�|]�������|����9=X˻&x����ǈM"6`[:[LQ���Τ�F@~���C��Qn�Cڴ�� �#c��4�1�i	a�p�ĩ5��	@ew�vI�U���L$�"[����y3��^v2��f�h\J�V�8uŶ_J����t溧҅+�.��eu[����O��_��t�I����,xH��=��a��*H>���E�r�(�l� �⣵]�Zg���;t�'RX3�#'	Od�2�r�=�\w����.�z��q�H�F ;�
+F��)�#mK
+_�U�'��1l_%���Ǳ��2CG�o�����y����X���,wy�'���b��4�u4�X�#2��c̼�g2`{D$0����2�3�����<��a�<������8����	ȩd�����w�t��֬�6+|�R5j@n�_��t�8��x+U()w�ѿqU�! �[r��i���/�i\l.>轰zX�>�+�5->��.\SXdep���Rƭ)(��^�n�����m`̍���Π�|E���915�:mÿS�Gl�⭸�I��N��^� ���U�R<�͞��Nw}$#351/Q}B!+Z�;p�f
+�_���f`�e�#��.( pZ��qb �ꙝ�7�F0��z�<��ȎP�\�C!�/ja��_�wv*E��Q����v�m�a����14+�5���,�,�듙��@ö����� _��9�y.r�n�Q���>��!�Ͱ��~i5|A��>i~�)�{r:�t��UO�`��A-Ȭ��CuhR:���SH�8GV�G�>�8[,J�/I�(�ȭDo���9�^	&C��rI
+rM�jĘg2�����~�>���P��<���mKå��!�)&H���Z�[SD6i���\.�d�D�]��$)�	��H���
+��M��Z����ŧw,�-j�����x����ͨ�#f]#��X�ns*)�p�'��U�S�1�2�ڪ9Ch��l��y2��E�Β��cI�E�=�X.oq�1cLc[Jx*1,������%_������ٗ(���s��>��I0���Ua'8^�86EV]� U;�#G�ȑ#b/�AK�!EK#�"�HN�U����h��\ m�cv� ��|/�3��ENGl�D���$bZ2�d %Ћ�̥���/�w���p;Ձz��'lh�H5�f� ]���C`�n�r��w�V��>ܙ��V2آbq�_�������ݩ����Cz0%�L���U?^���`�3��Xe��cyb��kV��e�<Ӊ[����9s�0:����+;S����v��9��?�vB?��Jx�#���W���S���U�12?T�2��o��V��g9�.���j�q
+ڴ�jdG�Y��q*K:!b8�>T?_�q�Xa�4�lmG%� ���#`I,����H���k}Zw����	�:��a��;@����7�s�dNJs9�:��%��� c&�a�,Nw�(J��S�,�SoD�T=E�k=^%�K�+��Np�a�<{B[&�C�T��(Vd�î� ZШ��uh7�gK���Q�?���§�I�����SN0r]����_��%�G�L��Ǘ$�s0A��V��2�[���@p�L��J�� `��h����@�[G*aw�صЍK:)�T;��vE��[�X�fZ�<jΐ0�Ӊ3�D�E��ĺW�A�ڀ�~<�@1��\r�����)��W�1W��qqZٹ-��\��b�!=�#h�]��E��8��N�0�H0?��L~5M�ĸ�����\.���k'�V��_�SL�d���/$����P2{���[�0�!օ�\2������z�c\G�h��⚝>��٤�k%C���>Q\�H�έ�j[�<;'m���������4e�=���!c{F��i��N=T�O�,	�ǅ�!Dӓ�+�T�y��[*a�sUa. �P&9P;��9�~5x9��x���@���Vy�}č�5=�YC�|\	�>��;j�	��8[Q+���=$X���r�������F�Z�z�28�-<7��Fr���ܘ���Ux��A��.̿�����1�
+_V�ӪMe�N$G�3�f�ǳ(��)�4 {P�0}�� ;�S�>�7���FL&�Y _��\�.O)t[%#���1��(���a�����g\ �����"gD$p�R�=�38����F�P���5��J5�2G�:M 1�e6��o�nA�5�a}2e2�I$� ���u�͓U.�#��ٝJ��J�cu�-@���>E	hԍÉ�dєA�:�����9�`N�s|Tqʆ�/�$`��$�W�+�`ʕ�=����Y5V�4`�nR<m���R��Bti�w�)�&w�ux� �
+��6cn�tC�6�44V�[Pƶ|N�7v�ĩb�qg��6��K�Q1Q��eT�;�ɫ��{j��m�]�/�i�%Y7UN]<����q]�����8����ʋ�M!�����u�f�f���bep`��mO�@+�-���][w6
+��|~� J{�tg��Ӑ}��
+5f�J����ĵj�4���)ȎDa�0q���&�P�:�B�9�U�u����"?[ LB���LXZ�r
+�ܵ* ["mR0]j��ّ�)r�s�S��>��e��f�[����X#��@�Il7��[V��;���Æ��$���4�D���d_R�b���w�^C~�7�g�t�I��N�U�[�ͼ��\:�A:�Cr�X%j,��겣#�W����t�Ð���Y�H���pe�2�dT̘���T�V���kn87���^���Ba�V� uWb�Ҳ��q��Nj�u�!�v��Uc[��%�u��������u�sFzq>�b=�^T9��@i�κx�m 9�lO 2�Q����'C�1n.Gd�bJ%OQ`O�W�e��|�����`7��ͪ RJ=�R�oy2�G��ge�ٿ^��*�:��8��rEuܰ&�l��hw��r��s�҄��ؐj�JUPV������&YY!{���g�%��!϶�FG�9�SU�"e
+I�6'���j*qq1�K�F�������B���B���ZXcFi��ę�-^i.��D"㒱�#E�|�^�ĨS$����Z317�)Xk_*,^&[����d����P�k��K?�7�F^��lH��:7�oVSf��x�\ ��/�Ui�L5�A��}���Z0�Z,��$���Z�<�����YH%�X���Ǯ
+�E(fOHP���V[s�GUE:���7y��YL�>i;�.�R���LҎwj��5�4.%ˍ��@1�l0j�����T*1>l�5�'�Z�S���X�A�5�V�q��t��ypP��:1�O�NF
+�+���g��5���Ҝ��u68\X���k6��N�esi��m�n2�*S�"53��Nz15��i0�4b����.d@j�yg�׎�����\�t���T'��.e�����.A3O�͹z�q��7Ġ�QG�ȋʧ%�_3�B�+z��D��§3j�Ԝ�#�"4�N���F4�'�S�
+��p.mY��׭Dm�p���e�'� s�8Ǿ����\�H&��*a�@��.4�^~�)������zI�\Lg=����������.|}[�Z�f�12���Eƍʔn�C�q;b��ڢ8^S����d��;k���s9u0�얹٣��A��}�B۪��湤�ك�ʍ6n���,���{�-d2kO(�j���1��)���dɳ��WQx�ݗ�v��)�m�S��{�Du�Q߆�ݟ�T/�.̿����D�N؟�I��?G��K&���[��==U�3mQ�ɪ��LPQg0�ԏ&��5����R��-��+�gZ�sG�v1����i���_�mQ��5�\��|lR}_�� [[�낲:/΢)�+h����{��#<ιV����x.�����P���$��]qOg�5�f�����ڣ�x�����9k��A*���G�>��z��SԾ	ϯ�y����S4g5\;�5/c���Q�-;���<������'����A
+�1~��m��	>�_�l��d'�)���3Me#��n �e�M�1v��ޟ�7�}�;*���W�Q���T2�d+���m�ǽl>eL����g��L�^��7�����{IP�B����T�Na�,Tw���T����}���Q]���@�����b*��G����Y���XLԆ�N���S>h��LUu���ۮ�:}s��k�ؽ6}�}T�}��e���\���T�"��h���3��0mK��eN]7mW��	�A�=����)�l�����v]K3&M��SW'���-s�3VO�u��ɺ�M%�M&�dӿ-��yc�	�Z9s�z`�:���.nj?mЭ�-P���lL,Sd�����;�q��~ ~��M�O��@�B����5���6A5���/�c��깭��m�d����lkq0��1�Ҟ1]gˏ�ɶ'�~�&u��9��Yg��s+l������4�%��M�M�:y{j��Y�1Ys���h�pe�Hkblsl[r.�q�.�����oˍ�f�9�W�� �1%���Ժm���d';��Nv����d';��Nv�����<���`A)C�    IEND�B`�
+```
+
 ### `src/shared/ui/assets/floating-nav/fno-selected.svg`
 
 ```tsx
@@ -78409,11 +84562,11 @@ export function TransactionListCard({ title, icon, status, amount, when, onOpen,
 <path id="Vector" d="M5.60779 10.9673C5.56188 11.0128 5.51552 11.0607 5.46875 11.111C5.51405 11.0628 5.56041 11.0149 5.60779 10.9673ZM12.3465 13.6011C11.353 13.2585 9.61878 12.4654 8.38278 10.8345C6.56251 10.8016 5.46875 11.111 5.46875 11.111C5.46875 11.111 6.06624 12.0923 7.31265 13.1392C8.33795 13.0754 9.51084 13.0886 10.7004 13.2736C11.2795 13.3646 11.8295 13.4764 12.3465 13.6011Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000" />
 <path id="Vector_2" d="M10.8387 17.76C9.90246 17.4565 8.29496 16.7642 7.02293 15.3313C5.48275 15.4306 4.22273 15.6775 3.78125 15.774C3.78125 15.774 4.5336 16.6893 5.6854 17.4895C6.67616 17.4064 8.06389 17.3997 9.8947 17.6143C10.2136 17.6526 10.5292 17.702 10.8387 17.76Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000" />
 <path id="Vector_3" d="M5.32422 19.6546C6.12798 20.5749 6.90023 21.1117 8.22407 21.6179C9.76855 22.2161 11.5179 21.986 12.3216 21.7713C11.7761 21.6565 9.68606 21.1927 7.9994 19.5387C6.4495 19.4355 5.59141 19.5868 5.32422 19.6546Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000" />
-<path id="Vector_4" d="M12.5281 1.99988L12.3547 2.32198C11.8031 3.33431 11.5982 4.45401 11.7085 5.51235C11.8977 7.29159 12.9693 8.94813 14.7029 9.85309L14.8763 9.53098C15.5855 8.2579 15.7116 6.83144 15.3806 5.52769C14.9866 4.08589 14.0095 2.76679 12.5281 1.99988Z" fill="#000" fill-opacity="0.667"/>
-<path id="Vector_5" d="M20.2351 8.24279C19.715 9.17843 18.8798 9.83797 17.9184 10.1447C16.894 10.4822 15.7277 10.4055 14.7033 9.88398C15.2234 8.94834 16.0745 8.2888 17.0358 7.98204C18.0445 7.64459 19.2107 7.70595 20.2351 8.24279Z" fill="#000" fill-opacity="0.667"/>
-<path id="Vector_6" d="M8.38279 10.8345C8.92603 10.8443 9.53398 10.8846 10.1968 10.9728C14.058 11.4943 14.5308 10.2672 14.5308 10.2672C14.5308 10.2672 12.75 8.70265 9.81863 8.9634C8.08764 9.1099 6.61531 9.95616 5.6078 10.9673C5.56041 11.0149 5.51406 11.0628 5.46875 11.111C5.46875 11.111 6.56252 10.8016 8.38279 10.8345Z" fill="#000" fill-opacity="0.667"/>
-<path id="Vector_7" d="M10.6985 13.2735C9.50894 13.0885 8.33605 13.0753 7.31074 13.1391C5.70085 13.2393 4.45482 13.5292 4.07932 13.6416C4.06357 13.6416 4.04782 13.6569 4.03206 13.6723C4.0163 13.6876 4.00052 13.703 4.00052 13.7336C3.85868 14.2398 3.71807 15.053 3.78111 15.7739C4.22258 15.6775 5.4826 15.4305 7.02278 15.3313C8.17675 15.2569 9.48798 15.2654 10.73 15.4822C13.488 15.9577 15.9624 17.2001 16.7346 17.5989C16.7425 17.5989 16.7464 17.6027 16.7504 17.6066C16.7543 17.6104 16.7582 17.6142 16.7661 17.6142C16.7976 17.6142 16.8292 17.5989 16.8449 17.5529C17.0656 16.8933 17.1916 16.0804 17.2074 15.5436C17.2074 15.5282 17.2074 15.5129 17.1916 15.4975C17.1916 15.4822 17.1759 15.4669 17.1601 15.4669C16.7389 15.1978 14.9653 14.2333 12.3445 13.601C11.8275 13.4763 11.2776 13.3645 10.6985 13.2735Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000" fill-opacity="0.667"/>
-<path id="Vector_8" d="M5.68528 17.4895C6.67603 17.4064 8.06377 17.3997 9.89458 17.6143C10.2134 17.6526 10.529 17.702 10.8386 17.76C13.1302 18.1888 15.0972 19.0845 15.6942 19.4089C15.7257 19.4242 15.7415 19.4395 15.7415 19.4549C15.7415 19.4702 15.7415 19.5009 15.7257 19.5316C15.4263 19.9304 14.7959 20.5132 14.197 20.8967C14.1497 20.9273 14.1025 20.9427 14.0394 20.9427C14.0079 20.9427 13.9764 20.9273 13.9449 20.912C13.4405 20.6666 11.9591 20.0837 9.9261 19.7616C9.19278 19.6447 8.55203 19.5755 7.99928 19.5387C6.44937 19.4354 5.59129 19.5867 5.3241 19.6545C4.7725 19.041 4.34705 18.1818 4.18945 17.8137C4.18945 17.783 4.18947 17.7523 4.20523 17.737C4.22098 17.7216 4.23674 17.7063 4.25249 17.7063C4.57357 17.6282 5.04706 17.543 5.68528 17.4895Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000" fill-opacity="0.667"/>
+<path id="Vector_4" d="M12.5281 1.99988L12.3547 2.32198C11.8031 3.33431 11.5982 4.45401 11.7085 5.51235C11.8977 7.29159 12.9693 8.94813 14.7029 9.85309L14.8763 9.53098C15.5855 8.2579 15.7116 6.83144 15.3806 5.52769C14.9866 4.08589 14.0095 2.76679 12.5281 1.99988Z" fill="#000"/>
+<path id="Vector_5" d="M20.2351 8.24279C19.715 9.17843 18.8798 9.83797 17.9184 10.1447C16.894 10.4822 15.7277 10.4055 14.7033 9.88398C15.2234 8.94834 16.0745 8.2888 17.0358 7.98204C18.0445 7.64459 19.2107 7.70595 20.2351 8.24279Z" fill="#000"/>
+<path id="Vector_6" d="M8.38279 10.8345C8.92603 10.8443 9.53398 10.8846 10.1968 10.9728C14.058 11.4943 14.5308 10.2672 14.5308 10.2672C14.5308 10.2672 12.75 8.70265 9.81863 8.9634C8.08764 9.1099 6.61531 9.95616 5.6078 10.9673C5.56041 11.0149 5.51406 11.0628 5.46875 11.111C5.46875 11.111 6.56252 10.8016 8.38279 10.8345Z" fill="#000"/>
+<path id="Vector_7" d="M10.6985 13.2735C9.50894 13.0885 8.33605 13.0753 7.31074 13.1391C5.70085 13.2393 4.45482 13.5292 4.07932 13.6416C4.06357 13.6416 4.04782 13.6569 4.03206 13.6723C4.0163 13.6876 4.00052 13.703 4.00052 13.7336C3.85868 14.2398 3.71807 15.053 3.78111 15.7739C4.22258 15.6775 5.4826 15.4305 7.02278 15.3313C8.17675 15.2569 9.48798 15.2654 10.73 15.4822C13.488 15.9577 15.9624 17.2001 16.7346 17.5989C16.7425 17.5989 16.7464 17.6027 16.7504 17.6066C16.7543 17.6104 16.7582 17.6142 16.7661 17.6142C16.7976 17.6142 16.8292 17.5989 16.8449 17.5529C17.0656 16.8933 17.1916 16.0804 17.2074 15.5436C17.2074 15.5282 17.2074 15.5129 17.1916 15.4975C17.1916 15.4822 17.1759 15.4669 17.1601 15.4669C16.7389 15.1978 14.9653 14.2333 12.3445 13.601C11.8275 13.4763 11.2776 13.3645 10.6985 13.2735Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000"/>
+<path id="Vector_8" d="M5.68528 17.4895C6.67603 17.4064 8.06377 17.3997 9.89458 17.6143C10.2134 17.6526 10.529 17.702 10.8386 17.76C13.1302 18.1888 15.0972 19.0845 15.6942 19.4089C15.7257 19.4242 15.7415 19.4395 15.7415 19.4549C15.7415 19.4702 15.7415 19.5009 15.7257 19.5316C15.4263 19.9304 14.7959 20.5132 14.197 20.8967C14.1497 20.9273 14.1025 20.9427 14.0394 20.9427C14.0079 20.9427 13.9764 20.9273 13.9449 20.912C13.4405 20.6666 11.9591 20.0837 9.9261 19.7616C9.19278 19.6447 8.55203 19.5755 7.99928 19.5387C6.44937 19.4354 5.59129 19.5867 5.3241 19.6545C4.7725 19.041 4.34705 18.1818 4.18945 17.8137C4.18945 17.783 4.18947 17.7523 4.20523 17.737C4.22098 17.7216 4.23674 17.7063 4.25249 17.7063C4.57357 17.6282 5.04706 17.543 5.68528 17.4895Z" fill-rule="evenodd" clip-rule="evenodd" fill="#000"/>
 </g>
 </svg>
 ```
@@ -78573,6 +84726,18 @@ export function TransactionListCard({ title, icon, status, amount, when, onOpen,
   animation: dash-orb-spin var(--app-dash-orb-spin) linear infinite;
 }
 
+/* The live app's small mark (22 Dec, the user's screenshot of its signals card): one thick ring, lime at the top left to
+   green at the bottom right, no inner fill, not turning. */
+.orb[data-solid] .fill,
+.orb[data-solid] .ring { display: none; }
+.orb[data-solid] .ringBox {
+  border-radius: var(--l3-radius-full);
+  background: linear-gradient(115deg, var(--l3-base-hue-brand-lemonn-500) 15%, color-mix(in srgb, var(--l3-base-hue-green-400) 75%, var(--l3-base-hue-brand-lemonn-500)) 65%);
+  -webkit-mask: radial-gradient(closest-side, transparent 57%, var(--l3-static-black) 59%);
+  mask: radial-gradient(closest-side, transparent 57%, var(--l3-static-black) 59%);
+  animation: none;
+}
+
 @keyframes dash-orb-spin {
   to {
     transform: rotate(1turn);
@@ -78605,9 +84770,9 @@ export type DashOrbSize = 'sm' | 'compact' | 'md' | 'lg' // 32 · 40 · 64 · 96
  * box (21.8). Shared: DASH flows and the home's entry pill use the same artwork.
  * Decorative: screen readers skip it — the text next to it says what it is.
  */
-export function DashOrb({ size = 'lg', halo = true }: { size?: DashOrbSize; halo?: boolean }) {
+export function DashOrb({ size = 'lg', halo = true, solid = false }: { size?: DashOrbSize; halo?: boolean; /** The live app's small mark (its signals card): a thick, still ring. */ solid?: boolean }) {
   return (
-    <span className={styles.orb} data-size={size} aria-hidden="true">
+    <span className={styles.orb} data-size={size} data-solid={solid || undefined} aria-hidden="true">
       <span className={styles.scale}>
         {halo && <OrbArt className={styles.halo} />}
         <OrbArt />
@@ -78853,6 +85018,60 @@ function horizontalRail(el: HTMLElement, body: HTMLElement): HTMLElement | null 
 }
 ```
 
+### `src/shared/ui/useAutoSlide.ts`
+
+```ts
+// Copied from stocks/components/us/useAutoSlide.ts for the shared KYC card (a shared part can't import a flow).
+import { useCallback, useEffect, useState } from 'react'
+
+/**
+ * Auto-advancing carousel position. `pos` counts up (the track has one extra copy of slide 0 at the end); when it reaches
+ * the copy, `snap` flips on for a frame while `pos` jumps back to 0 without animating. `index` is the visible slide.
+ * `go(1)` / `go(-1)` step by hand (a swipe) and restart the timer, so the next auto step waits a full `every`.
+ */
+export function useAutoSlide(count: number, { every = 3000, slideMs = 500, still = false }: { every?: number; slideMs?: number; still?: boolean } = {}) {
+  const [pos, setPos] = useState(0)
+  const [snap, setSnap] = useState(false)
+  const [restart, setRestart] = useState(0)
+
+  useEffect(() => {
+    if (still || count < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setPos((p) => p + 1), every)
+    return () => window.clearInterval(timer)
+  }, [count, every, still, restart])
+
+  useEffect(() => {
+    if (count < 2 || pos < count) return
+    const timer = window.setTimeout(() => {
+      setSnap(true)
+      setPos(0)
+    }, slideMs + 20)
+    return () => window.clearTimeout(timer)
+  }, [pos, count, slideMs])
+
+  useEffect(() => {
+    if (!snap) return
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setSnap(false))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [snap])
+
+  const go = useCallback((step: 1 | -1) => {
+    if (count < 2) return
+    // Back from the first slide runs across to the last one.
+    setPos((p) => (step === 1 ? Math.min(p + 1, count) : p % count === 0 ? count - 1 : p - 1))
+    setRestart((r) => r + 1)
+  }, [count])
+
+  return { pos, index: count ? pos % count : 0, snap, go }
+}
+```
+
 ### `src/shared/userStatus.ts`
 
 ```ts
@@ -78862,13 +85081,18 @@ function horizontalRail(el: HTMLElement, body: HTMLElement): HTMLElement | null 
 // show that state. Picking never moves on by itself; taps in the prototype don't change it.
 // In a real app these come from the user's account (KYC status, US Stocks activation, wallet, holdings).
 import type { FlowOption } from '../flows/types'
-import { setFlowOption, useFlowOption } from './prototype'
+import { linkParams, optionValue, PAGE, setFlowOption, useFlowOption } from './prototype'
+import { hiddenOnPads, useShownOnPadIn } from './padMarket'
 import { linkedBanks, otherBank, type LinkedBank } from './data/user'
+import { INR_BALANCE, INR_WITHDRAWABLE } from './data/wallet'
+import { CREDITS_LEFT_TRADING, freeBrokerageFor, offerDefault as FIRST_DEPOSIT } from './data/brokerageOffer'
 
 /** The settings' owner in the preview (as a flow id: where the picks are remembered). */
 export const USER_STATUS = 'app'
 
 export type KycStatus = 'done' | 'pending'
+/** Where the Lemonn KYC is (prod's KycStatus), while the account state is "Not active · KYC pending". */
+export type KycStep = 'notStarted' | 'inProgress' | 'processing' | 'onHold' | 'rejected' | 'failed' | 'addressFailed' | 'completed'
 export type UsActivation = 'kyc' | 'off' | 'review' | 'support' | 'failed' | 'active'
 export type UsWallet = 'empty' | 'onTheWay' | 'funded'
 export type UsHoldings = 'none' | 'some'
@@ -78882,21 +85106,207 @@ export type BankLinks = 'none' | 'one' | 'two' | 'three' | 'sbi'
 /** The add-money screens and the wallet: the bank row and its sheet change with the user's linked banks. */
 const BANK_SCREENS = ['deposit-01', 'deposit-06', 'deposit-07', 'deposit-08', 'deposit-09', 'us-stocks-21', 'us-stocks-22', 'us-stocks-23', 'us-stocks-24', 'us-stocks-53', 'us-stocks-54', 'us-stocks-95']
 
-const STATUS_SCREENS = ['stocks-01', 'stocks-09', 'stocks-10', 'stocks-13', 'stocks-14', 'stocks-15', 'stocks-16', 'stocks-17', 'stocks-19', 'stocks-20', 'stocks-21', 'us-stocks-13', 'us-stocks-54']
+/** F&O home, one per product tab: the KYC card in its hero changes with the KYC and F&O / Commodities statuses. */
+const FNO_HOME_SCREENS = ['fno-01', 'fno-08', 'fno-15', 'fno-16']
+
+const STATUS_SCREENS = ['stocks-01', 'stocks-09', 'stocks-10', 'stocks-13', 'stocks-14', 'stocks-15', 'stocks-16', 'stocks-17', 'stocks-19', 'stocks-20', 'stocks-21', 'us-stocks-13', 'us-stocks-53', 'us-stocks-54']
+
+/** Screens whose money, trades or buttons follow the Indian journey (useInrJourney): homes, wallet, add money, order pads,
+ *  F&O positions, Profile. The money and trades settings float beside the phone there. */
+const INR_SCREENS = ['stocks-01', 'stocks-12', 'fno-01', 'fno-08', 'fno-15', 'fno-16', 'fno-48', 'deposit-01', 'deposit-09', 'us-stocks-33', 'us-stocks-34', 'us-stocks-47', 'us-stocks-53', 'profile-01', 'market-11', 'dash-01']
+
+/** Every screen of the add-money flow (16 Dec, the user: "in the entire deposit flow, always show the prototype setting"). */
+const DEPOSIT_SCREENS = Array.from({ length: 40 }, (_, i) => `deposit-${String(i + 1).padStart(2, '0')}`)
 
 /** The app-level user status settings. */
+const STOCK_PAGE_SCREENS = ['stocks-32', 'stocks-33', 'stocks-34', 'stocks-50', 'stocks-51']
+
 export const userStatusOptions: FlowOption[] = [
+  {
+    // Which app the prototype plays as (29 Dec, the user): Zing is a new app, a copy of Lemonn end to end. In Zing every
+    // screen has a slim "Powered by Lemonn" strip under the status bar (shared/ui/AppStatusbar, drawn by the phone).
+    id: 'appBrand',
+    group: 'App',
+    label: 'App',
+    values: [{ value: 'lemonn', label: 'Lemonn' }, { value: 'zing', label: 'Zing' }],
+    default: 'lemonn',
+    floatOn: ['stocks-01', 'fno-01', 'us-stocks-53', 'us-stocks-54'],
+  },
+  {
+    // A/B (29 Dec, the user): which part gets the rounded corners in Zing. Screen = the screen under the strip has
+    // rounded top corners with the strip's lemon behind them; Strip = the strip's bottom corners are rounded instead.
+    id: 'zingCorners',
+    group: 'App',
+    label: 'Zing · rounded corners',
+    showIf: { appBrand: ['zing'] },
+    values: [{ value: 'body', label: 'Screen' }, { value: 'strip', label: 'Strip' }],
+    default: 'body',
+    floatOn: ['stocks-01', 'fno-01', 'us-stocks-53', 'us-stocks-54'],
+  },
+  {
+    // Where the Lemonn KYC is, under "Not active · KYC pending" (4 Dec, the user: every KYC case on the home). Prod's
+    // KycStatus. The Stocks home's card (both tabs) and F&O home's cash card follow it. "Completed" is the green card prod
+    // shows for the first few visits after KYC (the rest of the app then counts KYC as done).
+    id: 'kycStep',
+    group: 'Indian stocks',
+    label: 'KYC',
+    picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
+    values: [
+      { value: 'notStarted', label: 'Not started' },
+      { value: 'inProgress', label: 'In progress' },
+      { value: 'processing', label: 'Under review' },
+      { value: 'onHold', label: 'On hold (KRA)' },
+      { value: 'rejected', label: 'Rejected' },
+      { value: 'failed', label: 'Failed' },
+      { value: 'addressFailed', label: 'Address check failed' },
+      { value: 'completed', label: 'Completed · success card' },
+      // Done and past it (10 Dec, the user: KYC was the first value of the US Stocks list, "Not active · KYC pending").
+      { value: 'done', label: 'Done' },
+    ],
+    default: 'done',
+    floatOn: [...STATUS_SCREENS, ...FNO_HOME_SCREENS],
+  },
+  {
+    // Money in the ₹ wallet (9 Dec, the user): ₹0 (never added) → the first deposit credited (the brokerage waiver lands;
+    // the home celebrates it once) → money in the wallet. Every balance in the app (wallet, Add money, the order pads'
+    // "Balance", F&O "Avail.", Profile) reads useInrBalance(), so they always agree. KYC pending reads as ₹0; a user who
+    // has just finished KYC has not added money yet, so "Has money" reads as ₹0 there too.
+    id: 'inrMoney',
+    group: 'Indian stocks',
+    label: '₹ wallet',
+    showIf: { kycStep: ['completed', 'done'] },
+    picker: 'dropdown',
+    floatPicker: 'dropdown',
+    values: [{ value: 'none', label: '₹0 · never added' }, { value: 'credited', label: 'First deposit · waiver credited' }, { value: 'funded', label: 'Has money' }],
+    default: 'funded',
+    floatOn: INR_SCREENS,
+    useFloatShown: useShownOnPadIn('india'), // the US pad pays from the $ wallet
+  },
+  {
+    // Indian stocks in Portfolio (26 Nov, user: developers need every empty state). Empty = no Indian holdings, no open
+    // orders, no SIPs and no order history: Holdings shows its empty state and ₹0 on the IN P&L card, and each Orders
+    // list (Open, SIP, History) its own. Positions are always empty in the prototype.
+    // 9 Dec, the user ("treat it like a real app"): one of the four steps every Indian screen follows (see useInrJourney):
+    // F&O positions and orders, Stocks holdings, a stock page's "Your holdings", watchlists, DASH. Only counts once there
+    // is money (a user with ₹0 has no trades).
+    id: 'inPortfolio',
+    group: 'Indian stocks',
+    label: 'Indian trades',
+    showIf: { kycStep: ['done'], inrMoney: ['funded'] },
+    values: [{ value: 'some', label: 'Holdings, positions & orders' }, { value: 'none', label: 'None yet' }],
+    default: 'some',
+    floatOn: [...INR_SCREENS, 'us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92', 'us-stocks-100'],
+    useFloatShown: hiddenOnPads, // the pads read only the balance, the same with or without trades
+  },
+  {
+    // How much of the welcome waiver has been used (10 Dec, the user: "add a state where some part of brokerage is used").
+    // Only once the first deposit has landed: before that there are no credits.
+    id: 'credits',
+    group: 'Indian stocks',
+    label: 'Brokerage credits',
+    picker: 'dropdown',
+    floatPicker: 'dropdown',
+    showIf: { inrMoney: ['credited', 'funded'] },
+    values: [{ value: 'unused', label: 'Not used yet' }, { value: 'partly', label: 'Partly used' }, { value: 'usedUp', label: 'Used up' }],
+    default: 'unused',
+    // Not on the F&O homes (24 Dec, the user: only F&O settings there): they don't show credits.
+    floatOn: [...INR_SCREENS.filter((id) => !FNO_HOME_SCREENS.includes(id)), ...BANK_SCREENS],
+    useFloatShown: hiddenOnPads, // the pads don't show credits
+  },
+  {
+    // A user back after a week or two away (16 Dec, the user): the free-brokerage offer welcomes them back. The home's
+    // reward takeover (stocks-53) and the waiver credited screen after the deposit use the welcome-back copy. On the
+    // whole add-money flow beside the phone, so the deposit's end can be seen both ways.
+    id: 'returning',
+    group: 'Indian stocks',
+    label: 'Returning user',
+    picker: 'toggle',
+    values: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Back after a week or more' }],
+    default: 'off',
+    floatOn: [...DEPOSIT_SCREENS, 'stocks-01', 'stocks-12', 'stocks-53', 'fno-01', 'fno-08'],
+  },
+  {
+    // F&O and Commodities activation, after the Lemonn KYC (4 Dec, the user: prod's FnoKycStatus / McxKycStatus). F&O home
+    // shows a card per tab — Equity and Strategies: F&O; Commodities: MCX — until the segment is active. Prod has one
+    // status per segment; the prototype puts both on one pick. "Proof received" is MCX only (F&O reads it as in progress).
+    id: 'fnoKyc',
+    group: 'Indian stocks',
+    label: 'F&O & Commodities',
+    picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
+    // Also under "KYC pending": once the stocks KYC is submitted, F&O home shows the segment's card with its own status
+    // (only Not started / In review / Proof received can happen then; the rest read as Not started).
+    values: [
+      { value: 'active', label: 'Active' },
+      { value: 'notStarted', label: 'Not started' },
+      { value: 'processing', label: 'In review' },
+      { value: 'proofReceived', label: 'Proof received (Commodities)' },
+      { value: 'failed', label: 'Failed' },
+      { value: 'reset', label: 'Reset · activate again' },
+    ],
+    default: 'active',
+    floatOn: FNO_HOME_SCREENS,
+  },
+  {
+    // MTF (Margin Trading) activation, after the Lemonn KYC (16 Dec, the user: missed cases; prod MtfKycStatus). Not
+    // active: the stock page shows prod's MTF card (AssetPageMtfActivationCard) — Not started asks to activate, In
+    // progress says it takes a working day. On hold reads as Active there (prod hides the card for both).
+    id: 'mtf',
+    group: 'Indian stocks',
+    label: 'MTF',
+    picker: 'dropdown',
+    values: [{ value: 'active', label: 'Active' }, { value: 'notStarted', label: 'Not started' }, { value: 'inProgress', label: 'In progress' }],
+    default: 'active',
+    floatOn: [...STOCK_PAGE_SCREENS, 'us-stocks-53'],
+  },
+  {
+    // Open MTF positions (prod MtfSummaryCardWidget, totalLeverage > 0): the INR wallet shows "MTF Summary · ₹X funded
+    // by Lemonn" under the instant-balance card.
+    id: 'mtfFunded',
+    group: 'Indian stocks',
+    label: 'Open MTF positions',
+    picker: 'toggle',
+    values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }],
+    default: 'off',
+    showIf: { mtf: ['active'] },
+    floatOn: ['us-stocks-53'],
+  },
+  {
+    // Stock pledge (prod PledgeEntryPoint on the wallet): stocks that can be pledged → "Get ₹X instant balance"; all
+    // pledged → "Pledge Balance : ₹X · Manage your pledged holdings"; none that can be (or no holdings) → no card.
+    id: 'pledge',
+    group: 'Indian stocks',
+    label: 'Stock pledge',
+    picker: 'dropdown',
+    values: [{ value: 'some', label: 'Stocks to pledge' }, { value: 'pledged', label: 'All pledged' }, { value: 'none', label: 'Nothing to pledge' }],
+    default: 'some',
+    floatOn: ['us-stocks-53'],
+  },
+  {
+    // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
+    id: 'banks',
+    group: 'Indian stocks',
+    label: 'Bank accounts',
+    picker: 'dropdown', // a dropdown like User account state (18 Nov: five choices didn't fit a segmented row)
+    // Three / SBI only: with an account at a bank US Stocks money can't go from (State Bank of India).
+    values: [{ value: 'none', label: 'None' }, { value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three (+ SBI)' }, { value: 'sbi', label: 'SBI only' }],
+    default: 'three',
+    floatOn: BANK_SCREENS,
+  },
   {
     // One list for the whole way in, in order — one row of states (18 Nov, the user's call; was three settings: US
     // Stocks activation, then USD wallet and US holdings under "Active"): not active while the Lemonn KYC is pending
     // (US Stocks can't be activated until it's done), not active, the activation steps, then active with $0, money on
     // the way, money in the wallet, US holdings. The values are the UsJourney steps.
     id: 'account',
-    group: 'User status',
-    label: 'User account state',
+    group: 'US Stocks',
+    label: 'US Stocks',
+    // Only once KYC is done: before that US Stocks can't be activated (the app counts it as "kyc").
+    showIf: { kycStep: ['done'] },
     picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
     values: [
-      { value: 'kyc', label: 'Not active · KYC pending' },
       { value: 'activate', label: 'Not active' },
       { value: 'review', label: 'Under review' },
       { value: 'support', label: 'Under review · contact support' },
@@ -78905,17 +85315,37 @@ export const userStatusOptions: FlowOption[] = [
       { value: 'onTheWay', label: 'Active · money on the way' },
       { value: 'ready', label: 'Active · has money' },
       { value: 'holding', label: 'Active · US holdings' },
+      // Before US Stocks launches (7 Dec, the user: was a separate "US Stocks coming soon" toggle on Stocks → Home): the
+      // US tab is a coming-soon page; everywhere else the account counts as not active. Last in the list (8 Dec, the user).
+      { value: 'soon', label: 'US Stocks coming soon' },
+      // Activated ahead of launch (11 Dec, the user): the US tab stays coming soon, with where the user stands in place of
+      // the button. Activating from the coming-soon page lands here too (setUsJourney keeps the user before launch).
+      { value: 'soonReview', label: 'Coming soon · under review' },
+      { value: 'soonActive', label: 'Coming soon · activated' },
     ],
     // The prototype opens on a user who's all set: activated, money in the wallet, holding US stocks.
     default: 'holding',
+    // Not on the F&O homes (24 Dec, the user: only F&O settings there), though their US banner reads it.
     floatOn: STATUS_SCREENS,
+  },
+  {
+    // A toggle to see the US holdings empty state (28 Dec, the user): only with "Active · US holdings" picked; on, that
+    // user has no US holdings (the same as "Active · has money"), so Portfolio's US side shows its empty state and $0.
+    id: 'usHoldingsEmpty',
+    group: 'US Stocks',
+    label: 'US holdings empty',
+    picker: 'toggle',
+    showIf: { kycStep: ['done'], account: ['holding'] },
+    values: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Empty state' }],
+    default: 'off',
+    floatOn: ['us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92', 'us-stocks-100'],
   },
   {
     // Money on the way, more than once: a US deposit takes 1–2 working days, so adding money again before the first one
     // lands means two or three on the way (20 Nov). The wallet's bar and Home's card add them up; their sheet shows each one.
     id: 'deposits',
-    group: 'User status',
-    label: 'Deposits on the way',
+    group: 'US Stocks',
+    label: 'US deposits on the way',
     showIf: { account: ['onTheWay'] },
     values: [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three' }],
     default: 'one',
@@ -78927,52 +85357,152 @@ export const userStatusOptions: FlowOption[] = [
     // Failed: the US bank sent it back — where it stopped, the refund, Try again and Contact support. Home's card and the
     // wallet's bar say so.
     id: 'depositStatus',
-    group: 'User status',
-    label: 'Deposit status',
+    group: 'US Stocks',
+    label: 'US deposit status',
     showIf: { account: ['onTheWay'] },
     values: [{ value: 'onTime', label: 'On time' }, { value: 'delayed', label: 'Taking longer' }, { value: 'failed', label: 'Failed' }],
     default: 'onTime',
     floatOn: [...STATUS_SCREENS, 'us-stocks-28'],
-  },
-  {
-    // Indian stocks in Portfolio (26 Nov, user: developers need every empty state). Empty = no Indian holdings, no open
-    // orders, no SIPs and no order history: Holdings shows its empty state and ₹0 on the IN P&L card, and each Orders
-    // list (Open, SIP, History) its own. Positions are always empty in the prototype.
-    id: 'inPortfolio',
-    group: 'User status',
-    label: 'Indian stocks',
-    values: [{ value: 'some', label: 'Holdings & orders' }, { value: 'none', label: 'Empty' }],
-    default: 'some',
-    floatOn: ['us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92'],
-  },
-  {
-    // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
-    id: 'banks',
-    group: 'User status',
-    label: 'Bank accounts',
-    picker: 'dropdown', // a dropdown like User account state (18 Nov: five choices didn't fit a segmented row)
-    // Three / SBI only: with an account at a bank US Stocks money can't go from (State Bank of India).
-    values: [{ value: 'none', label: 'None' }, { value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three (+ SBI)' }, { value: 'sbi', label: 'SBI only' }],
-    default: 'three',
-    floatOn: BANK_SCREENS,
   },
 ]
 
 const option = (id: string) => userStatusOptions.find((o) => o.id === id)!
 const useStatus = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
 
-/** True when the user has no Indian holdings or orders ("User status → Indian stocks: Empty"). */
-export const useInPortfolioEmpty = () => useStatus('inPortfolio') === 'none'
+/** The prototype plays as the Zing app (App setting): every screen has the "Powered by Lemonn" strip on top. */
+export const useZingApp = () => useStatus('appBrand') === 'zing' && ZING_IN_LINK
+/** A one-page link (`?page=`) has no App setting in its filters, so a Zing picked elsewhere in this browser must not reach it (30 Dec, the user: no strip on
+ *  the CEO link). It plays as Zing only when the link itself carries the setting (`o=app.appBrand:zing` or `present=app.appBrand`). */
+const ZING_IN_LINK = !PAGE || /(^|,)app\.appBrand(:|,|$)/.test(`${linkParams.get('o') ?? ''},${linkParams.get('present') ?? ''}`)
+/** Zing A/B: which part has the rounded corners, the screen under the strip ('body') or the strip ('strip'). */
+export const useZingCorners = () => useStatus('zingCorners') as 'body' | 'strip'
 
-export type UserStatus = { kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
+/** The account state as a US Stocks step: "US Stocks coming soon" counts as not active. */
+const SOON_JOURNEY: Record<string, UsJourney> = { soon: 'activate', soonReview: 'review', soonActive: 'activated' }
+const journeyOf = (account: string): UsJourney => SOON_JOURNEY[account] ?? (account as UsJourney)
+const isSoon = (account: string) => account in SOON_JOURNEY
+
+/** The US Stocks account as the app sees it: "kyc" until KYC is Done, then the pick under "US Stocks" (10 Dec: KYC is its
+ *  own setting now, first under Indian stocks; an old "kyc" pick counts as not active). */
+const accountOf = (account: string, kycStep: string) => (kycStep !== 'done' ? 'kyc' : account === 'kyc' ? 'activate' : account)
+const useAccount = () => accountOf(useStatus('account'), useStatus('kycStep'))
+
+/** US Stocks hasn't launched yet ("User account state: US Stocks coming soon"): the Home's US tab is a coming-soon page. */
+export const useUsComingSoon = () => isSoon(useAccount())
+
+/**
+ * The Indian side of the account as one step (9 Dec, the user: "treat it like a real app, the logic should work for all
+ * the things"). Every screen with the user's money or trades reads this (or the hooks below) instead of its own sample:
+ * - 'kyc'      KYC not done: ₹0 everywhere, no trades; trading and adding money lead to finishing KYC.
+ * - 'noMoney'  KYC done, never added money: ₹0, no trades; Buy / Deposit become Add money, the first-deposit offer shows.
+ * - 'credited' The first deposit has landed and the brokerage waiver is credited: the deposit in the wallet, no trades yet;
+ *              the home celebrates the waiver once.
+ * - 'funded'   Money in the wallet, no trades yet: empty positions / holdings / orders, ₹0 P&L.
+ * - 'trading'  Money and trades: the full sample data.
+ */
+export type InrJourney = 'kyc' | 'noMoney' | 'credited' | 'funded' | 'trading'
+
+export function inrJourneyOf(account: string, kycStep: string, money: string, trades: string): InrJourney {
+  if (account === 'kyc' && kycStep !== 'completed') return 'kyc'
+  // Just out of KYC ("Completed · success card"): no money yet unless the first deposit was credited.
+  if (account === 'kyc') return money === 'credited' ? 'credited' : 'noMoney'
+  if (money === 'none') return 'noMoney'
+  if (money === 'credited') return 'credited'
+  return trades === 'some' ? 'trading' : 'funded'
+}
+
+export function useInrJourney(): InrJourney {
+  const journey = inrJourneyOf(useAccount(), useStatus('kycStep'), useStatus('inrMoney'), useStatus('inPortfolio'))
+  // A returning user (16 Dec, the user: "he must have done the KYC and even have some trades") is a trading user: the
+  // home shows the P&L and holdings, never the first-deposit banner, whatever the ₹ wallet pick.
+  return useStatus('returning') === 'on' ? 'trading' : journey
+}
+
+/** KYC not done yet: trading, adding money and withdrawing lead to finishing KYC. */
+export const useKycPending = () => useInrJourney() === 'kyc'
+
+/** No money in the ₹ wallet yet (KYC pending or done): ₹0 balances, Add money in place of Buy, the first-deposit offer. */
+export const useNewUser = () => { const j = useInrJourney(); return j === 'kyc' || j === 'noMoney' }
+
+/** No Indian holdings, positions or orders yet (anything short of 'trading'). */
+export const useInPortfolioEmpty = () => useInrJourney() !== 'trading'
+
+/** The ₹ wallet's balance for this step: ₹0, the first deposit, or the sample balance. One number for the whole app. */
+export function inrBalanceFor(journey: InrJourney): number {
+  return journey === 'kyc' || journey === 'noMoney' ? 0 : journey === 'credited' ? FIRST_DEPOSIT : INR_BALANCE
+}
+export const useInrBalance = () => inrBalanceFor(useInrJourney())
+/** What can be withdrawn today: all of a fresh deposit; with the sample balance, what has settled (INR_WITHDRAWABLE). */
+export const useInrWithdrawable = () => { const j = useInrJourney(); return j === 'funded' || j === 'trading' ? INR_WITHDRAWABLE : inrBalanceFor(j) }
+
+export type CreditsUse = 'unused' | 'partly' | 'usedUp'
+/** Brokerage credits left (the welcome waiver, prod "Brokerage Credits"): null before the first deposit (no credits at
+ *  all); then the full waiver, part of it, or ₹0 when used up ("User status → Brokerage credits"). Not cash: it only
+ *  cancels brokerage, so it can't be withdrawn. */
+export function brokerageCreditsFor(journey: InrJourney, use: CreditsUse): number | null {
+  if (journey === 'kyc' || journey === 'noMoney') return null
+  return use === 'usedUp' ? 0 : use === 'partly' ? CREDITS_LEFT_TRADING : freeBrokerageFor(FIRST_DEPOSIT)
+}
+export const useBrokerageCredits = () => brokerageCreditsFor(useInrJourney(), useStatus('credits') as CreditsUse)
+
+/** A returning user (User status → Returning user): the welcome-back offer copy. */
+export const useReturningUser = () => useStatus('returning') === 'on'
+export const setReturningUser = (on: boolean) => { returnClaimed = false; setFlowOption(USER_STATUS, 'returning', option('returning').default, on ? 'on' : 'off') }
+
+/**
+ * The KYC journey has just finished (30 Dec, the user: at the end of KYC the first-deposit reward shows, and closing it
+ * lands on Home with the first-deposit banner). Puts the account where a real user is at that moment: KYC "Completed"
+ * (the green card), ₹0 never added, not a returning user, so Home and the takeover read 'noMoney'. Like stocks-53
+ * setting Returning user, the screen sets the status it shows; the User status settings can change it again after.
+ */
+export const finishKyc = () => {
+  setFlowOption(USER_STATUS, 'kycStep', option('kycStep').default, 'completed')
+  setFlowOption(USER_STATUS, 'inrMoney', option('inrMoney').default, 'none')
+  setReturningUser(false)
+}
+
+/** The welcome-back offer was claimed: money added after returning (the deposit's Money added). The Stocks home's
+ *  takeover and the F&O home's offer card stop. Reset when Returning user goes off (or stocks-53 opens). */
+let returnClaimed = false
+export const markReturnClaimed = () => { returnClaimed = true }
+/** A returning user who hasn't added money since coming back: the offer still stands (takeover, F&O offer card). */
+export function useReturnOffer() {
+  const on = useReturningUser()
+  if (!on) returnClaimed = false
+  return on && !returnClaimed
+}
+
+/** Marks the first deposit as landed (Money added, from the claim): the home then celebrates the credited waiver. */
+export const creditFirstDeposit = () => setFlowOption(USER_STATUS, 'inrMoney', option('inrMoney').default, 'credited')
+
+export type Mtf = 'active' | 'notStarted' | 'inProgress'
+/** MTF activation ("User status → MTF"); a user who hasn't finished the Lemonn KYC can't have it yet. */
+export const useMtf = () => useStatus('mtf') as Mtf
+/** Open MTF positions: the wallet's MTF Summary card. */
+export const useMtfFunded = () => { const mtf = useStatus('mtf'); const funded = useStatus('mtfFunded'); return mtf === 'active' && funded === 'on' }
+/** Stock pledge on the wallet: with no Indian holdings there is nothing to pledge. */
+export const usePledge = () => { const p = useStatus('pledge') as 'some' | 'pledged' | 'none'; const empty = useInPortfolioEmpty(); return empty ? 'none' : p }
+
+export type FnoKyc = 'active' | 'notStarted' | 'processing' | 'proofReceived' | 'failed' | 'reset'
+/** Where the user is with F&O / Commodities activation ("User status → F&O & Commodities"). */
+export const useFnoKyc = () => useStatus('fnoKyc') as FnoKyc
+
+export type UserStatus = { kycStep: KycStep; kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
 
 /** The user status as picked (settings under one that's off keep their last pick). KYC comes from the activation list. */
 export function useUserStatus(): UserStatus {
-  return { ...statusOf(useStatus('account') as UsJourney), banks: useStatus('banks') as BankLinks }
+  const picked = journeyOf(useAccount())
+  // "US holdings empty" on: a holding user with none — the same as money in the wallet, no holdings.
+  const holdingsEmpty = useStatus('usHoldingsEmpty') === 'on'
+  const account: UsJourney = picked === 'holding' && holdingsEmpty ? 'ready' : picked
+  const step = useStatus('kycStep') as KycStep
+  const kycStep: KycStep = account === 'kyc' ? step : 'completed'
+  // Completed: the success card still shows (the Home stays on its KYC layout), but KYC counts as done everywhere else.
+  return { ...statusOf(account), ...(account === 'kyc' && step === 'completed' ? { kyc: 'done' as const } : {}), kycStep, banks: useStatus('banks') as BankLinks }
 }
 
 /** One account state as the activation, wallet and holdings it means. */
-function statusOf(step: UsJourney): Omit<UserStatus, 'banks'> {
+function statusOf(step: UsJourney): Omit<UserStatus, 'banks' | 'kycStep'> {
   const us: UsActivation = step === 'activate' ? 'off' : ['kyc', 'review', 'support', 'failed'].includes(step) ? (step as UsActivation) : 'active'
   return {
     kyc: us === 'kyc' ? 'pending' : 'done',
@@ -78989,7 +85519,7 @@ function statusOf(step: UsJourney): Omit<UserStatus, 'banks'> {
  */
 export function useLinkedBanks(): LinkedBank[] {
   const picked = useStatus('banks') as BankLinks
-  const { us, usWallet } = statusOf(useStatus('account') as UsJourney)
+  const { us, usWallet } = statusOf(journeyOf(useAccount()))
   const moneyMoved = us === 'active' && usWallet !== 'empty'
   const banks = picked === 'none' && moneyMoved ? 'one' : picked
   const linked = { none: [], one: linkedBanks.slice(0, 1), two: linkedBanks, three: [...linkedBanks, otherBank], sbi: [{ ...otherBank, primary: true }] }[banks]
@@ -79035,6 +85565,29 @@ export const useUsJourney = () => usJourney(useUserStatus())
 
 /** Sets the user status to one US Stocks step (a US tab screen showing its own state sets it on arrival). */
 export function setUsJourney(step: UsJourney) {
+  const kyc = option('kycStep')
+  if (step === 'kyc') {
+    // KYC pending: keep a KYC step already picked; from Done, back to the start.
+    if (optionValue(USER_STATUS, 'kycStep', kyc.default) === 'done') setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'notStarted')
+    return
+  }
+  setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'done')
+  // Before launch, a step stays coming soon (11 Dec, the user: activating from the coming-soon page must not open the live
+  // US tab): under review → "Coming soon · under review", activated (any money step) → "Coming soon · activated".
+  const now = optionValue(USER_STATUS, 'account', option('account').default)
+  if (isSoon(now)) {
+    const soon = step === 'activate' || step === 'failed' ? 'soon' : step === 'review' || step === 'support' ? 'soonReview' : 'soonActive'
+    setFlowOption(USER_STATUS, 'account', option('account').default, soon)
+    return
+  }
   setFlowOption(USER_STATUS, 'account', option('account').default, step)
+}
+
+// An older pick (before 10 Dec) kept KYC inside the US Stocks list as "Not active · KYC pending" (account "kyc"). Moved
+// over once, on load: KYC pending (from the start unless a KYC step was picked), US Stocks not active.
+if (optionValue(USER_STATUS, 'account', option('account').default) === 'kyc') {
+  const kyc = option('kycStep')
+  if (optionValue(USER_STATUS, 'kycStep', kyc.default) === 'done') setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'notStarted')
+  setFlowOption(USER_STATUS, 'account', option('account').default, 'activate')
 }
 ```

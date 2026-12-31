@@ -1,6 +1,6 @@
 # Flow: DASH Ai · Trading rules (`dash`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `bf82b9aa` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 Describe a trading habit; DASH builds it into a rule, backtests it, saves it. Your active rules, on / off, delete.
 
@@ -262,6 +262,7 @@ screen (needs the mascot artwork), and the live landing's active-rules carousel.
 
 ### Changelog
 
+- 2026-12-09 — The "User" setting gains Follows app journey (default): KYC pending, ₹0 and first-deposit-credited users get the new-user landing; funded and trading users the returning home. Returning / New user still force either.
 - 2026-11-02 — Entry moved to F&O home only: the DASH pill is off Stocks home (and its coach mark, `stocks-08`, is gone); Back from DASH home (`dash-02`, `dash-28`, `dash-30`) returns to F&O home (`fno-01`).
 - 2026-11-01 — **Past chats: one setting, off by default; ✕ on Pick up where you left off.** "Resume chats" and "Has
   past chats" were two switches for the same thing: now only **Has past chats** (default off). The resume section's
@@ -7310,6 +7311,7 @@ export function useChatKind(kind: Mode, switcher?: { onChange: (kind: Mode) => v
 
 ```ts
 import { useFlowOption } from '../../../shared/prototype'
+import { useInrJourney } from '../../../shared/userStatus'
 
 export type CreationKind = 'rule' | 'indicator' | 'strategy'
 
@@ -7320,7 +7322,11 @@ export type CreationKind = 'rule' | 'indicator' | 'strategy'
  * setting.
  */
 export function useDashUser(forced?: boolean) {
-  const picked = useFlowOption('dash', 'user', 'returning') === 'returning'
+  // 9 Dec: by default the app's ₹ journey decides — no money yet (KYC pending, ₹0, first deposit just credited) is a new
+  // user; money in the wallet (with or without trades) a returning one. The setting can still force either.
+  const journey = useInrJourney()
+  const user = useFlowOption('dash', 'user', 'auto')
+  const picked = user === 'auto' ? journey === 'funded' || journey === 'trading' : user === 'returning'
   const madeSetting = useFlowOption('dash', 'made', 'both')
   const returning = forced ?? picked
   const made: Record<CreationKind, boolean> = {
@@ -8386,9 +8392,9 @@ export const dash: Flow = {
   // they have past chats.
   options: [
     // Who is using DASH (useDashUser): a new user gets the landing (dash-02), a returning one their home (dash-28).
-    { id: 'user', group: 'Home', icon: msPerson, label: 'New user', picker: 'toggle', values: [{ value: 'returning', label: 'Returning user' }, { value: 'new', label: 'New user' }], default: 'returning' },
+    { id: 'user', group: 'Home', icon: msPerson, label: 'User', picker: 'toggle', values: [{ value: 'auto', label: 'Follows app journey' }, { value: 'returning', label: 'Returning user' }, { value: 'new', label: 'New user' }], default: 'auto' },
     // A returning user: what they've made so far. A made kind shows its cards; the others show examples to try.
-    { id: 'made', showIf: { user: ['returning'] }, group: 'Home', icon: msRule, label: 'Made so far', values: [{ value: 'rules', label: 'Rules' }, { value: 'indicators', label: 'Indicators' }, { value: 'both', label: 'Both' }], default: 'both' },
+    { id: 'made', showIf: { user: ['auto', 'returning'] }, group: 'Home', icon: msRule, label: 'Made so far', values: [{ value: 'rules', label: 'Rules' }, { value: 'indicators', label: 'Indicators' }, { value: 'both', label: 'Both' }], default: 'both' },
     // Past chats (one setting, default off): On → the Past chats sheet (history button) has the sample history and a
     // returning user's home shows "Pick up where you left off" (two drafts, closable with ✕ for the session). Off → the
     // sheet's empty state and no drafts on the home.
@@ -11913,6 +11919,56 @@ export function makeCopy<Copy extends Record<string, string>>(flow: string, copy
 }
 ```
 
+### `src/shared/data/brokerageOffer.ts`
+
+```ts
+/**
+ * First-deposit offer (4 Dec, PM brief "deposit nudge"): once the Lemonn KYC is done, adding money to the wallet earns
+ * free brokerage worth the deposit, 100% (add ₹5,000 → ₹5,000 of brokerage you won't pay, 250 orders at ₹20; 8 Dec, the
+ * user: was 120%).
+ * It is not cash: it can't be withdrawn or invested, it only cancels brokerage fees. Shared by the Stocks home (the
+ * offer card) and Add money (the deposit), which keeps the picked amount and repeats the offer.
+ *
+ * Sample numbers — prod would read the tiers, ratio and the user's per-order brokerage from the offer API.
+ */
+
+/** The amounts the card offers (₹). */
+export const offerTiers = [2000, 5000, 10000, 25000] as const
+/** The one picked to start with. */
+export const offerDefault = 5000
+/** The smallest suggested amount. Not a minimum for the reward any more (7 Dec): Add money's offer panel and the
+ *  V2 / V3 banners still say "from ₹2,000". */
+export const offerMinimum = offerTiers[0]
+/** Free brokerage per ₹1 added. */
+export const OFFER_RATIO = 1 // 100% (8 Dec, the user; was 1.2)
+/** Brokerage per order (₹), to turn the free brokerage into a count of orders. */
+export const BROKERAGE_PER_ORDER = 20
+
+/** Free brokerage (₹) for adding `amount`: every deposit earns it, no minimum (7 Dec, the user). */
+export const freeBrokerageFor = (amount: number) => Math.round(Math.max(0, amount) * OFFER_RATIO)
+/** About how many orders it covers. */
+export const freeOrdersFor = (amount: number) => Math.floor(freeBrokerageFor(amount) / BROKERAGE_PER_ORDER)
+/** Brokerage credits left for a user who has been trading (sample): the ₹5,000 waiver less ₹1,740 saved (348 orders, 25% of ₹20 each). The wallet's
+ *  Brokerage credits row (prod wallet_card_balance_breakdown_section, 10 Dec). */
+export const CREDITS_LEFT_TRADING = 3260
+/** Credits take 25% off each order's brokerage (the reward ticket's "25% brokerage off on every order"; prod applies the
+ *  highest % discount first). */
+export const CREDITS_DISCOUNT = 25
+/** When the credits expire (sample: prod reads brokerageCreditsExpiryDate from the backend; it sets no fixed period). */
+export const CREDITS_VALID_TILL = '9 Mar 2027'
+/** Orders the welcome reward discounts (9 Dec, PM copy on the reward ticket: "1000 discounted orders"). */
+export const DISCOUNTED_ORDERS = 1000
+/** Free orders for every ₹1,000 added (50): the home banners say it this way, so no one is asked for a fixed amount. */
+export const ordersPerThousand = Math.floor((1000 * OFFER_RATIO) / BROKERAGE_PER_ORDER)
+
+// The amount picked on the card, handed to Add money (one screen to the next in the prototype).
+let picked: number | undefined
+/** No amount (the V2 / V3 banners' Add money): Add money starts empty. */
+export const pickOfferAmount = (amount?: number) => { picked = amount }
+/** The amount picked on the offer card (Add money starts at it), if the user came from the card. */
+export const offerAmount = () => picked
+```
+
 ### `src/shared/data/format.ts`
 
 ```ts
@@ -11985,6 +12041,62 @@ export const otherBank: LinkedBank = { id: 'sbi', bank: 'State Bank of India', a
 
 /** The instant-balance offer (₹, for intraday, MTF and F&O): Profile's row and the Indian wallet's card show it. */
 export const INSTANT_BALANCE = 149
+/** All pledged (User status → Stock pledge): the collateral the pledged holdings give (prod collateralBalance, sample). */
+export const PLEDGED_BALANCE = 18_450.6
+/** Open MTF positions (User status → Open MTF positions): what Lemonn funds (prod totalLeverage, sample). */
+export const MTF_FUNDED = 1_24_500
+```
+
+### `src/shared/data/wallet.ts`
+
+```ts
+/**
+ * The ₹ wallet's sample balance for a user with money (9 Dec, the user: one balance for the whole app). Every screen that
+ * shows the balance — the INR wallet, Add money's "available", the Indian order pad's "Balance", F&O's "Avail." and
+ * option-chain "Balance", Profile — reads it through useInrBalance() (shared/userStatus), which gives ₹0 before the first
+ * deposit and the deposit itself right after it.
+ */
+export const INR_BALANCE = 52040
+/** Of it, what can be withdrawn today (the rest is from today's sells, which settle T+1). */
+export const INR_WITHDRAWABLE = 48210.75
+```
+
+### `src/shared/padMarket.ts`
+
+```ts
+// Which market the order pad opens in (23 Nov, the user's call). One pad (us-stocks/screens/trade/OrderPadV2), two
+// markets: Indian (₹, NSE / BSE, leverage, TP / SL + trailing) and US ($, stop loss only). The page the user leaves from
+// decides: a US stock / ETF / order opens the US pad, an Indian stock page the Indian pad. The prototype's "Order pad"
+// setting (US Stocks flow, Trade) shows what was picked last and can still flip it; opened straight from the screen
+// list, the pad shows that setting (Indian by default).
+// In the app there is no setting: the pad takes the market of the instrument it was opened for.
+import { setFlowOption, useFlowOption } from './prototype'
+
+export type PadMarket = 'india' | 'us'
+
+/** The "Order pad" flow option this sets (read by usePadVersion in us-stocks/screens/trade/version.ts). */
+export const PAD_MARKET_OPTION = { flow: 'us-stocks', id: 'padVersion', default: 'india' as PadMarket }
+
+/** The preview's order pad screens (registered by the US Stocks flow), so shared settings can tell a pad from other screens. */
+export const ORDER_PAD_SCREENS = new Set<string>()
+export const registerOrderPadScreens = (ids: string[]) => ids.forEach((id) => ORDER_PAD_SCREENS.add(id))
+
+/** The market the order pad shows now. */
+export const usePadMarketPick = () => (useFlowOption(PAD_MARKET_OPTION.flow, PAD_MARKET_OPTION.id, PAD_MARKET_OPTION.default) === 'us' ? 'us' : 'india') as PadMarket
+
+/** Floating-card rule (useFloatShown): on an order pad, only while the pad is in this market; anywhere else, shown. */
+export const useShownOnPadIn = (market: PadMarket) => (screenId: string) => {
+  const pick = usePadMarketPick()
+  return !ORDER_PAD_SCREENS.has(screenId) || pick === market
+}
+
+/** Floating-card rule: never on an order pad (the pad doesn't read it); anywhere else, shown. */
+export const hiddenOnPads = (screenId: string) => !ORDER_PAD_SCREENS.has(screenId)
+
+/** Call just before opening the order pad: it opens in this market. */
+export function setPadMarket(market: PadMarket) {
+  setFlowOption(PAD_MARKET_OPTION.flow, PAD_MARKET_OPTION.id, PAD_MARKET_OPTION.default, market)
+}
 ```
 
 ### `src/shared/prototype.ts`
@@ -12072,6 +12184,12 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
 
 const memory = new Map<string, string>()
 
+/** Calls `onChange` whenever any option is set (the preview keeps the address bar's `o=` in step with it). */
+export function subscribeOptions(onChange: () => void) {
+  optionListeners.add(onChange)
+  return () => { optionListeners.delete(onChange) }
+}
+
 /**
  * Showcase links (20 Nov): `?showcase` shows one screen as it is shared (e.g. the risk-meter page for leadership) — no
  * prototype controls over it. `?o=nudges.meter:soft,nudges.meterFill:split` sets options for this page only (never
@@ -12092,14 +12210,34 @@ export const SHOWCASE = linkParams.has('showcase')
  * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
  * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
  */
-export const PRESENT = (() => {
-  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+const PRESENTED = (linkParams.get('present') ?? '').split(',').map((pair) => {
+  const [flow, option] = pair.trim().split('.')
   return flow && option ? { flow, option } : null
-})()
+}).filter((p): p is { flow: string; option: string } => p !== null)
+/**
+ * A one-page link: `?page=<screen-id>` (e.g. `?page=fno-137&present=fno.ordersOnChart`; 28 Dec, the user: a CEO link where only this page
+ * loads, with the filters). Only that screen shows: a tap that would leave it does nothing. It is a presentation link too, and on a phone
+ * its filters (the presented settings, light / dark, Restart) are in one bottom sheet behind one floating button.
+ */
+export const PAGE = linkParams.get('page') || null
+/** Several settings can be presented together: `?present=rewards.mine,rewards.reward` (each gets its switch). This is
+ *  the first one (null when the link presents none). */
+export const PRESENT = PRESENTED[0] ?? (PAGE ? { flow: 'page', option: PAGE } : null)
+/**
+ * A one-flow link: `?only=<flow>` (e.g. `?only=fno`) shows just that flow — the list holds only its screens, and a tap
+ * that would leave it (a navbar tab of another flow, a link elsewhere) lands on the flow's first screen instead. For
+ * sharing one flow with someone who shouldn't wander into the rest of the prototype. Every other link setting still works.
+ * Several flows that play as one journey: `?only=login-live,kyc-live` (comma-separated, in any order; the first is
+ * where the link starts when it names no screen).
+ */
+export const ONLY = linkParams.get('only') || null
+/** The flow ids of an `?only=` link (empty when there is none). */
+export const ONLY_FLOWS = ONLY ? ONLY.split(',').map((s) => s.trim()).filter(Boolean) : []
 /** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
- * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
-export function presentIncludes(flow: string, option: { id: string }) {
-  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set),
+ * and a setting that says it comes along with it (`presentWith`). */
+export function presentIncludes(flow: string, option: { id: string; presentWith?: string }) {
+  return PRESENTED.some((p) => flow === p.flow && (option.id === p.option || option.presentWith === p.option))
 }
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
@@ -12115,9 +12253,42 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
  * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
  */
 export const EXACT = linkParams.has('exact')
-const picked = (flow: string, option: string, fallback: string) => {
+/**
+ * Archived versions (11 Dec, the user: "we have finalised, all default versions are the final ones"): an option marked
+ * `archived` is hidden in every settings list and reads its default, until the preview's "Show archived versions"
+ * switch (preview.showArchived) is on — then they all come back as they were set. A link's `o=` still sets one.
+ */
+const archivedDefaults = new Map<string, string>()
+// Archived values of a live option (28 Dec, the user): `archivedValues` hides those values from every list (its `values`
+// become a getter) and a picked archived value reads the default, until "Show archived versions" is on.
+// Retired values (29 Dec, the user: the shared CEO link must open another version): `retiredValues` are values an option no longer
+// has; a link or a browser that still carries one reads the default.
+const retiredValueSets = new Map<string, Set<string>>()
+const archivedValueSets = new Map<string, { values: Set<string>; fallback: string }>()
+type ArchivableOption = { id: string; default: string; archived?: boolean; archivedValues?: string[]; retiredValues?: string[]; values?: { value: string }[] }
+export function registerArchived(owners: { id: string; options?: ArchivableOption[] }[]) {
+  owners.forEach((owner) => (owner.options ?? []).forEach((o) => {
+    if (o.archived) archivedDefaults.set(`${owner.id}.${o.id}`, o.default)
+    if (o.retiredValues?.length) retiredValueSets.set(`${owner.id}.${o.id}`, new Set(o.retiredValues))
+    if (o.archivedValues?.length && o.values) {
+      const hidden = new Set(o.archivedValues)
+      const all = o.values
+      archivedValueSets.set(`${owner.id}.${o.id}`, { values: hidden, fallback: o.default })
+      Object.defineProperty(o, 'values', { configurable: true, enumerable: true, get: () => (showArchivedNow() ? all : all.filter((v) => !hidden.has(v.value))) })
+    }
+  }))
+}
+export const SHOW_ARCHIVED = { flow: 'preview', option: 'showArchived', fallback: 'off' } as const
+export const showArchivedNow = () => (picked(SHOW_ARCHIVED.flow, SHOW_ARCHIVED.option, SHOW_ARCHIVED.fallback) ?? 'off') === 'on'
+const picked = (flow: string, option: string, fallback: string): string | null => {
+  const id = `${flow}.${option}`
+  if (archivedDefaults.has(id) && !linkOptions.has(id) && !showArchivedNow()) return archivedDefaults.get(id)!
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  const value = linkOptions.get(id) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  if (value && retiredValueSets.get(id)?.has(value)) return fallback
+  const hiddenValues = archivedValueSets.get(id)
+  if (value && hiddenValues?.values.has(value) && !linkOptions.has(id) && !showArchivedNow()) return hiddenValues.fallback
+  return value
 }
 
 /** An option's value right now, outside React (the preview's state link). */
@@ -12131,21 +12302,22 @@ export function useFlowOption(flow: string, option: string, fallback: string) {
   )
 }
 
-type OptionLike = { id: string; default: string; showIf?: Record<string, string[]> }
+type OptionLike = { id: string; default: string; showIf?: Record<string, string[]>; archived?: boolean }
 
 /** Every option of a flow as it's set now (the settings panel's show / hide and nesting). */
 export function useFlowOptionValues(flow: { id: string; options?: OptionLike[] }): Record<string, string> {
   const snap = useSyncExternalStore(
     (onChange) => { optionListeners.add(onChange); return () => { optionListeners.delete(onChange) } },
-    () => JSON.stringify(Object.fromEntries((flow.options ?? []).map((o) => {
+    () => JSON.stringify({ ...Object.fromEntries((flow.options ?? []).map((o) => {
       return [o.id, picked(flow.id, o.id, o.default) ?? o.default]
-    }))),
+    })), '@archived': showArchivedNow() ? 'on' : 'off' }), // re-render the lists when the archived switch flips
   )
   return JSON.parse(snap)
 }
 
 /** Whether an option matters right now (every option it depends on has one of the listed values, all the way up). */
 export function optionShown(options: OptionLike[], option: OptionLike, values: Record<string, string>): boolean {
+  if (option.archived && !showArchivedNow()) return false
   return Object.entries(option.showIf ?? {}).every(([id, allowed]) => {
     const parent = options.find((o) => o.id === id)
     return allowed.includes(values[id]) && (!parent || optionShown(options, parent, values))
@@ -12207,6 +12379,7 @@ export function useSystemKeyboard() {
 }
 
 .page {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -12238,6 +12411,10 @@ export function useSystemKeyboard() {
   overflow-x: hidden; /* a screen never scrolls sideways — only rails inside it do */
   overflow-y: auto;
   padding-bottom: var(--app-body-end);
+  /* Its own stacking layer: a z-index inside the page (timeline dots, sticky rows, badges) ranks only against the page,
+     so nothing in it rises over the toast, the dock or the navbar (16 Dec, the user: "all the body elements should be
+     below the nav bar"). */
+  isolation: isolate;
 }
 
 /* Bottom navbar V2 (floating, shared/ui/FloatingNav): the body runs on behind the pill; its end clears the pill
@@ -12259,17 +12436,32 @@ export function useSystemKeyboard() {
   position: absolute;
   inset: auto 0 0;
 }
+/* Top toast (toastAt="top"): under the Actionbar's 48 title row, over its tabs, 16 in from the sides. */
+.toastTop {
+  position: absolute;
+  inset: var(--l3-size-48) var(--l3-spacing-16) auto;
+  z-index: var(--app-layer-scrim);
+}
+/* With the floating navbar the body runs on behind the pill, so the toast clears it (14 up + 56 tall). */
+.page:has(> [data-floating-nav]) .toast {
+  bottom: calc(var(--l3-spacing-14) + var(--l3-size-56));
+}
 
 /* The prototype's modal L3 sheet is portalled into this screen — lift it above the bottom bars. */
 .screen.screen > [data-contained] {
   z-index: var(--app-layer-sheet);
+}
+
+/* A body that slides on its own between pages (pushContent) paints its own background. */
+.middle[data-push-content] {
+  background: var(--l3-surface-default);
 }
 ```
 
 ### `src/shared/ui/Screen.tsx`
 
 ```tsx
-import { Fragment, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
 import { usePreview } from '../prototype'
 import { SheetHost } from './Sheet'
 import styles from './Screen.module.css'
@@ -12281,12 +12473,18 @@ type ScreenProps = {
   bottom?: ReactNode
   /** A floating Aerobar toast — shown just above `bottom`. */
   toast?: ReactNode
+  /** Where the toast shows: above `bottom` (default, the L3 rule) or at the top, over the Actionbar's bottom slot
+   *  (tabs), under its title row — the live app's "order executed" toast. */
+  toastAt?: 'bottom' | 'top'
   /** A Sheet over the screen. */
   sheet?: ReactNode
   /** Screen content: scrolls when taller than the space between `top` and `bottom`. */
   children?: ReactNode
   /** A flow's own styling hook on the screen root (e.g. an experiment scoped to one flow). */
   className?: string
+  /** Pages of one flow that share a frame (the same top bar and dock, e.g. KYC): moving between two of them slides only
+   *  the body; the top bar and dock stay (preview, data-push-content). Another flow still pushes the whole page. */
+  pushContent?: boolean
 }
 
 /**
@@ -12297,7 +12495,17 @@ type ScreenProps = {
  * between two sheets). Mark a bottom part with data-surface="primary" | "secondary" if the navigation bar should take
  * its colour (the button dock and the bottom navbar are recognised already).
  */
-export function Screen({ top, bottom, toast, sheet, children, className }: ScreenProps) {
+/** Every Screen inside slides only its body between pages of the flow (pushContent), e.g. a flow's KYC pages. */
+const PushContent = createContext(false)
+
+/** Wrap a flow's pages in it to turn pushContent on for every Screen inside. Only a wrapper for the preview. */
+export function PushContentPages({ children }: { children: ReactNode }) {
+  return <PushContent.Provider value>{children}</PushContent.Provider>
+}
+PushContentPages.previewPassThrough = true
+
+export function Screen({ top, bottom, toast, toastAt = 'bottom', sheet, children, className, pushContent: own }: ScreenProps) {
+  const pushContent = useContext(PushContent) || own
   const [el, setEl] = useState<HTMLDivElement | null>(null)
   const { screenId } = usePreview()
   return (
@@ -12305,9 +12513,10 @@ export function Screen({ top, bottom, toast, sheet, children, className }: Scree
       <SheetHost container={el}>
         <div className={styles.page} data-part="page">
           {top}
-          <div className={styles.middle}>
+          {toast && toastAt === 'top' && <div className={styles.toastTop}>{toast}</div>}
+          <div className={styles.middle} data-part="middle" data-push-content={pushContent ? '' : undefined}>
             <div className={styles.body}>{children}</div>
-            {toast && <div className={styles.toast}>{toast}</div>}
+            {toast && toastAt === 'bottom' && <div className={styles.toast}>{toast}</div>}
           </div>
           {bottom}
         </div>
@@ -12375,6 +12584,15 @@ type SheetProps = {
 
 type Publish = (id: string, sheet: SheetProps | null) => void
 const SheetHostContext = createContext<Publish | null>(null)
+/** Where the host draws its sheet (the phone screen), so a second sheet can stack over it there. */
+const SheetContainerContext = createContext<HTMLElement | null>(null)
+/** Inside a sheet that holds a form: a sheet opened from it (a picker) stacks over it instead of replacing it. */
+const SheetStackContext = createContext(false)
+
+/** Wrap a sheet's content in this so the sheets it opens (pickers, alerts) stack on top of it (L3 allows two). */
+export function SheetStack({ children }: { children: ReactNode }) {
+  return <SheetStackContext.Provider value>{children}</SheetStackContext.Provider>
+}
 
 /**
  * An L3 bottom sheet over the screen.
@@ -12386,8 +12604,9 @@ const SheetHostContext = createContext<Publish | null>(null)
 export function Sheet(props: SheetProps) {
   const { interactive } = usePreview()
   const publish = useContext(SheetHostContext)
+  const stacked = useContext(SheetStackContext)
   const id = useId()
-  const hosted = interactive && publish !== null
+  const hosted = interactive && publish !== null && !stacked
 
   // Hand the latest content to the host on every render; take it back when this sheet goes away.
   useLayoutEffect(() => { if (hosted) publish(id, props) })
@@ -12395,6 +12614,8 @@ export function Sheet(props: SheetProps) {
 
   if (hosted) return null
   const { header, children, footer, labelledBy, label, className, placement = 'bottom' } = props
+  // Opened from inside a form sheet: the second sheet, over the first (prototype only; the board shows the first alone).
+  if (stacked) return <StackedSheet open onClose={props.onClose ?? (() => {})} header={header} footer={footer} labelledBy={labelledBy} label={label} className={className}>{children}</StackedSheet>
   return (
     <>
       <Overlay open className={styles.scrim} />
@@ -12424,6 +12645,7 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
 
   return (
     <SheetHostContext.Provider value={publish}>
+     <SheetContainerContext.Provider value={container}>
       {children}
       {container && shown && (
         <BottomSheet
@@ -12441,7 +12663,29 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           {shown.sheet.children}
         </BottomSheet>
       )}
+     </SheetContainerContext.Provider>
     </SheetHostContext.Provider>
+  )
+}
+
+/** The element sheets open in (the Screen's SheetHost), for a sheet a page renders itself (e.g. a help sheet). */
+export const useSheetContainer = () => useContext(SheetContainerContext)
+
+type StackedSheetProps = Omit<SheetProps, 'placement' | 'utility' | 'onClose'> & { open: boolean; onClose: () => void }
+
+/**
+ * A second L3 sheet stacked over the one already open (L3 allows two; the stacked one's header may show a back button,
+ * BottomSheetHeader `onBack`). Render it inside the first sheet's content. Prototype only: the board's static sheets
+ * show the first sheet alone.
+ */
+export function StackedSheet({ open, onClose, header, children, footer, labelledBy, label, className }: StackedSheetProps) {
+  const { interactive } = usePreview()
+  const container = useContext(SheetContainerContext)
+  if (!interactive || !container) return null
+  return (
+    <BottomSheet open={open} onClose={onClose} container={container} header={header} footer={footer} aria-labelledby={labelledBy} aria-label={label} className={className}>
+      {children}
+    </BottomSheet>
   )
 }
 ```
@@ -12615,7 +12859,9 @@ export function TextKeyboard({ onKey }: { onKey?: (key: string) => void }) {
   const [held, setHeld] = useState<string | null>(null)
   const release = () => setHeld(null)
   return (
-    <div className={styles.keyboard} role="group" aria-label="Keyboard" data-surface="secondary">
+    // A press anywhere on the keyboard (a key's edge, the gaps between keys, its padding) keeps the field focused, so the
+    // keyboard stays up (29 Dec, the user). Only the keys type.
+    <div className={styles.keyboard} role="group" aria-label="Keyboard" data-surface="secondary" data-keyboard="" onPointerDown={keepFocus}>
       {ROWS.map((row, i) => (
         <div key={i} className={styles.row} data-row={i}>
           {row.map((k, j) => (
@@ -12878,6 +13124,18 @@ export function SearchWalletActions({ searchLabel, walletLabel, onSearch, onWall
   animation: dash-orb-spin var(--app-dash-orb-spin) linear infinite;
 }
 
+/* The live app's small mark (22 Dec, the user's screenshot of its signals card): one thick ring, lime at the top left to
+   green at the bottom right, no inner fill, not turning. */
+.orb[data-solid] .fill,
+.orb[data-solid] .ring { display: none; }
+.orb[data-solid] .ringBox {
+  border-radius: var(--l3-radius-full);
+  background: linear-gradient(115deg, var(--l3-base-hue-brand-lemonn-500) 15%, color-mix(in srgb, var(--l3-base-hue-green-400) 75%, var(--l3-base-hue-brand-lemonn-500)) 65%);
+  -webkit-mask: radial-gradient(closest-side, transparent 57%, var(--l3-static-black) 59%);
+  mask: radial-gradient(closest-side, transparent 57%, var(--l3-static-black) 59%);
+  animation: none;
+}
+
 @keyframes dash-orb-spin {
   to {
     transform: rotate(1turn);
@@ -12910,9 +13168,9 @@ export type DashOrbSize = 'sm' | 'compact' | 'md' | 'lg' // 32 · 40 · 64 · 96
  * box (21.8). Shared: DASH flows and the home's entry pill use the same artwork.
  * Decorative: screen readers skip it — the text next to it says what it is.
  */
-export function DashOrb({ size = 'lg', halo = true }: { size?: DashOrbSize; halo?: boolean }) {
+export function DashOrb({ size = 'lg', halo = true, solid = false }: { size?: DashOrbSize; halo?: boolean; /** The live app's small mark (its signals card): a thick, still ring. */ solid?: boolean }) {
   return (
-    <span className={styles.orb} data-size={size} aria-hidden="true">
+    <span className={styles.orb} data-size={size} data-solid={solid || undefined} aria-hidden="true">
       <span className={styles.scale}>
         {halo && <OrbArt className={styles.halo} />}
         <OrbArt />
@@ -13023,4 +13281,524 @@ function OrbArt({ className }: { className?: string }) {
 </filter>
 <clipPath id="paint0_angular_0_407_clip_path"><rect x="-41.3666" y="-41.3666" width="154.778" height="156.543"/></clipPath></defs>
 </svg>
+```
+
+### `src/shared/userStatus.ts`
+
+```ts
+// Where the user is in the app — the prototype's app-level settings ("User status" in the preview panel, the phone's
+// settings sheet and a floating card beside the phone). Every screen that depends on it reads it here, so they all stay
+// in sync: pick "User account state: Active · money on the way" once and the Home's US tab, a US stock page and the wallet all
+// show that state. Picking never moves on by itself; taps in the prototype don't change it.
+// In a real app these come from the user's account (KYC status, US Stocks activation, wallet, holdings).
+import type { FlowOption } from '../flows/types'
+import { linkParams, optionValue, PAGE, setFlowOption, useFlowOption } from './prototype'
+import { hiddenOnPads, useShownOnPadIn } from './padMarket'
+import { linkedBanks, otherBank, type LinkedBank } from './data/user'
+import { INR_BALANCE, INR_WITHDRAWABLE } from './data/wallet'
+import { CREDITS_LEFT_TRADING, freeBrokerageFor, offerDefault as FIRST_DEPOSIT } from './data/brokerageOffer'
+
+/** The settings' owner in the preview (as a flow id: where the picks are remembered). */
+export const USER_STATUS = 'app'
+
+export type KycStatus = 'done' | 'pending'
+/** Where the Lemonn KYC is (prod's KycStatus), while the account state is "Not active · KYC pending". */
+export type KycStep = 'notStarted' | 'inProgress' | 'processing' | 'onHold' | 'rejected' | 'failed' | 'addressFailed' | 'completed'
+export type UsActivation = 'kyc' | 'off' | 'review' | 'support' | 'failed' | 'active'
+export type UsWallet = 'empty' | 'onTheWay' | 'funded'
+export type UsHoldings = 'none' | 'some'
+export type BankLinks = 'none' | 'one' | 'two' | 'three' | 'sbi'
+
+/**
+ * Screens that change with the user status: the settings float beside the phone on these (desktop preview). The Home,
+ * its US tab screens (each one sets the status to its own state on arrival, then follows a pick), a US stock page and
+ * the wallet's US tab.
+ */
+/** The add-money screens and the wallet: the bank row and its sheet change with the user's linked banks. */
+const BANK_SCREENS = ['deposit-01', 'deposit-06', 'deposit-07', 'deposit-08', 'deposit-09', 'us-stocks-21', 'us-stocks-22', 'us-stocks-23', 'us-stocks-24', 'us-stocks-53', 'us-stocks-54', 'us-stocks-95']
+
+/** F&O home, one per product tab: the KYC card in its hero changes with the KYC and F&O / Commodities statuses. */
+const FNO_HOME_SCREENS = ['fno-01', 'fno-08', 'fno-15', 'fno-16']
+
+const STATUS_SCREENS = ['stocks-01', 'stocks-09', 'stocks-10', 'stocks-13', 'stocks-14', 'stocks-15', 'stocks-16', 'stocks-17', 'stocks-19', 'stocks-20', 'stocks-21', 'us-stocks-13', 'us-stocks-53', 'us-stocks-54']
+
+/** Screens whose money, trades or buttons follow the Indian journey (useInrJourney): homes, wallet, add money, order pads,
+ *  F&O positions, Profile. The money and trades settings float beside the phone there. */
+const INR_SCREENS = ['stocks-01', 'stocks-12', 'fno-01', 'fno-08', 'fno-15', 'fno-16', 'fno-48', 'deposit-01', 'deposit-09', 'us-stocks-33', 'us-stocks-34', 'us-stocks-47', 'us-stocks-53', 'profile-01', 'market-11', 'dash-01']
+
+/** Every screen of the add-money flow (16 Dec, the user: "in the entire deposit flow, always show the prototype setting"). */
+const DEPOSIT_SCREENS = Array.from({ length: 40 }, (_, i) => `deposit-${String(i + 1).padStart(2, '0')}`)
+
+/** The app-level user status settings. */
+const STOCK_PAGE_SCREENS = ['stocks-32', 'stocks-33', 'stocks-34', 'stocks-50', 'stocks-51']
+
+export const userStatusOptions: FlowOption[] = [
+  {
+    // Which app the prototype plays as (29 Dec, the user): Zing is a new app, a copy of Lemonn end to end. In Zing every
+    // screen has a slim "Powered by Lemonn" strip under the status bar (shared/ui/AppStatusbar, drawn by the phone).
+    id: 'appBrand',
+    group: 'App',
+    label: 'App',
+    values: [{ value: 'lemonn', label: 'Lemonn' }, { value: 'zing', label: 'Zing' }],
+    default: 'lemonn',
+    floatOn: ['stocks-01', 'fno-01', 'us-stocks-53', 'us-stocks-54'],
+  },
+  {
+    // A/B (29 Dec, the user): which part gets the rounded corners in Zing. Screen = the screen under the strip has
+    // rounded top corners with the strip's lemon behind them; Strip = the strip's bottom corners are rounded instead.
+    id: 'zingCorners',
+    group: 'App',
+    label: 'Zing · rounded corners',
+    showIf: { appBrand: ['zing'] },
+    values: [{ value: 'body', label: 'Screen' }, { value: 'strip', label: 'Strip' }],
+    default: 'body',
+    floatOn: ['stocks-01', 'fno-01', 'us-stocks-53', 'us-stocks-54'],
+  },
+  {
+    // Where the Lemonn KYC is, under "Not active · KYC pending" (4 Dec, the user: every KYC case on the home). Prod's
+    // KycStatus. The Stocks home's card (both tabs) and F&O home's cash card follow it. "Completed" is the green card prod
+    // shows for the first few visits after KYC (the rest of the app then counts KYC as done).
+    id: 'kycStep',
+    group: 'Indian stocks',
+    label: 'KYC',
+    picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
+    values: [
+      { value: 'notStarted', label: 'Not started' },
+      { value: 'inProgress', label: 'In progress' },
+      { value: 'processing', label: 'Under review' },
+      { value: 'onHold', label: 'On hold (KRA)' },
+      { value: 'rejected', label: 'Rejected' },
+      { value: 'failed', label: 'Failed' },
+      { value: 'addressFailed', label: 'Address check failed' },
+      { value: 'completed', label: 'Completed · success card' },
+      // Done and past it (10 Dec, the user: KYC was the first value of the US Stocks list, "Not active · KYC pending").
+      { value: 'done', label: 'Done' },
+    ],
+    default: 'done',
+    floatOn: [...STATUS_SCREENS, ...FNO_HOME_SCREENS],
+  },
+  {
+    // Money in the ₹ wallet (9 Dec, the user): ₹0 (never added) → the first deposit credited (the brokerage waiver lands;
+    // the home celebrates it once) → money in the wallet. Every balance in the app (wallet, Add money, the order pads'
+    // "Balance", F&O "Avail.", Profile) reads useInrBalance(), so they always agree. KYC pending reads as ₹0; a user who
+    // has just finished KYC has not added money yet, so "Has money" reads as ₹0 there too.
+    id: 'inrMoney',
+    group: 'Indian stocks',
+    label: '₹ wallet',
+    showIf: { kycStep: ['completed', 'done'] },
+    picker: 'dropdown',
+    floatPicker: 'dropdown',
+    values: [{ value: 'none', label: '₹0 · never added' }, { value: 'credited', label: 'First deposit · waiver credited' }, { value: 'funded', label: 'Has money' }],
+    default: 'funded',
+    floatOn: INR_SCREENS,
+    useFloatShown: useShownOnPadIn('india'), // the US pad pays from the $ wallet
+  },
+  {
+    // Indian stocks in Portfolio (26 Nov, user: developers need every empty state). Empty = no Indian holdings, no open
+    // orders, no SIPs and no order history: Holdings shows its empty state and ₹0 on the IN P&L card, and each Orders
+    // list (Open, SIP, History) its own. Positions are always empty in the prototype.
+    // 9 Dec, the user ("treat it like a real app"): one of the four steps every Indian screen follows (see useInrJourney):
+    // F&O positions and orders, Stocks holdings, a stock page's "Your holdings", watchlists, DASH. Only counts once there
+    // is money (a user with ₹0 has no trades).
+    id: 'inPortfolio',
+    group: 'Indian stocks',
+    label: 'Indian trades',
+    showIf: { kycStep: ['done'], inrMoney: ['funded'] },
+    values: [{ value: 'some', label: 'Holdings, positions & orders' }, { value: 'none', label: 'None yet' }],
+    default: 'some',
+    floatOn: [...INR_SCREENS, 'us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92', 'us-stocks-100'],
+    useFloatShown: hiddenOnPads, // the pads read only the balance, the same with or without trades
+  },
+  {
+    // How much of the welcome waiver has been used (10 Dec, the user: "add a state where some part of brokerage is used").
+    // Only once the first deposit has landed: before that there are no credits.
+    id: 'credits',
+    group: 'Indian stocks',
+    label: 'Brokerage credits',
+    picker: 'dropdown',
+    floatPicker: 'dropdown',
+    showIf: { inrMoney: ['credited', 'funded'] },
+    values: [{ value: 'unused', label: 'Not used yet' }, { value: 'partly', label: 'Partly used' }, { value: 'usedUp', label: 'Used up' }],
+    default: 'unused',
+    // Not on the F&O homes (24 Dec, the user: only F&O settings there): they don't show credits.
+    floatOn: [...INR_SCREENS.filter((id) => !FNO_HOME_SCREENS.includes(id)), ...BANK_SCREENS],
+    useFloatShown: hiddenOnPads, // the pads don't show credits
+  },
+  {
+    // A user back after a week or two away (16 Dec, the user): the free-brokerage offer welcomes them back. The home's
+    // reward takeover (stocks-53) and the waiver credited screen after the deposit use the welcome-back copy. On the
+    // whole add-money flow beside the phone, so the deposit's end can be seen both ways.
+    id: 'returning',
+    group: 'Indian stocks',
+    label: 'Returning user',
+    picker: 'toggle',
+    values: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Back after a week or more' }],
+    default: 'off',
+    floatOn: [...DEPOSIT_SCREENS, 'stocks-01', 'stocks-12', 'stocks-53', 'fno-01', 'fno-08'],
+  },
+  {
+    // F&O and Commodities activation, after the Lemonn KYC (4 Dec, the user: prod's FnoKycStatus / McxKycStatus). F&O home
+    // shows a card per tab — Equity and Strategies: F&O; Commodities: MCX — until the segment is active. Prod has one
+    // status per segment; the prototype puts both on one pick. "Proof received" is MCX only (F&O reads it as in progress).
+    id: 'fnoKyc',
+    group: 'Indian stocks',
+    label: 'F&O & Commodities',
+    picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
+    // Also under "KYC pending": once the stocks KYC is submitted, F&O home shows the segment's card with its own status
+    // (only Not started / In review / Proof received can happen then; the rest read as Not started).
+    values: [
+      { value: 'active', label: 'Active' },
+      { value: 'notStarted', label: 'Not started' },
+      { value: 'processing', label: 'In review' },
+      { value: 'proofReceived', label: 'Proof received (Commodities)' },
+      { value: 'failed', label: 'Failed' },
+      { value: 'reset', label: 'Reset · activate again' },
+    ],
+    default: 'active',
+    floatOn: FNO_HOME_SCREENS,
+  },
+  {
+    // MTF (Margin Trading) activation, after the Lemonn KYC (16 Dec, the user: missed cases; prod MtfKycStatus). Not
+    // active: the stock page shows prod's MTF card (AssetPageMtfActivationCard) — Not started asks to activate, In
+    // progress says it takes a working day. On hold reads as Active there (prod hides the card for both).
+    id: 'mtf',
+    group: 'Indian stocks',
+    label: 'MTF',
+    picker: 'dropdown',
+    values: [{ value: 'active', label: 'Active' }, { value: 'notStarted', label: 'Not started' }, { value: 'inProgress', label: 'In progress' }],
+    default: 'active',
+    floatOn: [...STOCK_PAGE_SCREENS, 'us-stocks-53'],
+  },
+  {
+    // Open MTF positions (prod MtfSummaryCardWidget, totalLeverage > 0): the INR wallet shows "MTF Summary · ₹X funded
+    // by Lemonn" under the instant-balance card.
+    id: 'mtfFunded',
+    group: 'Indian stocks',
+    label: 'Open MTF positions',
+    picker: 'toggle',
+    values: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }],
+    default: 'off',
+    showIf: { mtf: ['active'] },
+    floatOn: ['us-stocks-53'],
+  },
+  {
+    // Stock pledge (prod PledgeEntryPoint on the wallet): stocks that can be pledged → "Get ₹X instant balance"; all
+    // pledged → "Pledge Balance : ₹X · Manage your pledged holdings"; none that can be (or no holdings) → no card.
+    id: 'pledge',
+    group: 'Indian stocks',
+    label: 'Stock pledge',
+    picker: 'dropdown',
+    values: [{ value: 'some', label: 'Stocks to pledge' }, { value: 'pledged', label: 'All pledged' }, { value: 'none', label: 'Nothing to pledge' }],
+    default: 'some',
+    floatOn: ['us-stocks-53'],
+  },
+  {
+    // Bank accounts linked to Lemonn (KYC adds the first). None = the add-money screens ask for one first.
+    id: 'banks',
+    group: 'Indian stocks',
+    label: 'Bank accounts',
+    picker: 'dropdown', // a dropdown like User account state (18 Nov: five choices didn't fit a segmented row)
+    // Three / SBI only: with an account at a bank US Stocks money can't go from (State Bank of India).
+    values: [{ value: 'none', label: 'None' }, { value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three (+ SBI)' }, { value: 'sbi', label: 'SBI only' }],
+    default: 'three',
+    floatOn: BANK_SCREENS,
+  },
+  {
+    // One list for the whole way in, in order — one row of states (18 Nov, the user's call; was three settings: US
+    // Stocks activation, then USD wallet and US holdings under "Active"): not active while the Lemonn KYC is pending
+    // (US Stocks can't be activated until it's done), not active, the activation steps, then active with $0, money on
+    // the way, money in the wallet, US holdings. The values are the UsJourney steps.
+    id: 'account',
+    group: 'US Stocks',
+    label: 'US Stocks',
+    // Only once KYC is done: before that US Stocks can't be activated (the app counts it as "kyc").
+    showIf: { kycStep: ['done'] },
+    picker: 'dropdown',
+    floatPicker: 'dropdown', // one select beside the phone too (4 Dec: the pill column ran off the screen)
+    values: [
+      { value: 'activate', label: 'Not active' },
+      { value: 'review', label: 'Under review' },
+      { value: 'support', label: 'Under review · contact support' },
+      { value: 'failed', label: 'Activation failed' },
+      { value: 'activated', label: 'Active · $0' },
+      { value: 'onTheWay', label: 'Active · money on the way' },
+      { value: 'ready', label: 'Active · has money' },
+      { value: 'holding', label: 'Active · US holdings' },
+      // Before US Stocks launches (7 Dec, the user: was a separate "US Stocks coming soon" toggle on Stocks → Home): the
+      // US tab is a coming-soon page; everywhere else the account counts as not active. Last in the list (8 Dec, the user).
+      { value: 'soon', label: 'US Stocks coming soon' },
+      // Activated ahead of launch (11 Dec, the user): the US tab stays coming soon, with where the user stands in place of
+      // the button. Activating from the coming-soon page lands here too (setUsJourney keeps the user before launch).
+      { value: 'soonReview', label: 'Coming soon · under review' },
+      { value: 'soonActive', label: 'Coming soon · activated' },
+    ],
+    // The prototype opens on a user who's all set: activated, money in the wallet, holding US stocks.
+    default: 'holding',
+    // Not on the F&O homes (24 Dec, the user: only F&O settings there), though their US banner reads it.
+    floatOn: STATUS_SCREENS,
+  },
+  {
+    // A toggle to see the US holdings empty state (28 Dec, the user): only with "Active · US holdings" picked; on, that
+    // user has no US holdings (the same as "Active · has money"), so Portfolio's US side shows its empty state and $0.
+    id: 'usHoldingsEmpty',
+    group: 'US Stocks',
+    label: 'US holdings empty',
+    picker: 'toggle',
+    showIf: { kycStep: ['done'], account: ['holding'] },
+    values: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Empty state' }],
+    default: 'off',
+    floatOn: ['us-stocks-05', 'us-stocks-06', 'us-stocks-77', 'us-stocks-91', 'us-stocks-92', 'us-stocks-100'],
+  },
+  {
+    // Money on the way, more than once: a US deposit takes 1–2 working days, so adding money again before the first one
+    // lands means two or three on the way (20 Nov). The wallet's bar and Home's card add them up; their sheet shows each one.
+    id: 'deposits',
+    group: 'US Stocks',
+    label: 'US deposits on the way',
+    showIf: { account: ['onTheWay'] },
+    values: [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }, { value: 'three', label: 'Three' }],
+    default: 'one',
+    floatOn: [...STATUS_SCREENS, 'us-stocks-28', 'us-stocks-93'],
+  },
+  {
+    // How the oldest deposit on the way is doing (20 Nov). Taking longer: past its day, still with the US bank — the
+    // sheet says it's taking longer than usual, the money is safe, and a failed one is refunded to the bank it came from.
+    // Failed: the US bank sent it back — where it stopped, the refund, Try again and Contact support. Home's card and the
+    // wallet's bar say so.
+    id: 'depositStatus',
+    group: 'US Stocks',
+    label: 'US deposit status',
+    showIf: { account: ['onTheWay'] },
+    values: [{ value: 'onTime', label: 'On time' }, { value: 'delayed', label: 'Taking longer' }, { value: 'failed', label: 'Failed' }],
+    default: 'onTime',
+    floatOn: [...STATUS_SCREENS, 'us-stocks-28'],
+  },
+]
+
+const option = (id: string) => userStatusOptions.find((o) => o.id === id)!
+const useStatus = (id: string) => useFlowOption(USER_STATUS, id, option(id).default)
+
+/** The prototype plays as the Zing app (App setting): every screen has the "Powered by Lemonn" strip on top. */
+export const useZingApp = () => useStatus('appBrand') === 'zing' && ZING_IN_LINK
+/** A one-page link (`?page=`) has no App setting in its filters, so a Zing picked elsewhere in this browser must not reach it (30 Dec, the user: no strip on
+ *  the CEO link). It plays as Zing only when the link itself carries the setting (`o=app.appBrand:zing` or `present=app.appBrand`). */
+const ZING_IN_LINK = !PAGE || /(^|,)app\.appBrand(:|,|$)/.test(`${linkParams.get('o') ?? ''},${linkParams.get('present') ?? ''}`)
+/** Zing A/B: which part has the rounded corners, the screen under the strip ('body') or the strip ('strip'). */
+export const useZingCorners = () => useStatus('zingCorners') as 'body' | 'strip'
+
+/** The account state as a US Stocks step: "US Stocks coming soon" counts as not active. */
+const SOON_JOURNEY: Record<string, UsJourney> = { soon: 'activate', soonReview: 'review', soonActive: 'activated' }
+const journeyOf = (account: string): UsJourney => SOON_JOURNEY[account] ?? (account as UsJourney)
+const isSoon = (account: string) => account in SOON_JOURNEY
+
+/** The US Stocks account as the app sees it: "kyc" until KYC is Done, then the pick under "US Stocks" (10 Dec: KYC is its
+ *  own setting now, first under Indian stocks; an old "kyc" pick counts as not active). */
+const accountOf = (account: string, kycStep: string) => (kycStep !== 'done' ? 'kyc' : account === 'kyc' ? 'activate' : account)
+const useAccount = () => accountOf(useStatus('account'), useStatus('kycStep'))
+
+/** US Stocks hasn't launched yet ("User account state: US Stocks coming soon"): the Home's US tab is a coming-soon page. */
+export const useUsComingSoon = () => isSoon(useAccount())
+
+/**
+ * The Indian side of the account as one step (9 Dec, the user: "treat it like a real app, the logic should work for all
+ * the things"). Every screen with the user's money or trades reads this (or the hooks below) instead of its own sample:
+ * - 'kyc'      KYC not done: ₹0 everywhere, no trades; trading and adding money lead to finishing KYC.
+ * - 'noMoney'  KYC done, never added money: ₹0, no trades; Buy / Deposit become Add money, the first-deposit offer shows.
+ * - 'credited' The first deposit has landed and the brokerage waiver is credited: the deposit in the wallet, no trades yet;
+ *              the home celebrates the waiver once.
+ * - 'funded'   Money in the wallet, no trades yet: empty positions / holdings / orders, ₹0 P&L.
+ * - 'trading'  Money and trades: the full sample data.
+ */
+export type InrJourney = 'kyc' | 'noMoney' | 'credited' | 'funded' | 'trading'
+
+export function inrJourneyOf(account: string, kycStep: string, money: string, trades: string): InrJourney {
+  if (account === 'kyc' && kycStep !== 'completed') return 'kyc'
+  // Just out of KYC ("Completed · success card"): no money yet unless the first deposit was credited.
+  if (account === 'kyc') return money === 'credited' ? 'credited' : 'noMoney'
+  if (money === 'none') return 'noMoney'
+  if (money === 'credited') return 'credited'
+  return trades === 'some' ? 'trading' : 'funded'
+}
+
+export function useInrJourney(): InrJourney {
+  const journey = inrJourneyOf(useAccount(), useStatus('kycStep'), useStatus('inrMoney'), useStatus('inPortfolio'))
+  // A returning user (16 Dec, the user: "he must have done the KYC and even have some trades") is a trading user: the
+  // home shows the P&L and holdings, never the first-deposit banner, whatever the ₹ wallet pick.
+  return useStatus('returning') === 'on' ? 'trading' : journey
+}
+
+/** KYC not done yet: trading, adding money and withdrawing lead to finishing KYC. */
+export const useKycPending = () => useInrJourney() === 'kyc'
+
+/** No money in the ₹ wallet yet (KYC pending or done): ₹0 balances, Add money in place of Buy, the first-deposit offer. */
+export const useNewUser = () => { const j = useInrJourney(); return j === 'kyc' || j === 'noMoney' }
+
+/** No Indian holdings, positions or orders yet (anything short of 'trading'). */
+export const useInPortfolioEmpty = () => useInrJourney() !== 'trading'
+
+/** The ₹ wallet's balance for this step: ₹0, the first deposit, or the sample balance. One number for the whole app. */
+export function inrBalanceFor(journey: InrJourney): number {
+  return journey === 'kyc' || journey === 'noMoney' ? 0 : journey === 'credited' ? FIRST_DEPOSIT : INR_BALANCE
+}
+export const useInrBalance = () => inrBalanceFor(useInrJourney())
+/** What can be withdrawn today: all of a fresh deposit; with the sample balance, what has settled (INR_WITHDRAWABLE). */
+export const useInrWithdrawable = () => { const j = useInrJourney(); return j === 'funded' || j === 'trading' ? INR_WITHDRAWABLE : inrBalanceFor(j) }
+
+export type CreditsUse = 'unused' | 'partly' | 'usedUp'
+/** Brokerage credits left (the welcome waiver, prod "Brokerage Credits"): null before the first deposit (no credits at
+ *  all); then the full waiver, part of it, or ₹0 when used up ("User status → Brokerage credits"). Not cash: it only
+ *  cancels brokerage, so it can't be withdrawn. */
+export function brokerageCreditsFor(journey: InrJourney, use: CreditsUse): number | null {
+  if (journey === 'kyc' || journey === 'noMoney') return null
+  return use === 'usedUp' ? 0 : use === 'partly' ? CREDITS_LEFT_TRADING : freeBrokerageFor(FIRST_DEPOSIT)
+}
+export const useBrokerageCredits = () => brokerageCreditsFor(useInrJourney(), useStatus('credits') as CreditsUse)
+
+/** A returning user (User status → Returning user): the welcome-back offer copy. */
+export const useReturningUser = () => useStatus('returning') === 'on'
+export const setReturningUser = (on: boolean) => { returnClaimed = false; setFlowOption(USER_STATUS, 'returning', option('returning').default, on ? 'on' : 'off') }
+
+/**
+ * The KYC journey has just finished (30 Dec, the user: at the end of KYC the first-deposit reward shows, and closing it
+ * lands on Home with the first-deposit banner). Puts the account where a real user is at that moment: KYC "Completed"
+ * (the green card), ₹0 never added, not a returning user, so Home and the takeover read 'noMoney'. Like stocks-53
+ * setting Returning user, the screen sets the status it shows; the User status settings can change it again after.
+ */
+export const finishKyc = () => {
+  setFlowOption(USER_STATUS, 'kycStep', option('kycStep').default, 'completed')
+  setFlowOption(USER_STATUS, 'inrMoney', option('inrMoney').default, 'none')
+  setReturningUser(false)
+}
+
+/** The welcome-back offer was claimed: money added after returning (the deposit's Money added). The Stocks home's
+ *  takeover and the F&O home's offer card stop. Reset when Returning user goes off (or stocks-53 opens). */
+let returnClaimed = false
+export const markReturnClaimed = () => { returnClaimed = true }
+/** A returning user who hasn't added money since coming back: the offer still stands (takeover, F&O offer card). */
+export function useReturnOffer() {
+  const on = useReturningUser()
+  if (!on) returnClaimed = false
+  return on && !returnClaimed
+}
+
+/** Marks the first deposit as landed (Money added, from the claim): the home then celebrates the credited waiver. */
+export const creditFirstDeposit = () => setFlowOption(USER_STATUS, 'inrMoney', option('inrMoney').default, 'credited')
+
+export type Mtf = 'active' | 'notStarted' | 'inProgress'
+/** MTF activation ("User status → MTF"); a user who hasn't finished the Lemonn KYC can't have it yet. */
+export const useMtf = () => useStatus('mtf') as Mtf
+/** Open MTF positions: the wallet's MTF Summary card. */
+export const useMtfFunded = () => { const mtf = useStatus('mtf'); const funded = useStatus('mtfFunded'); return mtf === 'active' && funded === 'on' }
+/** Stock pledge on the wallet: with no Indian holdings there is nothing to pledge. */
+export const usePledge = () => { const p = useStatus('pledge') as 'some' | 'pledged' | 'none'; const empty = useInPortfolioEmpty(); return empty ? 'none' : p }
+
+export type FnoKyc = 'active' | 'notStarted' | 'processing' | 'proofReceived' | 'failed' | 'reset'
+/** Where the user is with F&O / Commodities activation ("User status → F&O & Commodities"). */
+export const useFnoKyc = () => useStatus('fnoKyc') as FnoKyc
+
+export type UserStatus = { kycStep: KycStep; kyc: KycStatus; us: UsActivation; usWallet: UsWallet; usHoldings: UsHoldings; banks: BankLinks }
+
+/** The user status as picked (settings under one that's off keep their last pick). KYC comes from the activation list. */
+export function useUserStatus(): UserStatus {
+  const picked = journeyOf(useAccount())
+  // "US holdings empty" on: a holding user with none — the same as money in the wallet, no holdings.
+  const holdingsEmpty = useStatus('usHoldingsEmpty') === 'on'
+  const account: UsJourney = picked === 'holding' && holdingsEmpty ? 'ready' : picked
+  const step = useStatus('kycStep') as KycStep
+  const kycStep: KycStep = account === 'kyc' ? step : 'completed'
+  // Completed: the success card still shows (the Home stays on its KYC layout), but KYC counts as done everywhere else.
+  return { ...statusOf(account), ...(account === 'kyc' && step === 'completed' ? { kyc: 'done' as const } : {}), kycStep, banks: useStatus('banks') as BankLinks }
+}
+
+/** One account state as the activation, wallet and holdings it means. */
+function statusOf(step: UsJourney): Omit<UserStatus, 'banks' | 'kycStep'> {
+  const us: UsActivation = step === 'activate' ? 'off' : ['kyc', 'review', 'support', 'failed'].includes(step) ? (step as UsActivation) : 'active'
+  return {
+    kyc: us === 'kyc' ? 'pending' : 'done',
+    us,
+    usWallet: step === 'activated' ? 'empty' : step === 'onTheWay' ? 'onTheWay' : 'funded',
+    usHoldings: step === 'holding' ? 'some' : 'none',
+  }
+}
+
+/**
+ * The bank accounts the user has linked, as picked in "User status → Bank accounts" (primary first). Money in the USD
+ * wallet (on the way or landed) came from a bank, so then "None" counts as one — as in the real app, a user with money
+ * moving always has a bank.
+ */
+export function useLinkedBanks(): LinkedBank[] {
+  const picked = useStatus('banks') as BankLinks
+  const { us, usWallet } = statusOf(journeyOf(useAccount()))
+  const moneyMoved = us === 'active' && usWallet !== 'empty'
+  const banks = picked === 'none' && moneyMoved ? 'one' : picked
+  const linked = { none: [], one: linkedBanks.slice(0, 1), two: linkedBanks, three: [...linkedBanks, otherBank], sbi: [{ ...otherBank, primary: true }] }[banks]
+  return addedBank ? [...linked, addedBank] : linked
+}
+
+// A bank account added in the prototype ("Add bank account" → verified). Kept in memory, so a reload starts without it.
+let addedBank: LinkedBank | undefined
+let addBankOpener: string | undefined
+let addBankForUsStocks = false
+
+/**
+ * An add-money screen (₹ or US) or the US Stocks activation opens "Add bank account": remember which, so the verified
+ * account comes back to it. `usStocks`: the account is for US Stocks, so it must be at a bank that can send money abroad.
+ */
+export const startAddBank = (fromScreen?: string, { usStocks = false }: { usStocks?: boolean } = {}) => { addBankOpener = fromScreen; addBankForUsStocks = usStocks }
+/** "Add bank account" was opened from US Stocks: only the supported banks can be added. */
+export const addBankForUs = () => addBankForUsStocks
+/** The add-money screen that opened "Add bank account" (undefined when it was opened straight from the screen list). */
+export const addBankReturnScreen = () => addBankOpener
+/** The ₹1 check passed: the account joins the linked banks, and the add-money screens pick it. */
+export const linkBank = (bank: LinkedBank) => { addedBank = bank }
+/** The account added in this session, if any. */
+export const newlyLinkedBank = () => addedBank
+
+/**
+ * Where the user is with US Stocks, as one step: KYC pending → 'kyc'; not activated → 'activate'; under review /
+ * contact support / failed; activated → $0 'activated', 'onTheWay', or with money 'ready' / 'holding'.
+ * (The Stocks flow's UsState uses the same names.)
+ */
+export type UsJourney = 'kyc' | 'activate' | 'review' | 'support' | 'failed' | 'activated' | 'onTheWay' | 'ready' | 'holding'
+
+export function usJourney({ kyc, us, usWallet, usHoldings }: UserStatus): UsJourney {
+  if (kyc === 'pending' || us === 'kyc') return 'kyc'
+  if (us === 'off') return 'activate'
+  if (us !== 'active') return us
+  if (usWallet === 'empty') return 'activated'
+  if (usWallet === 'onTheWay') return 'onTheWay'
+  return usHoldings === 'some' ? 'holding' : 'ready'
+}
+
+export const useUsJourney = () => usJourney(useUserStatus())
+
+/** Sets the user status to one US Stocks step (a US tab screen showing its own state sets it on arrival). */
+export function setUsJourney(step: UsJourney) {
+  const kyc = option('kycStep')
+  if (step === 'kyc') {
+    // KYC pending: keep a KYC step already picked; from Done, back to the start.
+    if (optionValue(USER_STATUS, 'kycStep', kyc.default) === 'done') setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'notStarted')
+    return
+  }
+  setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'done')
+  // Before launch, a step stays coming soon (11 Dec, the user: activating from the coming-soon page must not open the live
+  // US tab): under review → "Coming soon · under review", activated (any money step) → "Coming soon · activated".
+  const now = optionValue(USER_STATUS, 'account', option('account').default)
+  if (isSoon(now)) {
+    const soon = step === 'activate' || step === 'failed' ? 'soon' : step === 'review' || step === 'support' ? 'soonReview' : 'soonActive'
+    setFlowOption(USER_STATUS, 'account', option('account').default, soon)
+    return
+  }
+  setFlowOption(USER_STATUS, 'account', option('account').default, step)
+}
+
+// An older pick (before 10 Dec) kept KYC inside the US Stocks list as "Not active · KYC pending" (account "kyc"). Moved
+// over once, on load: KYC pending (from the start unless a KYC step was picked), US Stocks not active.
+if (optionValue(USER_STATUS, 'account', option('account').default) === 'kyc') {
+  const kyc = option('kycStep')
+  if (optionValue(USER_STATUS, 'kycStep', kyc.default) === 'done') setFlowOption(USER_STATUS, 'kycStep', kyc.default, 'notStarted')
+  setFlowOption(USER_STATUS, 'account', option('account').default, 'activate')
+}
 ```

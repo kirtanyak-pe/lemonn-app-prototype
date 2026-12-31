@@ -4,7 +4,7 @@
   "description": "Describe a trading habit; DASH builds it into a rule, backtests it, saves it. Your active rules, on / off, delete.",
   "designSystem": {
     "name": "Lemonnade V3 (L3)",
-    "commit": "c56598f",
+    "commit": "bf82b9aa",
     "docs": "https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt"
   },
   "prototype": {
@@ -475,8 +475,11 @@
   ],
   "shared": [
     "src/shared/copy.ts",
+    "src/shared/data/brokerageOffer.ts",
     "src/shared/data/format.ts",
     "src/shared/data/user.ts",
+    "src/shared/data/wallet.ts",
+    "src/shared/padMarket.ts",
     "src/shared/prototype.ts",
     "src/shared/ui/Screen.module.css",
     "src/shared/ui/Screen.tsx",
@@ -492,6 +495,7 @@
     "src/shared/ui/dash/assets/leaf-back.svg",
     "src/shared/ui/dash/assets/leaf-front.svg",
     "src/shared/ui/dash/assets/orb-fill.svg",
-    "src/shared/ui/dash/assets/orb-ring.svg"
+    "src/shared/ui/dash/assets/orb-ring.svg",
+    "src/shared/userStatus.ts"
   ]
 }

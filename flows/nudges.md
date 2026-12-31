@@ -1,6 +1,6 @@
 # Flow: Overtrading nudges (playground) (`nudges`)
 
-> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `c56598f` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
+> One self-contained file for converting this flow to another platform. Read https://lemonnade-design.github.io/lemonn-app-prototype/CONVERT.md first. Design system: Lemonnade V3 @ `bf82b9aa` (components, tokens and rules: https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt).
 
 Journey-aware P&L limit and TP/SL prompts: silent help on the order pad, and one nudge sheet when the revenge flag and the journey engine agree.
 
@@ -20,7 +20,7 @@ Prototype: https://lemonnade-design.github.io/lemonn-app-prototype/#/nudges · m
 | `nudges-08` | Set today’s loss limit | — | — | From the nudge’s “Set a loss limit for today” or the order pad dock. Pre-filled ₹25,000, quick amounts as pill tabs. Set limit → back to the pad with the limit shown. |
 | `nudges-09` | TP/SL for this order | — | — | From the nudge’s “Add TP/SL to this order” or the TP/SL row. Target and stop-loss in %, the exit price under each. |
 | `nudges-10` | Order pad · limit set | — | — | Silent help once a limit exists: “₹25,000 left of today’s loss limit” with a bar in the dock (tap to change it). |
-| `nudges-11` | Order pad · close to the limit | — | — | ₹21,000 of ₹25,000 used: the bar and the line turn warning. Still no interruption. |
+| `nudges-11` | Order pad · close to the limit | — | `dash-14` | ₹21,000 of ₹25,000 used: the bar and the line turn warning. Still no interruption. |
 
 ## Spec (README.md)
 
@@ -144,6 +144,32 @@ Differences from Figma: "Active P&L Protect" reads "Activate P&L Protect"; "You 
 "Lemonn"; the order pad behind is the playground's Gold F&O pad (Figma: TATA MOTORS). The shortlist places some triggers
 on deposit success, Positions or a fill toast; here every one opens over the order pad (each screen's note says which).
 
+### Dash versions (nudges-30 … nudges-36)
+
+The same nudge moment, but what we recommend is a **DASH rule**, not a one-off tool. The sheet says what just happened
+("You've lost your last 3 trades", "You're down ₹4,800 today"), DASH recommends one rule (at most two), each with a
+switch that starts on, and the main button turns them on. Code: `sheets/DashRuleSheet.tsx` (DashRuleSheet,
+DashDoneSheet); data `dashUseCases` in data.ts; words under `dash.*` in copy.json.
+
+- **Use cases:** 3 losses in a row (Pause after 3 losses in a row) · down ₹4,800 today (Max daily loss at ₹5,000) ·
+  both (the two rules) · a bigger order after a loss (Lot cap after a loss + Max daily loss) · 14 orders today
+  (Daily trade limit of 15).
+- **Buttons:** "Turn on rule" / "Turn on 2 rules", counting what's switched on and disabled with none on · "Not now,
+  place order" places the order (as Trade protect).
+- **Success** (nudges-35, 36; the same in every version): success disc, "Your rule is set" / "Your 2 rules are set",
+  one line on what DASH will do, the rules ticked with an On tag, "Managed by DASH". **Got it** → back to the order pad
+  (toast "DASH is watching your trades"); **Manage rules** → DASH → Created with DASH (dash-14).
+- **Versions** (setting "Dash · version", floating V1–V4 button; the UX is the same in all four):
+  - **V1 Recommended list:** the Trade protect sheet (falling-trend disc, tag, heading, line), then a
+    "✦ DASH RECOMMENDS" box of rules with switches.
+  - **V2 Your figures + rule cards:** tag, heading, line, his figures side by side (Last 3 trades · Today's P&L ·
+    Orders today), then one card per rule ("Recommended by DASH", the DASH mark, a switch).
+  - **V3 DASH speaks:** the L3 AI parts — DASH byline, DASH's message (heading + line), a negative AI insight with
+    his last 3 trades, "✦ DASH RECOMMENDS ✦", the rules as cards with switches.
+  - **V4 Trade strip + checkboxes:** left-aligned and compact — tag, heading, line, his last 3 trades as a strip,
+    then a "✦ DASH RECOMMENDS" box with checkbox rows.
+- Not in Figma: laid out like the Trade protect sheets, L3 only. Every ₹ figure and count is an example.
+
 ### Data
 
 `data.ts`: `nudgeCases` (id, kind, `where` order | positions, primary guardrail `pnl` | `tpsl`, `ratio`,
@@ -179,6 +205,7 @@ provide, per nudge: case id, data state, the headline numbers, ratio, own last l
 - No static (non-tappable) pill: Layout 1’s Chip header is drawn in the flow (NudgeSheet .chip) in the pill-tab shape with error-light tokens. A Tag with `radius-full` and a larger size would cover it.
 
 ### Changelog
+- 2026-11-30 — **Dash versions** (nudges-30 … 36): DASH recommends 1–2 rules for the moment (losses in a row, today's loss, size-up, orders today), each with a switch; Turn on → "Your rule is set" with Got it / Manage rules (→ dash-14). Four versions of the sheet (V1–V4).
 - 2026-11-28 · Screens reached only inside another screen (a tab, filter, sheet or setting) are marked `stateOf` that screen, so `npm run where -- --unlinked` lists only screens no tap reaches.
 - 2026-11-24 · Risk meter: only the speedometer · Low–High is kept. 4f Soft dial (every fill), 4g Blocks, 4h Speedometer 0–100, the meter layouts and the Meter / Meter layout / Meter fill settings are archived in `archive/nudges-risk-meter-versions/`.
 
@@ -1841,7 +1868,68 @@ function Menu({ option, chip, host, onClose }: { option: Option; chip: HTMLEleme
   "protect.n12.cta": "Set Auto TP/SL",
   "option.protectVersion": "Trade protect · version",
   "option.protectVersion1": "Version 1",
-  "option.protectVersion2": "Version 2"
+  "option.protectVersion2": "Version 2",
+  "dash.section": "Dash versions",
+  "dash.recommends": "DASH recommends",
+  "dash.recommendedBy": "Recommended by DASH",
+  "dash.mark": "DASH",
+  "dash.turnOn": "Turn on rule",
+  "dash.turnOnMany": "Turn on {count} rules",
+  "dash.dismiss": "Not now, place order",
+  "dash.actions": "DASH rules",
+  "dash.done.one": "Your rule is set",
+  "dash.done.many": "Your {count} rules are set",
+  "dash.done.body": "DASH will step in before your next order once it’s hit.",
+  "dash.done.bodyMany": "DASH will step in before your next order once either is hit.",
+  "dash.done.gotIt": "Got it",
+  "dash.done.manage": "Manage rules",
+  "dash.done.toast": "DASH is watching your trades",
+  "dash.on": "On",
+  "dash.watching": "Managed by DASH · change them any time in Rules",
+  "dash.stat.lastTrades": "Last 3 trades",
+  "dash.stat.todayPnl": "Today’s P&L",
+  "dash.stat.ordersToday": "Orders today",
+  "dash.stat.thisOrder": "This order",
+  "dash.trades": "Your last 3 trades",
+  "dash.ruleOn": "{rule}, on",
+  "dash.streak.name": "3 losses in a row",
+  "dash.streak.tag": "3 losses in a row",
+  "dash.streak.heading": "You’ve lost your last 3 trades",
+  "dash.streak.body": "Traders who keep going after 3 losses in a row lose 2X more by the end of the day.",
+  "dash.streak.dash": "You’ve lost your last 3 trades — ₹4,800 in all. A short pause usually stops the next one from being a revenge trade.",
+  "dash.dayLoss.name": "Down ₹4,800 today",
+  "dash.dayLoss.tag": "−₹4,800 today",
+  "dash.dayLoss.heading": "You’re down ₹4,800 today",
+  "dash.dayLoss.body": "Set a line for today, so one more bad trade can’t turn this into a much bigger loss.",
+  "dash.dayLoss.dash": "You’re down ₹4,800 today. A daily loss line stops a bad day from getting worse.",
+  "dash.streakLoss.name": "3 losses and ₹4,800 down",
+  "dash.streakLoss.tag": "−₹4,800 · 3 losses",
+  "dash.streakLoss.heading": "3 losses in a row, ₹4,800 down",
+  "dash.streakLoss.body": "This is when most traders try to win it back fast. Two rules can keep today in check.",
+  "dash.streakLoss.dash": "Your last 3 trades lost ₹4,800 in all. Two rules can keep today from getting worse.",
+  "dash.sizeUp.name": "Bigger order after a loss",
+  "dash.sizeUp.tag": "3X bigger order",
+  "dash.sizeUp.heading": "A bigger order right after a loss",
+  "dash.sizeUp.body": "This order is 3X your usual size, right after losing ₹4,800. That’s how one loss becomes three.",
+  "dash.sizeUp.dash": "This order is 3X your usual size, right after losing ₹4,800 today.",
+  "dash.orders.name": "14 orders today",
+  "dash.orders.tag": "3X your usual",
+  "dash.orders.heading": "14 orders today, 3X your usual",
+  "dash.orders.body": "On days you trade this much, you end up in a loss 7 times out of 10.",
+  "dash.orders.dash": "You’ve placed 14 orders today, 3X your usual. Your busiest days are your worst ones.",
+  "dash.rule.pauseAfterLosses.title": "Pause after 3 losses in a row",
+  "dash.rule.pauseAfterLosses.body": "No new orders for 30 min after 3 losing trades in a row.",
+  "dash.rule.maxDailyLoss.title": "Max daily loss at ₹5,000",
+  "dash.rule.maxDailyLoss.body": "A warning before every new order once today’s loss reaches ₹5,000.",
+  "dash.rule.lotCapAfterLoss.title": "Lot cap after a loss",
+  "dash.rule.lotCapAfterLoss.body": "Max 1 lot on the next order after a losing trade.",
+  "dash.rule.dailyTradeLimit.title": "Daily trade limit of 15",
+  "dash.rule.dailyTradeLimit.body": "A warning before your 16th order of the day.",
+  "option.dashVersion": "Dash · version",
+  "option.dashVersion1": "Version 1 · recommended list",
+  "option.dashVersion2": "Version 2 · your figures + rule cards",
+  "option.dashVersion3": "Version 3 · DASH speaks",
+  "option.dashVersion4": "Version 4 · trade strip + checkboxes"
 }
 ```
 
@@ -2133,6 +2221,54 @@ export const protectUseCases: ProtectUseCase[] = [
 ]
 
 export const protectById = new Map(protectUseCases.map((p) => [p.id, p]))
+
+// ---- Dash versions (product brief, 30 Nov) -----------------------------------------------------------------------------
+// The same nudge moment, but what we recommend is a DASH rule, not a one-off tool: the sheet says what just happened
+// ("You've lost your last 3 trades", "You're down ₹4,800 today"), DASH recommends one rule — at most two — each with a
+// switch (on by default), and "Turn on rule" saves them. A success sheet follows: "Your rule is set", then Got it or
+// Manage rules (DASH → Active rules, dash-14). The UX is the same in every version; the four versions only draw it
+// differently (prototype setting "Dash · version"). Every ₹ figure and count is an example.
+
+/** A rule DASH can recommend. The words live in copy.json under dash.rule.<id>.*. */
+export type DashRuleId = 'pauseAfterLosses' | 'maxDailyLoss' | 'lotCapAfterLoss' | 'dailyTradeLimit'
+
+export type DashUseCaseId = 'streak' | 'dayLoss' | 'streakLoss' | 'sizeUp' | 'orders'
+
+/** One of his recent trades (the losing streak strip). */
+export type RecentTrade = { name: string; pnl: number }
+
+export type DashUseCase = {
+  id: DashUseCaseId
+  /** The rules DASH recommends: one, at most two. */
+  rules: [DashRuleId] | [DashRuleId, DashRuleId]
+  /** The tag over the heading (copy dash.<id>.tag). */
+  tone: 'loss' | 'warning'
+  /** His figures (version 2): a copy label (dash.stat.*) and a value. */
+  stats: { label: 'lastTrades' | 'todayPnl' | 'ordersToday' | 'thisOrder'; value: string; tone?: 'loss' }[]
+  /** His last trades, newest last (versions 3 and 4). */
+  trades: RecentTrade[]
+}
+
+const lastThree: RecentTrade[] = [
+  { name: 'GOLDM DEC FUT', pnl: -1200 },
+  { name: 'CRUDEOILM 6200 PE', pnl: -1800 },
+  { name: 'GOLDM DEC FUT', pnl: -1800 },
+]
+
+export const dashUseCases: DashUseCase[] = [
+  { id: 'streak', rules: ['pauseAfterLosses'], tone: 'loss', trades: lastThree,
+    stats: [{ label: 'lastTrades', value: '3 lost', tone: 'loss' }, { label: 'todayPnl', value: '−₹4,800', tone: 'loss' }, { label: 'ordersToday', value: '6' }] },
+  { id: 'dayLoss', rules: ['maxDailyLoss'], tone: 'loss', trades: lastThree,
+    stats: [{ label: 'todayPnl', value: '−₹4,800', tone: 'loss' }, { label: 'lastTrades', value: '3 lost', tone: 'loss' }, { label: 'ordersToday', value: '6' }] },
+  { id: 'streakLoss', rules: ['pauseAfterLosses', 'maxDailyLoss'], tone: 'loss', trades: lastThree,
+    stats: [{ label: 'lastTrades', value: '3 lost', tone: 'loss' }, { label: 'todayPnl', value: '−₹4,800', tone: 'loss' }, { label: 'ordersToday', value: '6' }] },
+  { id: 'sizeUp', rules: ['lotCapAfterLoss', 'maxDailyLoss'], tone: 'warning', trades: lastThree,
+    stats: [{ label: 'todayPnl', value: '−₹4,800', tone: 'loss' }, { label: 'thisOrder', value: '3 lots' }, { label: 'lastTrades', value: '3 lost', tone: 'loss' }] },
+  { id: 'orders', rules: ['dailyTradeLimit'], tone: 'warning', trades: lastThree,
+    stats: [{ label: 'ordersToday', value: '14' }, { label: 'todayPnl', value: '−₹4,800', tone: 'loss' }, { label: 'lastTrades', value: '3 lost', tone: 'loss' }] },
+]
+
+export const dashById = new Map(dashUseCases.map((d) => [d.id, d]))
 ```
 
 ### `src/flows/nudges/index.tsx`
@@ -2140,8 +2276,8 @@ export const protectById = new Map(protectUseCases.map((p) => [p.id, p]))
 ```tsx
 import type { Flow, Go } from '../types'
 import { t } from './copy'
-import { lossNearLimit, protectUseCases } from './data'
-import { nudgeOptions, protectScreenIds } from './options'
+import { dashUseCases, lossNearLimit, protectUseCases } from './data'
+import { dashScreenIds, nudgeOptions, protectScreenIds } from './options'
 import { OrderPad } from './screens/OrderPad'
 
 /** Back to wherever the order pad was opened from; the Gold MINI asset page (fno-21) when opened directly. */
@@ -2165,6 +2301,7 @@ export const nudges: Flow = {
     { id: 'trade', title: t('protect.section', { group: t('protect.group.trade') }) },
     { id: 'days', title: t('protect.section', { group: t('protect.group.days') }) },
     { id: 'tools', title: t('protect.section', { group: t('protect.group.tools') }) },
+    { id: 'dash', title: t('dash.section') },
   ],
   screens: [
     { id: 'nudges-01', section: 'meter', name: 'Order pad · silent help', figma: '8671:18433', note: 'The default — no interruption. The F&O commodity order pad (fno-25) as it is, plus silent help: “Set TPSL” becomes a TP/SL row, pre-filled and on (Target +20% · Stop-loss −10%); “Set a loss limit for today” is the first line of the dock. Buy fires the nudge picked in the settings (Case, Data state), once: the shared cap is 1 per session.', render: (go) => <OrderPad nudge="options" onBack={back(go)} /> },
@@ -2188,6 +2325,15 @@ export const nudges: Flow = {
         render: (go: Go) => <OrderPad protect={p.id} initialSheet="protect" onBack={back(go)} />,
       }
     }),
+    // Dash versions (30 Nov): DASH recommends a rule (one, at most two) for the moment; turn it on → success sheet.
+    ...dashUseCases.map((d, i) => ({
+      id: dashScreenIds[i], section: 'dash', badge: 'new' as const, badgeNote: 'DASH rule recommendation (Dash versions)', figma: '',
+      name: `Dash · ${t(`dash.${d.id}.name` as Parameters<typeof t>[0])}${d.rules.length > 1 ? ' · 2 rules' : ''}`,
+      note: `Dash version of the nudge: "${t(`dash.${d.id}.heading` as Parameters<typeof t>[0])}". DASH recommends ${d.rules.length > 1 ? 'two rules' : 'one rule'} (${d.rules.map((r) => t(`dash.rule.${r}.title` as Parameters<typeof t>[0])).join(' + ')}), each with a switch, on by default. "${d.rules.length > 1 ? 'Turn on 2 rules' : 'Turn on rule'}" (the count follows the switches; off with none on) opens the success sheet; "Not now, place order" places it. Setting Dash · version: V1 recommended list (the Trade protect sheet with a ✦ DASH RECOMMENDS box) · V2 his figures + rule cards · V3 DASH speaks (L3 AI message, insight, section label) · V4 trade strip + checkboxes. Not in Figma.`,
+      render: (go: Go) => <OrderPad dash={d.id} initialSheet="dash" onManageRules={() => go('dash-14')} onBack={back(go)} />,
+    })),
+    { id: dashScreenIds[5], section: 'dash', badge: 'new', figma: '', name: 'Dash · rule set (success)', note: 'After Turn on rule: the success disc, "Your rule is set", what DASH will do, the rule ticked with an On tag, "Managed by DASH". Got it → back to the order pad (toast "DASH is watching your trades"); Manage rules → DASH Active rules (dash-14). The same in every version.', render: (go) => <OrderPad dash="streak" initialSheet="dashDone" onManageRules={() => go('dash-14')} onBack={back(go)} /> },
+    { id: dashScreenIds[6], section: 'dash', badge: 'new', figma: '', name: 'Dash · 2 rules set (success)', note: 'The same with two rules: "Your 2 rules are set".', render: (go) => <OrderPad dash="streakLoss" initialSheet="dashDone" onManageRules={() => go('dash-14')} onBack={back(go)} /> },
   ],
 }
 ```
@@ -2223,11 +2369,21 @@ export const protectVersionOption = {
   quickSwitch: { on: protectScreenIds, values: [{ value: 'v1', label: t('option.protectVersion1'), short: 'V1' }, { value: 'v2', label: t('option.protectVersion2'), short: 'V2' }] },
 }
 
+/** Dash versions (30 Nov): nudges-30 … 36. Four ways to draw the same DASH rule sheet; a floating V1–V4 button flips it. */
+export const dashScreenIds = ['nudges-30', 'nudges-31', 'nudges-32', 'nudges-33', 'nudges-34', 'nudges-35', 'nudges-36']
+export const dashVersionOption = {
+  id: 'dashVersion', group: 'Dash', label: t('option.dashVersion'), picker: 'dropdown' as const,
+  values: (['v1', 'v2', 'v3', 'v4'] as const).map((v, i) => ({ value: v, label: t(`option.dashVersion${i + 1}` as Key) })), default: 'v1',
+  floatOn: dashScreenIds.slice(0, 5),
+  quickSwitch: { on: dashScreenIds.slice(0, 5), values: (['v1', 'v2', 'v3', 'v4'] as const).map((v, i) => ({ value: v, label: t(`option.dashVersion${i + 1}` as Key), short: `V${i + 1}` })) },
+}
+
 export const nudgeOptions = [
   caseOption,
   stateOption,
   meterLevelOption,
   protectVersionOption,
+  dashVersionOption,
   { id: 'everyBuy', group: 'Nudge', label: t('option.everyBuy'), picker: 'toggle' as const, values: onOff, default: 'on' },
   { id: 'vibrate', group: 'Nudge', label: t('option.vibrate'), picker: 'toggle' as const, values: onOff, default: 'on' },
   { id: 'actions', group: 'Nudge', label: t('option.actions'), values: [{ value: 'one', label: t('option.actionsOne') }, { value: 'two', label: t('option.actionsTwo') }], default: 'one' },
@@ -2303,14 +2459,15 @@ import { SHOWCASE, useFlowOption } from '../../../shared/prototype'
 import type { RiskLevel } from '../sheets/needle'
 import { Screen } from '../../../shared/ui/Screen'
 import { t } from '../copy'
-import { caseById, defaultLimit, funds, intradayCloseTime, lossToday, orderContract, prefilledTpsl, sellMargin, validities, type DataState, type NudgeCaseId, type ProtectUseCaseId, protectById, type OrderProduct, type OrderSide, type OrderType } from '../data'
+import { caseById, defaultLimit, funds, intradayCloseTime, lossToday, orderContract, prefilledTpsl, sellMargin, validities, type DataState, type NudgeCaseId, type ProtectUseCaseId, protectById, dashById, type DashRuleId, type DashUseCaseId, type OrderProduct, type OrderSide, type OrderType } from '../data'
 import { LossLimitSheet, TpslSheet } from '../sheets/GuardrailSheets'
 import { NudgeSheet } from '../sheets/NudgeSheet'
 import { TradeProtectSheet, type ProtectVersionId } from '../sheets/TradeProtectSheet'
+import { DashDoneSheet, DashRuleSheet, type DashVersionId } from '../sheets/DashRuleSheet'
 import { SheetSwitcher } from '../components/SheetSwitcher'
 import styles from './OrderPad.module.css'
 
-type Modal = { kind: 'nudge' } | { kind: 'pnl' } | { kind: 'tpsl' } | { kind: 'protect' }
+type Modal = { kind: 'nudge' } | { kind: 'pnl' } | { kind: 'tpsl' } | { kind: 'protect' } | { kind: 'dash' } | { kind: 'dashDone'; rules: DashRuleId[] }
 
 type Props = {
   side?: OrderSide
@@ -2320,9 +2477,14 @@ type Props = {
    *  picked in the prototype settings. Leave out for an order with no nudge. */
   nudge?: { caseId: NudgeCaseId; state: DataState } | 'options'
   /** Opens with this sheet up (a direct link). */
-  initialSheet?: 'nudge' | 'pnl' | 'tpsl' | 'protect'
+  initialSheet?: 'nudge' | 'pnl' | 'tpsl' | 'protect' | 'dash' | 'dashDone'
   /** A trade protect sheet (a use case from Figma "Nudges" or the shortlist), up when the pad opens (initialSheet 'protect'). */
   protect?: ProtectUseCaseId
+  /** A Dash version of the nudge: DASH recommends a rule for this moment (initialSheet 'dash'), or — with
+   *  initialSheet 'dashDone' — the success sheet for its rules. */
+  dash?: DashUseCaseId
+  /** Manage rules on the success sheet: DASH → Active rules. */
+  onManageRules?: () => void
   /** Today's loss limit, if one is set (null: none yet). */
   limit?: number | null
   /** Lost so far today, against the limit. */
@@ -2338,7 +2500,7 @@ type Props = {
  * - The nudge sheet (only when both engines agree): fires on Buy / Sell, once. Not now places the order; a guardrail
  *   opens its sheet in place (sheet → sheet), and saving returns to the pad.
  */
-export function OrderPad({ side = 'buy', product: initialProduct = 'delivery', type: initialType = 'market', nudge, protect, initialSheet, limit: initialLimit = null, loss = lossToday, onBack }: Props) {
+export function OrderPad({ side = 'buy', product: initialProduct = 'delivery', type: initialType = 'market', nudge, protect, dash, onManageRules, initialSheet, limit: initialLimit = null, loss = lossToday, onBack }: Props) {
   const c = orderContract
   const caseValue = useFlowOption('nudges', 'case', 'sizeUp')
   // A stored Layout 5 version ('everyone' … 'compact', removed 19 Nov) isn't a case: show the default case for it.
@@ -2367,7 +2529,8 @@ export function OrderPad({ side = 'buy', product: initialProduct = 'delivery', t
   const [tpslOn, setTpslOn] = useState(true)
   const [tpsl, setTpsl] = useState(prefilledTpsl)
   const [limit, setLimit] = useState<number | null>(initialLimit)
-  const [modal, setModal] = useState<Modal | null>(initialSheet ? { kind: initialSheet } : null)
+  const dashCase = dash ? dashById.get(dash)! : undefined
+  const [modal, setModal] = useState<Modal | null>(initialSheet === 'dashDone' ? { kind: 'dashDone', rules: dashCase?.rules ?? [] } : initialSheet ? { kind: initialSheet } : null)
   const [nudged, setNudged] = useState(initialSheet !== undefined)
   const [toast, setToast] = useState<string | null>(null)
   const buy = side === 'buy'
@@ -2390,7 +2553,16 @@ export function OrderPad({ side = 'buy', product: initialProduct = 'delivery', t
       onTool={() => setModal({ kind: protectCase.tool })} onDismiss={protectCase.dismiss === 'placeOrder' ? place : () => setModal(null)} />
     : undefined
 
-  const sheet = protectSheet ?? (modal?.kind === 'nudge' && fired
+  // Dash versions: turning rules on opens the success sheet; Got it goes back to the pad, Manage rules to DASH.
+  const dashVersion = useFlowOption('nudges', 'dashVersion', 'v1') as DashVersionId
+  const dashSheet = dashCase && modal?.kind === 'dash'
+    ? <DashRuleSheet key={`${dashCase.id}-${dashVersion}`} useCaseId={dashCase.id} version={dashVersion}
+      onTurnOn={(rules) => setModal({ kind: 'dashDone', rules })} onDismiss={place} />
+    : modal?.kind === 'dashDone'
+      ? <DashDoneSheet rules={modal.rules} onGotIt={() => { setModal(null); setToast(t('dash.done.toast')) }} onManage={() => onManageRules?.()} />
+      : undefined
+
+  const sheet = dashSheet ?? protectSheet ?? (modal?.kind === 'nudge' && fired
     ? <NudgeSheet caseId={fired.caseId} state={fired.state} meterLevel={meterLevel} vibrate={vibrate} actions={actions} onGuardrail={(g) => setModal({ kind: g })} onNotNow={place} />
     : modal?.kind === 'pnl'
       ? <LossLimitSheet initial={limit ?? defaultLimit} onClose={() => setModal(null)} onSave={(amount) => { setLimit(amount); setModal(null); setToast(t('pnl.saved', { amount: inr(amount, 0) })) }} />
@@ -2456,6 +2628,308 @@ export function OrderPad({ side = 'buy', product: initialProduct = 'delivery', t
       </div>
     </Stack>
   </Screen>
+}
+```
+
+### `src/flows/nudges/sheets/DashRuleSheet.module.css`
+
+```css
+/* Dash versions of the nudge (DashRuleSheet.tsx). The picture, words, stats box and RECOMMENDED box come from the Trade
+   protect sheet (TradeProtectSheet.module.css); these are the DASH parts: rules with a switch or checkbox, rule cards,
+   the trade strip and the success list. L3 tokens only. */
+
+.sheet [data-sheet-content] { text-align: left; }
+
+/* DASH's mark: the L3 AI sparkle, 12 next to a caps label, 20 in its 32 box. */
+.sparkle { display: block; flex: none; width: var(--l3-icon-size-12); height: var(--l3-icon-size-12); }
+.sparkle[data-size='md'] { width: var(--l3-icon-size-20); height: var(--l3-icon-size-20); }
+.markBox {
+  display: grid; place-items: center; flex: none;
+  width: var(--l3-size-32); height: var(--l3-size-32); border-radius: var(--l3-radius-08);
+  background: var(--l3-surface-inverted);
+}
+
+/* v1: "✦ DASH RECOMMENDS" — the RECOMMENDED head with the sparkle before it. */
+.dashHead { display: flex; align-items: center; justify-content: center; gap: var(--l3-spacing-06); }
+.ruleList { gap: var(--l3-spacing-16); }
+.ruleRow { display: flex; align-items: center; gap: var(--l3-spacing-12); text-align: left; }
+
+/* A rule: its name (Label/14) over what it does (Description/12). */
+.ruleText { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--l3-spacing-02); min-width: 0; text-align: left; }
+.ruleTitle { font: var(--l3-text-label-14); color: var(--l3-content-primary); }
+.ruleBody { font: var(--l3-text-description-12); color: var(--l3-content-secondary); }
+
+/* v2 / v3: a card per rule — border/light, radius 12, 12 inside, 12 between its parts, 12 between cards. */
+.cards { display: flex; flex-direction: column; gap: var(--l3-spacing-12); margin-top: var(--l3-spacing-16); }
+.ruleCard {
+  display: flex; align-items: center; gap: var(--l3-spacing-12); padding: var(--l3-spacing-12);
+  border: 1px solid var(--l3-border-light); border-radius: var(--l3-radius-12); /* 1px: hairline */
+  background: var(--l3-surface-primary);
+}
+.ruleCard .ruleText { gap: var(--l3-spacing-04); }
+
+/* v3: DASH speaks — the byline, DASH's message, the insight, the section label and the cards, 16 apart. */
+.speaks { display: flex; flex-direction: column; gap: var(--l3-spacing-16); }
+.speaks .cards { margin-top: 0; }
+.byline { display: inline-flex; align-items: center; gap: var(--l3-spacing-08); font: var(--l3-text-heading-14); color: var(--l3-content-primary); }
+.insightTrades { display: flex; align-items: center; justify-content: space-between; gap: var(--l3-spacing-08); width: 100%; }
+.insightValues { display: inline-flex; gap: var(--l3-spacing-08); }
+.loss { font: var(--l3-text-label-12); color: var(--l3-content-accent-error-default); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* v4: compact, left-aligned — tag, heading (Heading/18), line, the trade strip, then checkbox rows. */
+.compact { display: flex; flex-direction: column; align-items: flex-start; gap: var(--l3-spacing-08); }
+.compactHeading { margin: 0; font: var(--l3-text-heading-18); color: var(--l3-content-primary); }
+.compactBody { margin: 0; font: var(--l3-text-description-14); color: var(--l3-content-secondary); }
+.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--l3-spacing-08); width: 100%; margin-top: var(--l3-spacing-08); }
+.trade {
+  display: flex; flex-direction: column; gap: var(--l3-spacing-04); padding: var(--l3-spacing-08) var(--l3-spacing-12);
+  border-radius: var(--l3-radius-08); background: var(--l3-surface-accent-error-light); min-width: 0;
+}
+.tradeName { overflow: hidden; font: var(--l3-text-description-10); color: var(--l3-content-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.checkList {
+  display: flex; flex-direction: column; width: 100%; margin-top: var(--l3-spacing-16);
+  border: 1px solid var(--l3-border-light); border-radius: var(--l3-radius-12); /* 1px: hairline */
+}
+.checkHead {
+  display: flex; align-items: center; gap: var(--l3-spacing-06); margin: 0; padding: var(--l3-spacing-08) var(--l3-spacing-12);
+  border-bottom: 1px solid var(--l3-border-light); /* 1px: hairline */
+  background: var(--l3-surface-secondary); border-radius: var(--l3-radius-12) var(--l3-radius-12) 0 0;
+  font: var(--l3-text-label-12); letter-spacing: var(--app-protect-tracking); text-transform: uppercase; color: var(--l3-content-primary);
+}
+.checkRow { display: flex; align-items: flex-start; gap: var(--l3-spacing-12); padding: var(--l3-spacing-12); cursor: pointer; }
+.checkRow + .checkRow { border-top: 1px solid var(--l3-border-light); } /* 1px: hairline */
+
+/* Success: the rules that were turned on — ticked rows in one bordered box, then "Managed by DASH". */
+.doneList {
+  display: flex; flex-direction: column; gap: var(--l3-spacing-12); padding: var(--l3-spacing-12);
+  border: 1px solid var(--l3-border-light); border-radius: var(--l3-radius-12); /* 1px: hairline */
+}
+.doneRow { display: flex; align-items: center; gap: var(--l3-spacing-12); }
+.doneTick { display: inline-flex; color: var(--l3-content-accent-success-default); }
+.doneBy {
+  display: flex; align-items: center; gap: var(--l3-spacing-06); margin: 0; padding-top: var(--l3-spacing-12);
+  border-top: 1px solid var(--l3-border-light); /* 1px: hairline */
+  font: var(--l3-text-description-12); color: var(--l3-content-secondary);
+}
+```
+
+### `src/flows/nudges/sheets/DashRuleSheet.tsx`
+
+```tsx
+import { useId, useState, type ReactNode } from 'react'
+import { AiInsight, AiMessage, AiSectionLabel } from '@l3/components/Ai'
+import { sparkle } from '@l3/components/Ai/glyphs'
+import { Button } from '@l3/components/Button'
+import { ButtonGroup } from '@l3/components/ButtonGroup'
+import { Checkbox } from '@l3/components/Checkbox'
+import { Icon } from '@l3/components/Icon'
+import { MaskIcon } from '@l3/components/MaskIcon'
+import { Switch } from '@l3/components/Switch'
+import { Tag } from '@l3/components/Tag'
+import { msCheck, msCheckCircleFill, msTrendingDown } from '@l3/icons/material'
+import { inr } from '../../../shared/data/format'
+import { Sheet } from '../../../shared/ui/Sheet'
+import { t } from '../copy'
+import { dashById, type DashRuleId, type DashUseCase, type DashUseCaseId } from '../data'
+import trendDownGlyph from '../assets/protect/trend-down.svg'
+import protect from './TradeProtectSheet.module.css'
+import styles from './DashRuleSheet.module.css'
+
+type Key = Parameters<typeof t>[0]
+
+/** Prototype setting "Dash · version": four ways to draw the same sheet. */
+export type DashVersionId = 'v1' | 'v2' | 'v3' | 'v4'
+
+const ruleTitle = (r: DashRuleId) => t(`dash.rule.${r}.title` as Key)
+const ruleBody = (r: DashRuleId) => t(`dash.rule.${r}.body` as Key)
+const signed = (n: number) => `${n < 0 ? '−' : '+'}${inr(Math.abs(n), 0)}`
+
+/** DASH's mark: the L3 AI sparkle. */
+const Sparkle = ({ size = 'sm' }: { size?: 'sm' | 'md' }) => <img src={sparkle} alt="" className={styles.sparkle} data-size={size} />
+
+/**
+ * Dash versions of the overtrading nudge (playground, 30 Nov): instead of a one-off tool, DASH recommends a rule — one,
+ * at most two — for what just happened ("You've lost your last 3 trades", "You're down ₹4,800 today"). Each rule has a
+ * switch, on by default; "Turn on rule" (or "Turn on 2 rules") saves the ones that are on and opens the success sheet
+ * (DashDoneSheet). "Not now, place order" places the order. The UX is the same in every version; they differ only in
+ * how the moment and the rules are drawn:
+ * - v1 Recommended list — the Trade protect sheet (picture, tag, heading, line), then a "✦ DASH RECOMMENDS" box of rules
+ *   with switches (Figma "Nudges" 1's RECOMMENDED box).
+ * - v2 Your figures + rule cards — his figures side by side (Trade protect 4 / 5), then a card per rule: "Recommended by
+ *   DASH", the rule and a switch.
+ * - v3 DASH speaks — the L3 AI parts: DASH's message (heading + line), a negative AI insight with his last 3 trades,
+ *   "✦ DASH RECOMMENDS ✦", the rules as cards with switches.
+ * - v4 Trade strip + checkboxes — left-aligned and compact: tag, heading, his last 3 trades as a strip, then the rules
+ *   as checkbox rows.
+ */
+export function DashRuleSheet({ useCaseId, version = 'v1', onTurnOn, onDismiss }: { useCaseId: DashUseCaseId; version?: DashVersionId; onTurnOn: (rules: DashRuleId[]) => void; onDismiss: () => void }) {
+  const id = useId()
+  const useCase = dashById.get(useCaseId)!
+  const [on, setOn] = useState<DashRuleId[]>(useCase.rules)
+  const toggle = (r: DashRuleId, value: boolean) => setOn((list) => (value ? [...list.filter((x) => x !== r), r] : list.filter((x) => x !== r)))
+  const say = (slot: string) => t(`dash.${useCase.id}.${slot}` as Key)
+  const picked = useCase.rules.filter((r) => on.includes(r))
+
+  const footer = <ButtonGroup aria-label={t('dash.actions')} direction="vertical">
+    <Button size="lg" disabled={picked.length === 0} onClick={() => onTurnOn(picked)}>
+      {useCase.rules.length > 1 && picked.length > 1 ? t('dash.turnOnMany', { count: picked.length }) : t('dash.turnOn')}
+    </Button>
+    <Button size="lg" variant="secondary" onClick={onDismiss}>{t('dash.dismiss')}</Button>
+  </ButtonGroup>
+
+  const tag = <Tag size="md" variant="secondary" color={useCase.tone === 'loss' ? 'loss' : 'warning'}>{say('tag')}</Tag>
+  const ruleSwitch = (r: DashRuleId) => <Switch aria-label={ruleTitle(r)} checked={on.includes(r)} onChange={(e) => toggle(r, e.target.checked)} />
+
+  return <Sheet labelledBy={id} onClose={onDismiss} className={`${protect.sheet} ${styles.sheet}`} footer={footer}>
+    {version === 'v1' && <>
+      <div className={protect.head} data-gap="12">
+        <TrendDisc />
+        <div className={protect.words}>
+          {tag}
+          <h2 id={id} className={protect.heading}>{say('heading')}</h2>
+          <p className={protect.body}>{say('body')}</p>
+        </div>
+      </div>
+      <div className={protect.slot}>
+        <div className={protect.list}>
+          <p className={`${protect.listHead} ${styles.dashHead}`}><Sparkle />{t('dash.recommends')}</p>
+          <div className={`${protect.listBody} ${styles.ruleList}`}>
+            {useCase.rules.map((r) => <RuleRow key={r} rule={r} control={ruleSwitch(r)} />)}
+          </div>
+        </div>
+      </div>
+    </>}
+
+    {version === 'v2' && <>
+      <div className={protect.head} data-gap="12">
+        <div className={protect.words}>
+          {tag}
+          <h2 id={id} className={protect.heading}>{say('heading')}</h2>
+          <p className={protect.body}>{say('body')}</p>
+        </div>
+      </div>
+      <div className={protect.slot}><Stats useCase={useCase} /></div>
+      <div className={styles.cards}>
+        {useCase.rules.map((r) => <div key={r} className={styles.ruleCard}>
+          <span className={styles.markBox}><Sparkle size="md" /></span>
+          <span className={styles.ruleText}>
+            <Tag size="sm" variant="tertiary" color="discover">{t('dash.recommendedBy')}</Tag>
+            <span className={styles.ruleTitle}>{ruleTitle(r)}</span>
+            <span className={styles.ruleBody}>{ruleBody(r)}</span>
+          </span>
+          {ruleSwitch(r)}
+        </div>)}
+      </div>
+    </>}
+
+    {version === 'v3' && <div className={styles.speaks}>
+      <span className={styles.byline}><span className={styles.markBox}><Sparkle size="md" /></span>{t('dash.mark')}</span>
+      <AiMessage role="assistant" title={<span id={id}>{say('heading')}</span>}>{say('dash')}</AiMessage>
+      <AiInsight tone="negative" shape="card" icon={<Icon icon={msTrendingDown} size={16} />}>
+        <span className={styles.insightTrades}>
+          <span>{t('dash.trades')}</span>
+          <span className={styles.insightValues}>{useCase.trades.map((tr, i) => <span key={i} className={styles.loss}>{signed(tr.pnl)}</span>)}</span>
+        </span>
+      </AiInsight>
+      <AiSectionLabel as="p">{t('dash.recommends')}</AiSectionLabel>
+      <div className={styles.cards}>
+        {useCase.rules.map((r) => <div key={r} className={styles.ruleCard}>
+          <span className={styles.ruleText}>
+            <span className={styles.ruleTitle}>{ruleTitle(r)}</span>
+            <span className={styles.ruleBody}>{ruleBody(r)}</span>
+          </span>
+          {ruleSwitch(r)}
+        </div>)}
+      </div>
+    </div>}
+
+    {version === 'v4' && <div className={styles.compact}>
+      {tag}
+      <h2 id={id} className={styles.compactHeading}>{say('heading')}</h2>
+      <p className={styles.compactBody}>{say('body')}</p>
+      <div className={styles.strip} aria-label={t('dash.trades')}>
+        {useCase.trades.map((tr, i) => <span key={i} className={styles.trade}>
+          <span className={styles.tradeName}>{tr.name}</span>
+          <span className={styles.loss}>{signed(tr.pnl)}</span>
+        </span>)}
+      </div>
+      <div className={styles.checkList}>
+        <p className={styles.checkHead}><Sparkle />{t('dash.recommends')}</p>
+        {useCase.rules.map((r) => <label key={r} className={styles.checkRow}>
+          <Checkbox checked={on.includes(r)} onChange={(e) => toggle(r, e.target.checked)} />
+          <span className={styles.ruleText}>
+            <span className={styles.ruleTitle}>{ruleTitle(r)}</span>
+            <span className={styles.ruleBody}>{ruleBody(r)}</span>
+          </span>
+        </label>)}
+      </div>
+    </div>}
+  </Sheet>
+}
+
+/** A rule in the v1 box: its name and what it does, the switch on the right. */
+function RuleRow({ rule, control }: { rule: DashRuleId; control: ReactNode }) {
+  return <div className={styles.ruleRow}>
+    <span className={styles.ruleText}>
+      <span className={styles.ruleTitle}>{ruleTitle(rule)}</span>
+      <span className={styles.ruleBody}>{ruleBody(rule)}</span>
+    </span>
+    {control}
+  </div>
+}
+
+/** Trade protect's 80 "dot" picture with the falling-trend glyph (error). */
+function TrendDisc() {
+  return <span className={protect.disc} data-style="dot" data-tone="error" aria-hidden="true">
+    <span className={protect.inner}><span className={protect.glyph}><MaskIcon src={trendDownGlyph} /></span></span>
+  </span>
+}
+
+/** His figures side by side (Trade protect 4 / 5's stats box). */
+function Stats({ useCase }: { useCase: DashUseCase }) {
+  return <div className={protect.stats}>
+    {useCase.stats.map((s, i) => <div key={s.label} className={protect.stat} data-align={i === 0 ? 'start' : i === useCase.stats.length - 1 ? 'end' : 'center'}>
+      <span className={protect.statLabel}>{t(`dash.stat.${s.label}` as Key)}</span>
+      <span className={protect.statValue} data-tone={s.tone}>{s.value}</span>
+    </div>)}
+  </div>
+}
+
+/**
+ * The success state, the same in every version: the success disc with a tick, "Your rule is set" (or "Your 2 rules are
+ * set"), one line on what DASH will do, the rules that were turned on (ticked), then Got it (back to the order pad) or
+ * Manage rules (DASH → Active rules, dash-14).
+ */
+export function DashDoneSheet({ rules, onGotIt, onManage }: { rules: DashRuleId[]; onGotIt: () => void; onManage: () => void }) {
+  const id = useId()
+  const footer = <ButtonGroup aria-label={t('dash.actions')} direction="vertical">
+    <Button size="lg" onClick={onGotIt}>{t('dash.done.gotIt')}</Button>
+    <Button size="lg" variant="secondary" onClick={onManage}>{t('dash.done.manage')}</Button>
+  </ButtonGroup>
+  return <Sheet labelledBy={id} onClose={onGotIt} className={`${protect.sheet} ${styles.sheet}`} footer={footer}>
+    <div className={protect.head} data-gap="12">
+      <span className={protect.disc} data-style="dot" data-tone="success" aria-hidden="true">
+        <span className={protect.inner}><span className={protect.glyph}><Icon icon={msCheck} size={24} /></span></span>
+      </span>
+      <div className={protect.words}>
+        <h2 id={id} className={protect.heading}>{rules.length > 1 ? t('dash.done.many', { count: rules.length }) : t('dash.done.one')}</h2>
+        <p className={protect.body}>{t(rules.length > 1 ? 'dash.done.bodyMany' : 'dash.done.body')}</p>
+      </div>
+    </div>
+    <div className={protect.slot}>
+      <div className={styles.doneList}>
+        {rules.map((r) => <div key={r} className={styles.doneRow} aria-label={t('dash.ruleOn', { rule: ruleTitle(r) })}>
+          <span className={styles.doneTick}><Icon icon={msCheckCircleFill} size={20} /></span>
+          <span className={styles.ruleText}>
+            <span className={styles.ruleTitle}>{ruleTitle(r)}</span>
+            <span className={styles.ruleBody}>{ruleBody(r)}</span>
+          </span>
+          <Tag size="sm" variant="secondary" color="success">{t('dash.on')}</Tag>
+        </div>)}
+        <p className={styles.doneBy}><Sparkle />{t('dash.watching')}</p>
+      </div>
+    </div>
+  </Sheet>
 }
 ```
 
@@ -3272,6 +3746,12 @@ export function setFlowOption(flow: string, option: string, fallback: string, va
 
 const memory = new Map<string, string>()
 
+/** Calls `onChange` whenever any option is set (the preview keeps the address bar's `o=` in step with it). */
+export function subscribeOptions(onChange: () => void) {
+  optionListeners.add(onChange)
+  return () => { optionListeners.delete(onChange) }
+}
+
 /**
  * Showcase links (20 Nov): `?showcase` shows one screen as it is shared (e.g. the risk-meter page for leadership) — no
  * prototype controls over it. `?o=nudges.meter:soft,nudges.meterFill:split` sets options for this page only (never
@@ -3292,14 +3772,34 @@ export const SHOWCASE = linkParams.has('showcase')
  * setting's one-tap quick switch (each tap steps to the next value); beside the phone mockup its values as pills (one
  * tap picks one). For sharing a choice between versions with someone who shouldn't see the rest of the prototype.
  */
-export const PRESENT = (() => {
-  const [flow, option] = (linkParams.get('present') ?? '').split('.')
+const PRESENTED = (linkParams.get('present') ?? '').split(',').map((pair) => {
+  const [flow, option] = pair.trim().split('.')
   return flow && option ? { flow, option } : null
-})()
+}).filter((p): p is { flow: string; option: string } => p !== null)
+/**
+ * A one-page link: `?page=<screen-id>` (e.g. `?page=fno-137&present=fno.ordersOnChart`; 28 Dec, the user: a CEO link where only this page
+ * loads, with the filters). Only that screen shows: a tap that would leave it does nothing. It is a presentation link too, and on a phone
+ * its filters (the presented settings, light / dark, Restart) are in one bottom sheet behind one floating button.
+ */
+export const PAGE = linkParams.get('page') || null
+/** Several settings can be presented together: `?present=rewards.mine,rewards.reward` (each gets its switch). This is
+ *  the first one (null when the link presents none). */
+export const PRESENT = PRESENTED[0] ?? (PAGE ? { flow: 'page', option: PAGE } : null)
+/**
+ * A one-flow link: `?only=<flow>` (e.g. `?only=fno`) shows just that flow — the list holds only its screens, and a tap
+ * that would leave it (a navbar tab of another flow, a link elsewhere) lands on the flow's first screen instead. For
+ * sharing one flow with someone who shouldn't wander into the rest of the prototype. Every other link setting still works.
+ * Several flows that play as one journey: `?only=login-live,kyc-live` (comma-separated, in any order; the first is
+ * where the link starts when it names no screen).
+ */
+export const ONLY = linkParams.get('only') || null
+/** The flow ids of an `?only=` link (empty when there is none). */
+export const ONLY_FLOWS = ONLY ? ONLY.split(',').map((s) => s.trim()).filter(Boolean) : []
 /** Whether a setting belongs on a presentation link: only the presented one (a setting it depends on — e.g. the
- * version under `?present=fno.timelineOption` — is set with `o=` and stays as set). */
-export function presentIncludes(flow: string, option: { id: string }) {
-  return Boolean(PRESENT && flow === PRESENT.flow && option.id === PRESENT.option)
+ * version under `?present=fno.timelineOption` — is set with `o=` and stays as set),
+ * and a setting that says it comes along with it (`presentWith`). */
+export function presentIncludes(flow: string, option: { id: string; presentWith?: string }) {
+  return PRESENTED.some((p) => flow === p.flow && (option.id === p.option || option.presentWith === p.option))
 }
 // A showcase frame sits in a page of phones: the app focusing its sheet must never scroll that page to it.
 if (SHOWCASE) {
@@ -3315,9 +3815,42 @@ const linkOptions = new Map((linkParams.get('o') ?? '').split(',').filter(Boolea
  * their default, whatever this browser picked before — so the link opens the screen exactly as it was copied.
  */
 export const EXACT = linkParams.has('exact')
-const picked = (flow: string, option: string, fallback: string) => {
+/**
+ * Archived versions (11 Dec, the user: "we have finalised, all default versions are the final ones"): an option marked
+ * `archived` is hidden in every settings list and reads its default, until the preview's "Show archived versions"
+ * switch (preview.showArchived) is on — then they all come back as they were set. A link's `o=` still sets one.
+ */
+const archivedDefaults = new Map<string, string>()
+// Archived values of a live option (28 Dec, the user): `archivedValues` hides those values from every list (its `values`
+// become a getter) and a picked archived value reads the default, until "Show archived versions" is on.
+// Retired values (29 Dec, the user: the shared CEO link must open another version): `retiredValues` are values an option no longer
+// has; a link or a browser that still carries one reads the default.
+const retiredValueSets = new Map<string, Set<string>>()
+const archivedValueSets = new Map<string, { values: Set<string>; fallback: string }>()
+type ArchivableOption = { id: string; default: string; archived?: boolean; archivedValues?: string[]; retiredValues?: string[]; values?: { value: string }[] }
+export function registerArchived(owners: { id: string; options?: ArchivableOption[] }[]) {
+  owners.forEach((owner) => (owner.options ?? []).forEach((o) => {
+    if (o.archived) archivedDefaults.set(`${owner.id}.${o.id}`, o.default)
+    if (o.retiredValues?.length) retiredValueSets.set(`${owner.id}.${o.id}`, new Set(o.retiredValues))
+    if (o.archivedValues?.length && o.values) {
+      const hidden = new Set(o.archivedValues)
+      const all = o.values
+      archivedValueSets.set(`${owner.id}.${o.id}`, { values: hidden, fallback: o.default })
+      Object.defineProperty(o, 'values', { configurable: true, enumerable: true, get: () => (showArchivedNow() ? all : all.filter((v) => !hidden.has(v.value))) })
+    }
+  }))
+}
+export const SHOW_ARCHIVED = { flow: 'preview', option: 'showArchived', fallback: 'off' } as const
+export const showArchivedNow = () => (picked(SHOW_ARCHIVED.flow, SHOW_ARCHIVED.option, SHOW_ARCHIVED.fallback) ?? 'off') === 'on'
+const picked = (flow: string, option: string, fallback: string): string | null => {
+  const id = `${flow}.${option}`
+  if (archivedDefaults.has(id) && !linkOptions.has(id) && !showArchivedNow()) return archivedDefaults.get(id)!
   const key = optionKey(flow, option, fallback)
-  return linkOptions.get(`${flow}.${option}`) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  const value = linkOptions.get(id) ?? memory.get(key) ?? (EXACT ? null : readOption(key))
+  if (value && retiredValueSets.get(id)?.has(value)) return fallback
+  const hiddenValues = archivedValueSets.get(id)
+  if (value && hiddenValues?.values.has(value) && !linkOptions.has(id) && !showArchivedNow()) return hiddenValues.fallback
+  return value
 }
 
 /** An option's value right now, outside React (the preview's state link). */
@@ -3331,21 +3864,22 @@ export function useFlowOption(flow: string, option: string, fallback: string) {
   )
 }
 
-type OptionLike = { id: string; default: string; showIf?: Record<string, string[]> }
+type OptionLike = { id: string; default: string; showIf?: Record<string, string[]>; archived?: boolean }
 
 /** Every option of a flow as it's set now (the settings panel's show / hide and nesting). */
 export function useFlowOptionValues(flow: { id: string; options?: OptionLike[] }): Record<string, string> {
   const snap = useSyncExternalStore(
     (onChange) => { optionListeners.add(onChange); return () => { optionListeners.delete(onChange) } },
-    () => JSON.stringify(Object.fromEntries((flow.options ?? []).map((o) => {
+    () => JSON.stringify({ ...Object.fromEntries((flow.options ?? []).map((o) => {
       return [o.id, picked(flow.id, o.id, o.default) ?? o.default]
-    }))),
+    })), '@archived': showArchivedNow() ? 'on' : 'off' }), // re-render the lists when the archived switch flips
   )
   return JSON.parse(snap)
 }
 
 /** Whether an option matters right now (every option it depends on has one of the listed values, all the way up). */
 export function optionShown(options: OptionLike[], option: OptionLike, values: Record<string, string>): boolean {
+  if (option.archived && !showArchivedNow()) return false
   return Object.entries(option.showIf ?? {}).every(([id, allowed]) => {
     const parent = options.find((o) => o.id === id)
     return allowed.includes(values[id]) && (!parent || optionShown(options, parent, values))
@@ -3407,6 +3941,7 @@ export function useSystemKeyboard() {
 }
 
 .page {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -3438,6 +3973,10 @@ export function useSystemKeyboard() {
   overflow-x: hidden; /* a screen never scrolls sideways — only rails inside it do */
   overflow-y: auto;
   padding-bottom: var(--app-body-end);
+  /* Its own stacking layer: a z-index inside the page (timeline dots, sticky rows, badges) ranks only against the page,
+     so nothing in it rises over the toast, the dock or the navbar (16 Dec, the user: "all the body elements should be
+     below the nav bar"). */
+  isolation: isolate;
 }
 
 /* Bottom navbar V2 (floating, shared/ui/FloatingNav): the body runs on behind the pill; its end clears the pill
@@ -3459,17 +3998,32 @@ export function useSystemKeyboard() {
   position: absolute;
   inset: auto 0 0;
 }
+/* Top toast (toastAt="top"): under the Actionbar's 48 title row, over its tabs, 16 in from the sides. */
+.toastTop {
+  position: absolute;
+  inset: var(--l3-size-48) var(--l3-spacing-16) auto;
+  z-index: var(--app-layer-scrim);
+}
+/* With the floating navbar the body runs on behind the pill, so the toast clears it (14 up + 56 tall). */
+.page:has(> [data-floating-nav]) .toast {
+  bottom: calc(var(--l3-spacing-14) + var(--l3-size-56));
+}
 
 /* The prototype's modal L3 sheet is portalled into this screen — lift it above the bottom bars. */
 .screen.screen > [data-contained] {
   z-index: var(--app-layer-sheet);
+}
+
+/* A body that slides on its own between pages (pushContent) paints its own background. */
+.middle[data-push-content] {
+  background: var(--l3-surface-default);
 }
 ```
 
 ### `src/shared/ui/Screen.tsx`
 
 ```tsx
-import { Fragment, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
 import { usePreview } from '../prototype'
 import { SheetHost } from './Sheet'
 import styles from './Screen.module.css'
@@ -3481,12 +4035,18 @@ type ScreenProps = {
   bottom?: ReactNode
   /** A floating Aerobar toast — shown just above `bottom`. */
   toast?: ReactNode
+  /** Where the toast shows: above `bottom` (default, the L3 rule) or at the top, over the Actionbar's bottom slot
+   *  (tabs), under its title row — the live app's "order executed" toast. */
+  toastAt?: 'bottom' | 'top'
   /** A Sheet over the screen. */
   sheet?: ReactNode
   /** Screen content: scrolls when taller than the space between `top` and `bottom`. */
   children?: ReactNode
   /** A flow's own styling hook on the screen root (e.g. an experiment scoped to one flow). */
   className?: string
+  /** Pages of one flow that share a frame (the same top bar and dock, e.g. KYC): moving between two of them slides only
+   *  the body; the top bar and dock stay (preview, data-push-content). Another flow still pushes the whole page. */
+  pushContent?: boolean
 }
 
 /**
@@ -3497,7 +4057,17 @@ type ScreenProps = {
  * between two sheets). Mark a bottom part with data-surface="primary" | "secondary" if the navigation bar should take
  * its colour (the button dock and the bottom navbar are recognised already).
  */
-export function Screen({ top, bottom, toast, sheet, children, className }: ScreenProps) {
+/** Every Screen inside slides only its body between pages of the flow (pushContent), e.g. a flow's KYC pages. */
+const PushContent = createContext(false)
+
+/** Wrap a flow's pages in it to turn pushContent on for every Screen inside. Only a wrapper for the preview. */
+export function PushContentPages({ children }: { children: ReactNode }) {
+  return <PushContent.Provider value>{children}</PushContent.Provider>
+}
+PushContentPages.previewPassThrough = true
+
+export function Screen({ top, bottom, toast, toastAt = 'bottom', sheet, children, className, pushContent: own }: ScreenProps) {
+  const pushContent = useContext(PushContent) || own
   const [el, setEl] = useState<HTMLDivElement | null>(null)
   const { screenId } = usePreview()
   return (
@@ -3505,9 +4075,10 @@ export function Screen({ top, bottom, toast, sheet, children, className }: Scree
       <SheetHost container={el}>
         <div className={styles.page} data-part="page">
           {top}
-          <div className={styles.middle}>
+          {toast && toastAt === 'top' && <div className={styles.toastTop}>{toast}</div>}
+          <div className={styles.middle} data-part="middle" data-push-content={pushContent ? '' : undefined}>
             <div className={styles.body}>{children}</div>
-            {toast && <div className={styles.toast}>{toast}</div>}
+            {toast && toastAt === 'bottom' && <div className={styles.toast}>{toast}</div>}
           </div>
           {bottom}
         </div>
@@ -3575,6 +4146,15 @@ type SheetProps = {
 
 type Publish = (id: string, sheet: SheetProps | null) => void
 const SheetHostContext = createContext<Publish | null>(null)
+/** Where the host draws its sheet (the phone screen), so a second sheet can stack over it there. */
+const SheetContainerContext = createContext<HTMLElement | null>(null)
+/** Inside a sheet that holds a form: a sheet opened from it (a picker) stacks over it instead of replacing it. */
+const SheetStackContext = createContext(false)
+
+/** Wrap a sheet's content in this so the sheets it opens (pickers, alerts) stack on top of it (L3 allows two). */
+export function SheetStack({ children }: { children: ReactNode }) {
+  return <SheetStackContext.Provider value>{children}</SheetStackContext.Provider>
+}
 
 /**
  * An L3 bottom sheet over the screen.
@@ -3586,8 +4166,9 @@ const SheetHostContext = createContext<Publish | null>(null)
 export function Sheet(props: SheetProps) {
   const { interactive } = usePreview()
   const publish = useContext(SheetHostContext)
+  const stacked = useContext(SheetStackContext)
   const id = useId()
-  const hosted = interactive && publish !== null
+  const hosted = interactive && publish !== null && !stacked
 
   // Hand the latest content to the host on every render; take it back when this sheet goes away.
   useLayoutEffect(() => { if (hosted) publish(id, props) })
@@ -3595,6 +4176,8 @@ export function Sheet(props: SheetProps) {
 
   if (hosted) return null
   const { header, children, footer, labelledBy, label, className, placement = 'bottom' } = props
+  // Opened from inside a form sheet: the second sheet, over the first (prototype only; the board shows the first alone).
+  if (stacked) return <StackedSheet open onClose={props.onClose ?? (() => {})} header={header} footer={footer} labelledBy={labelledBy} label={label} className={className}>{children}</StackedSheet>
   return (
     <>
       <Overlay open className={styles.scrim} />
@@ -3624,6 +4207,7 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
 
   return (
     <SheetHostContext.Provider value={publish}>
+     <SheetContainerContext.Provider value={container}>
       {children}
       {container && shown && (
         <BottomSheet
@@ -3641,7 +4225,29 @@ export function SheetHost({ container, children }: { container: HTMLElement | nu
           {shown.sheet.children}
         </BottomSheet>
       )}
+     </SheetContainerContext.Provider>
     </SheetHostContext.Provider>
+  )
+}
+
+/** The element sheets open in (the Screen's SheetHost), for a sheet a page renders itself (e.g. a help sheet). */
+export const useSheetContainer = () => useContext(SheetContainerContext)
+
+type StackedSheetProps = Omit<SheetProps, 'placement' | 'utility' | 'onClose'> & { open: boolean; onClose: () => void }
+
+/**
+ * A second L3 sheet stacked over the one already open (L3 allows two; the stacked one's header may show a back button,
+ * BottomSheetHeader `onBack`). Render it inside the first sheet's content. Prototype only: the board's static sheets
+ * show the first sheet alone.
+ */
+export function StackedSheet({ open, onClose, header, children, footer, labelledBy, label, className }: StackedSheetProps) {
+  const { interactive } = usePreview()
+  const container = useContext(SheetContainerContext)
+  if (!interactive || !container) return null
+  return (
+    <BottomSheet open={open} onClose={onClose} container={container} header={header} footer={footer} aria-labelledby={labelledBy} aria-label={label} className={className}>
+      {children}
+    </BottomSheet>
   )
 }
 ```

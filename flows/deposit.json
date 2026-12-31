@@ -1,10 +1,10 @@
 {
   "id": "deposit",
   "title": "First deposit",
-  "description": "Add money over UPI after account setup: amount, UPI app, confirmation, receipt or failure.",
+  "description": "Add money after account setup: amount, payment options (UPI, net banking, bank transfer), confirmation, receipt, pending or failure.",
   "designSystem": {
     "name": "Lemonnade V3 (L3)",
-    "commit": "c56598f",
+    "commit": "bf82b9aa",
     "docs": "https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt"
   },
   "prototype": {
@@ -19,6 +19,30 @@
       "note": "First deposit, ₹1,000 typed. One big amount on the app keypad (L3 has none, drawn locally); \"+\" chips add to it. Perks only on the first deposit. Groww-style layout, not the busy live screen.",
       "goesTo": [],
       "figmaUrl": "https://www.figma.com/design/sG24GPizTdwbMBxLm0IpTA/?node-id=5436-7952"
+    },
+    {
+      "id": "deposit-28",
+      "name": "Add money · first deposit offer",
+      "figma": "",
+      "note": "Where the home’s first-deposit offer banner goes (Add money, no amount: not everyone can add ₹5,000 up front). Nothing typed; chips set the amount to the offer’s tiers (₹2,000 … ₹25,000); under the limits, a progress bar to ₹2,000: “Add ₹2,000 or more to get free brokerage · 50 orders at ₹0 brokerage for every ₹1,000 you add”. V1’s card passes its picked amount instead.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-29",
+      "name": "Add money · offer, below ₹2,000",
+      "figma": "",
+      "note": "₹1,500 typed: the bar is three-quarters full, “Add ₹500 more to get free brokerage”. The deposit itself is allowed (from ₹100); only the offer needs ₹2,000.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-30",
+      "name": "Add money · offer, ₹5,000",
+      "figma": "",
+      "note": "₹5,000 picked: “What you get” — In your wallet ₹5,000 (yours to invest or withdraw) and Free brokerage 250 orders (₹0 brokerage on each, worth ₹5,000, not cash), so the brokerage is never read as money in the wallet.",
+      "goesTo": [],
+      "figmaUrl": ""
     },
     {
       "id": "deposit-06",
@@ -40,7 +64,7 @@
       "id": "deposit-08",
       "name": "Add money · above maximum",
       "figma": "",
-      "note": "₹6,00,000: red \"Maximum ₹5,00,000 via UPI. Use net banking for more\", the button is off.",
+      "note": "₹60,00,000: red \"Maximum ₹50,00,000 per deposit\", the button is off. (Between ₹5,00,000 and ₹50,00,000 the line reads \"Above ₹5,00,000: you’ll pay by net banking\" and Add goes to deposit-22.)",
       "goesTo": [],
       "figmaUrl": ""
     },
@@ -48,7 +72,7 @@
       "id": "deposit-09",
       "name": "Add money · from the wallet",
       "figma": "",
-      "note": "Opened by Deposit on the INR wallet: no first-deposit perks, ₹1,100.00 available; after the receipt, Done goes back to the wallet.",
+      "note": "Opened by Deposit on the INR wallet: no first-deposit perks, the user’s ₹ balance available (₹52,040.00 with money, ₹0 before the first deposit); after the receipt, Done goes back to the wallet.",
       "goesTo": [],
       "figmaUrl": ""
     },
@@ -57,14 +81,6 @@
       "name": "Add money · no bank account",
       "figma": "",
       "note": "No bank linked (User status → Bank accounts: None): the bank row and the button ask to add one first → Add bank account.",
-      "goesTo": [],
-      "figmaUrl": ""
-    },
-    {
-      "id": "deposit-11",
-      "name": "Add money · change bank",
-      "figma": "",
-      "note": "The bank row (chevron) opens \"Pay from\": the linked banks as radio rows, picking one closes it; \"Add another bank account\" → Add bank account.",
       "goesTo": [],
       "figmaUrl": ""
     },
@@ -149,7 +165,7 @@
       "id": "deposit-04",
       "name": "Payment · money added",
       "figma": "5436:7955",
-      "note": "First deposit: Start investing → the Stocks home. Opened from the wallet: Done → the wallet. (The prototype remembers the entry; a screen opened straight from the list assumes the first deposit.)",
+      "note": "First deposit (the user had no money yet): not this receipt but the waiver celebration (WaiverCredited) → Start trading → the Stocks home, user status → First deposit · waiver credited. Later deposits: this receipt; Start investing → the Stocks home. Opened from the wallet: Done → the wallet. (The prototype remembers the entry; a screen opened straight from the list assumes the first deposit.)",
       "goesTo": [],
       "figmaUrl": "https://www.figma.com/design/sG24GPizTdwbMBxLm0IpTA/?node-id=5436-7955"
     },
@@ -164,6 +180,94 @@
       "figmaUrl": ""
     },
     {
+      "id": "deposit-19",
+      "name": "Payment options",
+      "figma": "",
+      "note": "Not in Figma (live app “Payment Options”, a whole page where the “Pay from” sheet was): opened by the method row on Add money. “Adding ₹1,000”, the refund notice; UPI options (up to ₹5,00,000): Google Pay, PhonePe, Paytm as radio cards, More UPI apps (sheet), and the bank the UPI app must pay from (“Use only this bank in your UPI app” → Pay from); Net banking: the linked banks as radio cards (one choice across both); Bank transfer card → deposit-21. Select keeps the choice and goes back: the row reads “UPI · PhonePe” or “Net banking”, and Add ₹X pays with it (UPI → deposit-02, net banking → deposit-23). Back without Select keeps the old choice.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-20",
+      "name": "Payment options · more UPI apps",
+      "figma": "",
+      "note": "Not in Figma: “More UPI apps” opened — the other UPI apps on the phone as radio cards; picking one selects it, closes the sheet and adds it under the three.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-26",
+      "name": "Payment options · UPI bank",
+      "figma": "",
+      "note": "The live app takes UPI only from a linked bank: the UPI bank row opens “Pay from” — the linked banks as radio cards (picking one closes it), Add another bank account → Add bank account.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-27",
+      "name": "Payment options · no UPI apps",
+      "figma": "",
+      "note": "No UPI app on the phone (live app “No UPI apps found”): the UPI section says so, net banking is picked; bank transfer still works.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-31",
+      "name": "Payment options · pay from the claim",
+      "figma": "",
+      "note": "Where the home’s claim sheet goes (“Add ₹5,000 & claim”, 8 Dec): the amount is already picked, so it skips Add money — pick UPI app / net banking and the button “Add ₹5,000” (brand) pays straight away → UPI approval or net banking → Money added. Back → the Stocks home. Above ₹5 lakh: the net banking version.",
+      "goesTo": [
+        "stocks-01",
+        "deposit-12",
+        "deposit-21"
+      ],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-22",
+      "name": "Payment options · above ₹5 lakh",
+      "figma": "",
+      "note": "Not in Figma: UPI is capped at ₹5,00,000, so for ₹6,00,000 the UPI section is gone and the page says to pay by net banking: net banking is picked (on the UPI bank); Select → Add money, whose row reads “Net banking”, and Add pays by net banking (deposit-23). Bank transfer also works.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-21",
+      "name": "Bank transfer",
+      "figma": "",
+      "note": "Not in Figma (live app “Bank Details”): Lemonn’s own accounts to send money to — notes (add Lemonn as a beneficiary; no UPI apps), Primary (IMPS only) and Alternate (IMPS, NEFT, RTGS) accounts, every detail copyable. The live app collapses the alternate one; here both show. Return home leaves the flow.",
+      "goesTo": [
+        "deposit-19"
+      ],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-23",
+      "name": "Payment · net banking (external)",
+      "figma": "",
+      "note": "Handoff placeholder: the bank’s net banking page is not built by Lemonn. Moves on by itself to Confirming (deposit-03) → Money added (deposit-04).",
+      "goesTo": [
+        "deposit-05"
+      ],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-24",
+      "name": "Deposit pending",
+      "figma": "",
+      "note": "Not in Figma (live app status page): “We’ll notify you when this is done.” View transaction details → the INR wallet with its “payment pending” bar (us-stocks-118); first deposit: the Stocks home (no transactions screen of its own in this flow). deposit-18 is the longer version of the same state.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "deposit-25",
+      "name": "Deposit error",
+      "figma": "",
+      "note": "Not in Figma (live app status page): “Something went wrong — Please try again after sometime.” Try again → back to Payment options (above ₹5 lakh: the net banking version).",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
       "id": "deposit-18",
       "name": "Payment · pending",
       "figma": "",
@@ -174,27 +278,50 @@
   ],
   "files": [
     "src/flows/deposit/README.md",
+    "src/flows/deposit/assets/upi/amazonpay.svg",
+    "src/flows/deposit/assets/upi/bhim.svg",
+    "src/flows/deposit/assets/upi/gpay.svg",
+    "src/flows/deposit/assets/upi/paytm.svg",
+    "src/flows/deposit/assets/upi/phonepe.svg",
+    "src/flows/deposit/assets/upi/whatsapp.svg",
     "src/flows/deposit/copy.json",
     "src/flows/deposit/copy.ts",
     "src/flows/deposit/data.ts",
     "src/flows/deposit/index.tsx",
+    "src/flows/deposit/paymentCase.ts",
     "src/flows/deposit/screens/AddBank.tsx",
+    "src/flows/deposit/screens/AddMoney.module.css",
     "src/flows/deposit/screens/AddMoney.tsx",
+    "src/flows/deposit/screens/BankTransfer.tsx",
     "src/flows/deposit/screens/BankVerify.tsx",
     "src/flows/deposit/screens/Deposit.module.css",
-    "src/flows/deposit/screens/Payment.tsx"
+    "src/flows/deposit/screens/Payment.tsx",
+    "src/flows/deposit/screens/PaymentOptions.module.css",
+    "src/flows/deposit/screens/PaymentOptions.tsx"
   ],
   "shared": [
+    "src/shared/appMessages.ts",
     "src/shared/copy.ts",
     "src/shared/data/assets/idfcfirstb.png",
+    "src/shared/data/brokerageOffer.ts",
     "src/shared/data/companies.ts",
     "src/shared/data/format.ts",
+    "src/shared/data/live.ts",
     "src/shared/data/market-snapshot.json",
+    "src/shared/data/us-market-snapshot.json",
     "src/shared/data/usBanks.ts",
+    "src/shared/data/usStocks.ts",
     "src/shared/data/user.ts",
+    "src/shared/data/wallet.ts",
+    "src/shared/money.module.css",
+    "src/shared/money.tsx",
+    "src/shared/padMarket.ts",
     "src/shared/prototype.ts",
     "src/shared/ui/AmountEntry.module.css",
     "src/shared/ui/AmountEntry.tsx",
+    "src/shared/ui/AppMessages.copy.json",
+    "src/shared/ui/AppMessages.module.css",
+    "src/shared/ui/AppMessages.tsx",
     "src/shared/ui/BankPicker.tsx",
     "src/shared/ui/External.module.css",
     "src/shared/ui/External.tsx",
@@ -202,6 +329,8 @@
     "src/shared/ui/Intro.tsx",
     "src/shared/ui/Keyboard.module.css",
     "src/shared/ui/Keyboard.tsx",
+    "src/shared/ui/Reveal.module.css",
+    "src/shared/ui/Reveal.tsx",
     "src/shared/ui/Screen.module.css",
     "src/shared/ui/Screen.tsx",
     "src/shared/ui/Sheet.module.css",
@@ -212,6 +341,12 @@
     "src/shared/ui/SupportedBanks.tsx",
     "src/shared/ui/TextKeyboard.module.css",
     "src/shared/ui/TextKeyboard.tsx",
+    "src/shared/ui/WaiverCredited.copy.json",
+    "src/shared/ui/WaiverCredited.module.css",
+    "src/shared/ui/WaiverCredited.tsx",
+    "src/shared/ui/assets/app-update/playstore_dark.png",
+    "src/shared/ui/assets/app-update/playstore_light.png",
+    "src/shared/ui/useCountUp.ts",
     "src/shared/userStatus.ts"
   ]
 }

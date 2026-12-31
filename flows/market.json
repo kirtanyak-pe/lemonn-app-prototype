@@ -4,7 +4,7 @@
   "description": "The Market tab — Indian and US stock lists (all, gainers, losers, under 100 / 500) and Filters.",
   "designSystem": {
     "name": "Lemonnade V3 (L3)",
-    "commit": "c56598f",
+    "commit": "bf82b9aa",
     "docs": "https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt"
   },
   "prototype": {
@@ -64,7 +64,7 @@
       "id": "market-05",
       "name": "Filters",
       "figma": "",
-      "note": "Side tabs on the left (grey rail, the open one connected to the pane); only the open group on the right. Opens on Sort by.",
+      "note": "Side tabs on the left, in prod\\",
       "goesTo": [
         "search-24",
         "us-stocks-13",
@@ -76,7 +76,7 @@
       "id": "market-06",
       "name": "Filters · indices",
       "figma": "",
-      "note": "Indices open — Nifty 500 picked (one choice); its side tab shows 1. Each option says how many stocks it gives.",
+      "note": "Indices open — Nifty 500 picked (one choice); its side tab shows 1.",
       "goesTo": [
         "search-24",
         "us-stocks-13",
@@ -86,9 +86,9 @@
     },
     {
       "id": "market-07",
-      "name": "Filters · sectors (several)",
+      "name": "Filters · sectors",
       "figma": "",
-      "note": "Sectors open — Banking and IT picked (any number); sort and index picked too. Sectors with no stocks in Nifty 500 are off.",
+      "note": "Sectors open — Banking picked (one, as prod); sort and index picked too.",
       "goesTo": [
         "search-24",
         "us-stocks-13",
@@ -101,6 +101,18 @@
       "name": "Filters · applied",
       "figma": "",
       "note": "The title reads \"Filtered stocks (n)\"; the filter button gets a red dot.",
+      "goesTo": [
+        "search-24",
+        "us-stocks-13",
+        "stocks-32"
+      ],
+      "figmaUrl": ""
+    },
+    {
+      "id": "market-18",
+      "name": "Filters · no results",
+      "figma": "",
+      "note": "Filters that match nothing (Nifty Pvt Bank + IT): the list is the L3 EmptyState, centred under the filter bar, \"No stocks match\" with a Small secondary Clear filters (empties the filters, the list comes back). Without filters it has no button.",
       "goesTo": [
         "search-24",
         "us-stocks-13",
@@ -173,6 +185,30 @@
       "figmaUrl": ""
     },
     {
+      "id": "market-19",
+      "name": "Watchlist · add stocks",
+      "figma": "",
+      "note": "From the + in the list header (on All: the market\\",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "market-20",
+      "name": "Watchlist · add stocks · typed",
+      "figma": "",
+      "note": "Typing narrows the list by symbol or name: \"Stocks (N)\". ✕ clears the field. No match: the L3 empty state with a Small Clear search.",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
+      "id": "market-21",
+      "name": "Watchlist · add stocks · pick list",
+      "figma": "",
+      "note": "From \"Adding to\": the market\\",
+      "goesTo": [],
+      "figmaUrl": ""
+    },
+    {
       "id": "market-16",
       "name": "Watchlist · edit",
       "figma": "",
@@ -195,6 +231,8 @@
   ],
   "files": [
     "src/flows/market/README.md",
+    "src/flows/market/components/AddStockList.module.css",
+    "src/flows/market/components/AddStockList.tsx",
     "src/flows/market/components/SideTabs.module.css",
     "src/flows/market/components/SideTabs.tsx",
     "src/flows/market/components/StockRow.tsx",
@@ -208,10 +246,13 @@
     "src/flows/market/screens/Market.tsx",
     "src/flows/market/screens/Watchlist.module.css",
     "src/flows/market/screens/Watchlist.tsx",
+    "src/flows/market/screens/WatchlistSearch.module.css",
+    "src/flows/market/screens/WatchlistSearch.tsx",
     "src/flows/market/sheets/CreateWatchlistSheet.module.css",
     "src/flows/market/sheets/CreateWatchlistSheet.tsx",
     "src/flows/market/sheets/FilterSheet.module.css",
     "src/flows/market/sheets/FilterSheet.tsx",
+    "src/flows/market/sheets/PickWatchlistSheet.tsx",
     "src/flows/market/sheets/SortWatchlistSheet.module.css",
     "src/flows/market/sheets/SortWatchlistSheet.tsx"
   ],
@@ -226,6 +267,7 @@
     "src/shared/assets/logos/sagility.png",
     "src/shared/assets/logos/ttml.png",
     "src/shared/copy.ts",
+    "src/shared/data/brokerageOffer.ts",
     "src/shared/data/companies.ts",
     "src/shared/data/format.ts",
     "src/shared/data/live.ts",
@@ -233,10 +275,14 @@
     "src/shared/data/market.ts",
     "src/shared/data/marketHandoff.ts",
     "src/shared/data/openStock.ts",
+    "src/shared/data/portfolio.ts",
     "src/shared/data/us-market-snapshot.json",
     "src/shared/data/usStocks.ts",
+    "src/shared/data/user.ts",
+    "src/shared/data/wallet.ts",
     "src/shared/money.module.css",
     "src/shared/money.tsx",
+    "src/shared/padMarket.ts",
     "src/shared/prototype.ts",
     "src/shared/ui/CenteredTabs.module.css",
     "src/shared/ui/CenteredTabs.tsx",
@@ -266,6 +312,7 @@
     "src/shared/ui/assets/floating-nav/portfolio.svg",
     "src/shared/ui/assets/floating-nav/stocks.svg",
     "src/shared/ui/assets/top-bar/wallet.svg",
-    "src/shared/ui/useSwipeBetween.ts"
+    "src/shared/ui/useSwipeBetween.ts",
+    "src/shared/userStatus.ts"
   ]
 }

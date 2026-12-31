@@ -4,7 +4,7 @@
   "description": "KYC after login: PAN, details and declarations, nominee, bank account and F&O activation.",
   "designSystem": {
     "name": "Lemonnade V3 (L3)",
-    "commit": "c56598f",
+    "commit": "bf82b9aa",
     "docs": "https://lemonnade-design.github.io/lemonnade-v3-docs/llms.txt"
   },
   "prototype": {
@@ -52,6 +52,16 @@
       "note": "Moves on by itself when the three come back.",
       "goesTo": [],
       "figmaUrl": "https://www.figma.com/design/sG24GPizTdwbMBxLm0IpTA/?node-id=5436-7923"
+    },
+    {
+      "id": "kyc-21",
+      "name": "Getting your details → brokerage plan",
+      "figma": "4375:27294",
+      "note": "The KYC walkthrough (rewards-04): the Lemonn lemon searching (Figma 4375:27835) over PAN, personal and bank details coming back one after another (0.9 s each); a tap anywhere opens the brokerage plan (rewards-01) — the plan is offered just after PAN verification.",
+      "goesTo": [
+        "rewards-01"
+      ],
+      "figmaUrl": "https://www.figma.com/design/sG24GPizTdwbMBxLm0IpTA/?node-id=4375-27294"
     },
     {
       "id": "kyc-05",
@@ -228,6 +238,7 @@
   ],
   "files": [
     "src/flows/kyc/README.md",
+    "src/flows/kyc/assets/lemon-searching.png",
     "src/flows/kyc/components/StageBar.tsx",
     "src/flows/kyc/copy.json",
     "src/flows/kyc/copy.ts",
@@ -253,8 +264,10 @@
     "src/shared/data/format.ts",
     "src/shared/data/user.ts",
     "src/shared/prototype.ts",
+    "src/shared/ui/CardRow.module.css",
     "src/shared/ui/External.module.css",
     "src/shared/ui/External.tsx",
+    "src/shared/ui/FieldStyle.tsx",
     "src/shared/ui/Intro.module.css",
     "src/shared/ui/Intro.tsx",
     "src/shared/ui/Screen.module.css",
